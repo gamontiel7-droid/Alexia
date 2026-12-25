@@ -33,12 +33,14 @@ import java.util.concurrent.Executors;
 
 /** Mantiene la conexion con el telefono y abre aqui los mapas y apps que pidas, aunque se este viendo otra app. */
 public final class Enlazado extends Service {
-    static final int BUSCANDO = 0, ELEGIR = 1, PERMISO = 2, LISTO = 3, NADA = 4;
+    static final int BUSCANDO = 0, ELEGIR = 1, PERMISO = 2, LISTO = 3, SOLO = 5;
     static volatile Enlazado actual;
     volatile int fase = BUSCANDO;
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
     volatile boolean oyendo, dj, remix, sinSenal, musicaAqui;
     volatile int modo = 0;
+    volatile boolean buscando;
+    private Solo solo;
     private long hazn = 0;
     volatile List<Red.Telefono> telefonos = new ArrayList<Red.Telefono>();
     private volatile String direccion = "", llave = "", id = "";
@@ -56,10 +58,10 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; conectar(p(this).getString("siempre", "")); h.post(cuidar); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
-    @Override public void onDestroy() { vuelta++; actual = null; h.removeCallbacksAndMessages(null); bolita(false); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { vuelta++; actual = null; h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -67,35 +69,67 @@ public final class Enlazado extends Service {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("activa", "Conexión con el teléfono", NotificationManager.IMPORTANCE_LOW));
             b = new Notification.Builder(this, "activa");
         } else b = new Notification.Builder(this);
-        return b.setSmallIcon(R.drawable.ic_nota).setContentTitle("Alexia Estéreo").setContentText("Conectada con tu teléfono").setOngoing(true)
+        return b.setSmallIcon(R.drawable.ic_nota).setContentTitle("Alexia Estéreo").setContentText("Lista para usarse").setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)).build();
     }
 
-    /** Busca telefonos. Con un preferido, se conecta directo a ese; vacio, muestra los que haya. */
+    /** Vuelve a lo ultimo que se eligio: el telefono de siempre o solo este estereo. */
+    void regresar() { if (p(this).getBoolean("solo", false)) usarSolo(true); else conectar(p(this).getString("siempre", "")); }
+
+    /** elegido: el usuario lo pidio y ya no se buscan telefonos (gasta menos). Si no, entra solo mientras aparece uno. */
+    void usarSolo(boolean elegido) {
+        if (elegido) { vuelta++; p(this).edit().putBoolean("solo", true).apply(); }
+        if (fase == SOLO) return;
+        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true;
+        fase = SOLO;
+    }
+
+    /** Menu de telefonos: sale al instante y se va llenando mientras busca. */
+    void menuTelefonos() {
+        final int mia = ++vuelta;
+        aviso = "";
+        buscando = true;
+        fase = ELEGIR;
+        new Thread(new Runnable() { @Override public void run() {
+            Map<String, Red.Telefono> l = new LinkedHashMap<String, Red.Telefono>();
+            for (int i = 0; i < 3 && mia == vuelta; i++) {
+                l.putAll(Red.buscar(avisos(), directas(), 1800, 8788));
+                if (mia == vuelta) telefonos = new ArrayList<Red.Telefono>(l.values());
+            }
+            if (mia == vuelta) buscando = false;
+        } }, "enlace").start();
+    }
+
+    /** Busca telefonos. Con un preferido, se conecta directo a ese; vacio, al que este activo o muestra los que haya. */
     void conectar(final String preferido) {
         final int mia = ++vuelta;
+        p(this).edit().putBoolean("solo", false).apply();
         fase = BUSCANDO;
         sinSenal = false;
         new Thread(new Runnable() { @Override public void run() { trabajar(mia, preferido); } }, "enlace").start();
     }
 
     private void trabajar(int mia, String preferido) {
-        Map<String, Red.Telefono> l = new LinkedHashMap<String, Red.Telefono>();
-        for (int i = 0; i < 4 && l.isEmpty() && mia == vuelta; i++) l = Red.buscar(avisos(), directas(), 1800, 8788);
-        if (mia != vuelta) return;
-        telefonos = new ArrayList<Red.Telefono>(l.values());
-        if (l.isEmpty()) { fase = NADA; esperar(mia, preferido); return; }
-        Red.Telefono t = preferido.equals("?") ? null : elActivo(l, preferido);
-        if (t == null) t = l.get(preferido);
-        if (t == null && l.size() == 1 && !preferido.equals("?")) t = telefonos.get(0);
-        if (t == null) { fase = ELEGIR; return; }
-        usar(mia, t);
+        while (mia == vuelta && !intentar(mia, preferido))
+            try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
     }
 
-    /** Sin telefono a la vista: vuelve a buscar solo cada rato. */
-    private void esperar(int mia, String preferido) {
-        try { Thread.sleep(8000); } catch (InterruptedException e) { return; }
-        if (mia == vuelta) trabajar(mia, preferido);
+    /** Falso: no hubo telefono; el estereo sigue solo y se vuelve a buscar al rato sin interrumpir. */
+    private boolean intentar(int mia, String preferido) {
+        Map<String, Red.Telefono> l = new LinkedHashMap<String, Red.Telefono>();
+        boolean fondo = fase == SOLO;
+        for (int i = 0; i < (fondo ? 1 : 3) && l.isEmpty() && mia == vuelta; i++) l = Red.buscar(avisos(), directas(), 1800, 8788);
+        if (mia != vuelta) return true;
+        telefonos = new ArrayList<Red.Telefono>(l.values());
+        if (l.isEmpty()) { usarSolo(false); return false; }
+        Red.Telefono t = elActivo(l, preferido);
+        if (mia != vuelta) return true;
+        if (t == null && fondo) return false;
+        if (t == null) t = l.get(preferido);
+        if (t == null && l.size() == 1) t = telefonos.get(0);
+        if (t == null) { fase = ELEGIR; return true; }
+        usar(mia, t);
+        return true;
     }
 
     private long otroIntento = 0;
@@ -115,6 +149,8 @@ public final class Enlazado extends Service {
 
     void elegir(final Red.Telefono t) {
         final int mia = ++vuelta;
+        fase = BUSCANDO;
+        p(this).edit().putBoolean("solo", false).apply();
         new Thread(new Runnable() { @Override public void run() { usar(mia, t); } }, "enlace").start();
     }
 
@@ -129,7 +165,9 @@ public final class Enlazado extends Service {
                 if (mia != vuelta) return;
                 if (r.codigo == 401) { if (++rechazos >= 2) { llave = ""; p(this).edit().remove("llave_" + t.id).apply(); } continue; }
                 if (r.codigo != 200) throw new java.io.IOException("codigo");
-                rechazos = 0; cortes = 0; sinSenal = false; fase = LISTO;
+                rechazos = 0; cortes = 0; sinSenal = false;
+                if (fase == SOLO) { cancion = ""; aviso = ""; }
+                fase = LISTO;
                 p(this).edit().putString("siempre", t.id).putString("ultima", direccion).apply();
                 JSONObject j = new JSONObject(r.cuerpo);
                 leer(j);
@@ -201,7 +239,7 @@ public final class Enlazado extends Service {
 
     static boolean puede(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
 
-    private boolean lanzar(Intent i) {
+    boolean lanzar(Intent i) {
         if (Build.VERSION.SDK_INT >= 29 && !Principal.visible && !puede(this)) { aviso = "Toca “Dar permiso” para que los mapas se abran solos"; return false; }
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         return true;
@@ -279,11 +317,16 @@ public final class Enlazado extends Service {
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         bolita(!Principal.visible);
-        if (bolita != null) bolita.modo(sinSenal || fase != LISTO ? Orbe.SIN_SENAL : modo);
+        if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);
     } };
 
+    void productividad() {
+        try { lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { aviso = "No pude abrir Productividad"; }
+    }
+
     void orden(final String o) {
+        if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;
         try { ordenes.execute(new Runnable() { @Override public void run() {

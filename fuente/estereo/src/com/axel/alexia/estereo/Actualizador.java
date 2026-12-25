@@ -40,7 +40,7 @@ public final class Actualizador extends BroadcastReceiver {
         try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
     }
     static boolean hay(Context c) { return nueva > actual(c); }
-    static String textoBoton(Context c) { return ocupado ? "Espera un momento…" : hay(c) ? "Actualizar a " + nombre : "Versión " + version(c); }
+    static String textoBoton(Context c) { return ocupado ? "Espera un momento…" : hay(c) ? "Actualizar a " + nombre : "Actualizar (tienes la " + version(c) + ")"; }
     static String novedades() { return cambios; }
 
     static void buscar(final Context c, final boolean avisar) {

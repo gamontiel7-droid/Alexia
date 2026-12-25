@@ -5,6 +5,12 @@ final class Mapas {
     static final String WAZE = "com.waze", MAPS = "com.google.android.apps.maps", SPOTIFY = "com.spotify.music";
     private static final String GOOGLE = "https://www.google.com/maps/dir/?api=1&destination=";
 
+    static String enlace(String lugar, boolean google) {
+        String q;
+        try { q = java.net.URLEncoder.encode(lugar, "UTF-8").replace("+", "%20"); } catch (java.io.UnsupportedEncodingException e) { q = ""; }
+        return google ? GOOGLE + q : "https://waze.com/ul?q=" + q + "&navigate=yes";
+    }
+
     /** {paquete, enlace} o null si no es de fiar. */
     static String[] leer(String d) {
         if (d.matches("https://(www\\.|ul\\.)?waze\\.com/.*")) return new String[]{WAZE, d};

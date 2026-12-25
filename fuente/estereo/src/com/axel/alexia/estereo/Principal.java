@@ -58,7 +58,7 @@ public final class Principal extends Activity {
 
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Enlazado e = Enlazado.actual;
-        String v = e == null ? "buscando" : e.fase == Enlazado.LISTO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : e.fase == Enlazado.NADA ? "nada" : "buscando";
+        String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
@@ -69,8 +69,13 @@ public final class Principal extends Activity {
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
             if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO)); }
             if (rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO)); }
+            if (punto != null) {
+                Senal.medir(Solo.hayRed(Principal.this), android.os.SystemClock.elapsedRealtime());
+                if (Senal.estado != puntoAntes) { puntoAntes = Senal.estado; ((GradientDrawable) punto.getBackground()).setColor(Senal.color(puntoAntes)); punto.setContentDescription(Senal.nombre(puntoAntes)); }
+            }
             if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.aviso = ""; e.navegar(d); }
         }
+        if (vista.startsWith("elegir") && subtitulo != null) poner(subtitulo, !Actualizador.aviso().isEmpty() ? Actualizador.aviso() : !e.aviso.isEmpty() ? e.aviso : e.buscando ? "Buscando teléfonos con Alexia…" : e.telefonos.isEmpty() ? "No encontré teléfonos. Deben estar en la misma red WiFi, con Alexia encendida." : "Toca el que quieras usar");
         if (actualizar != null) { poner(actualizar, Actualizador.textoBoton(Principal.this)); int c = Actualizador.hay(Principal.this) ? 1 : 0; if (c != acAntes) { acAntes = c; if (vista.startsWith("listo")) actualizar.setVisibility(c == 1 ? View.VISIBLE : View.GONE); actualizar.setBackground(fondo(c == 1 ? 0xFFFFB703 : NORMAL)); actualizar.setTextColor(c == 1 ? OSCURO : SUAVE); } }
         h.postDelayed(this, 300);
     } };
@@ -82,16 +87,11 @@ public final class Principal extends Activity {
     private void pintar(final Enlazado e, String v) {
         raiz.removeAllViews();
         actualizar = null;
+        punto = null;
+        subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
-        if (v.startsWith("elegir")) {
-            List<Red.Telefono> l = e.telefonos;
-            raiz.addView(texto(l.isEmpty() ? "No hay teléfonos" : "Elige el teléfono que quieres conectar", 28, TEXTO));
-            if (!e.aviso.isEmpty()) raiz.addView(texto(e.aviso, 20, SUAVE));
-            for (final Red.Telefono t : l) raiz.addView(boton(t.nombre, AZUL, OSCURO, 28, new Runnable() { @Override public void run() { e.aviso = ""; e.elegir(t); } }), fila());
-            raiz.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar("?"); } }), fila());
-            return;
-        }
+        if (v.startsWith("elegir")) { menu(e); return; }
         if (v.startsWith("permiso")) {
             raiz.addView(texto("En tu teléfono " + e.nombre + " toca Permitir", 28, TEXTO));
             TextView n = texto(e.numero, 72, 0xFFFFB703);
@@ -99,15 +99,46 @@ public final class Principal extends Activity {
             n.setGravity(Gravity.CENTER);
             raiz.addView(n, fila());
             raiz.addView(texto("Debe salir este mismo número. Solo se hace una vez.", 22, SUAVE));
-            raiz.addView(boton("Cancelar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar("?"); } }), fila());
+            raiz.addView(boton("Cancelar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
             return;
         }
-        boolean nada = v.equals("nada");
-        raiz.addView(texto(nada ? "No encuentro tu teléfono" : "Buscando tu teléfono…", 32, TEXTO));
-        raiz.addView(texto(nada ? "Revisa que los dos estén en la misma red WiFi y que Alexia esté encendida." : "Los dos deben estar en la misma red WiFi.", 22, SUAVE));
-        raiz.addView(boton("Conectar al teléfono", AZUL, OSCURO, 34, new Runnable() { @Override public void run() { if (e == null) Enlazado.encender(Principal.this); else e.conectar(Enlazado.p(Principal.this).getString("siempre", "")); } }), new LinearLayout.LayoutParams(-1, 0, 2));
-        raiz.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { /* sin esa pantalla */ } } }), fila());
-        raiz.addView(nuevoActualizar(), fila());
+        raiz.addView(texto("Buscando tu teléfono…", 32, TEXTO));
+        raiz.addView(texto("Los dos deben estar en la misma red WiFi. Si no aparece, entro sola a este estéreo.", 22, SUAVE));
+        if (e == null) return;
+        raiz.addView(boton("Usar solo este estéreo", AZUL, OSCURO, 30, new Runnable() { @Override public void run() { e.usarSolo(true); } }), new LinearLayout.LayoutParams(-1, 0, 2));
+        raiz.addView(boton("Ver opciones", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
+    }
+
+    /** Sale al tocar el nombre de arriba: telefonos a la izquierda y opciones a la derecha. */
+    private void menu(final Enlazado e) {
+        subtitulo = texto("", 20, SUAVE);
+        raiz.addView(texto("¿Con qué quieres usar a Alexia?", 28, TEXTO));
+        raiz.addView(subtitulo);
+        LinearLayout f = new LinearLayout(this), a = new LinearLayout(this), b = new LinearLayout(this);
+        a.setOrientation(LinearLayout.VERTICAL); b.setOrientation(LinearLayout.VERTICAL);
+        String siempre = Enlazado.p(this).getString("siempre", "");
+        boolean solo = Enlazado.p(this).getBoolean("solo", false);
+        a.addView(boton((solo ? "✔ " : "") + "Solo este estéreo", solo ? AZUL : NORMAL, solo ? OSCURO : TEXTO, 24, new Runnable() { @Override public void run() { e.usarSolo(true); } }), fila());
+        List<Red.Telefono> l = e.telefonos;
+        for (int i = 0; i < l.size() && i < 4; i++) {
+            final Red.Telefono t = l.get(i);
+            boolean ya = !solo && t.id.equals(siempre);
+            a.addView(boton((ya ? "✔ " : "") + t.nombre, ya ? AZUL : NORMAL, ya ? OSCURO : TEXTO, 24, new Runnable() { @Override public void run() { e.aviso = ""; e.elegir(t); } }), fila());
+        }
+        b.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
+        b.addView(nuevoActualizar(), fila());
+        b.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { e.aviso = "Este estéreo no abrió el WiFi"; } } }), fila());
+        b.addView(boton("Regresar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.regresar(); } }), fila());
+        f.addView(a, new LinearLayout.LayoutParams(0, -1, 3)); f.addView(b, new LinearLayout.LayoutParams(0, -1, 2));
+        raiz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+    private TextView subtitulo;
+
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+        super.onRequestPermissionsResult(c, p, r);
+        Enlazado e = Enlazado.actual;
+        if (c != 3 || e == null) return;
+        if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) e.orden("hablar"); else e.aviso = "Sin el micrófono no puedo escucharte";
     }
 
     /** Aurora de fondo, circulo grande al centro, musica abajo y botones en la orilla derecha. Mismas medidas que estereo.html. */
@@ -128,8 +159,15 @@ public final class Principal extends Activity {
         } });
         en(f, orbe, 0, 0, W, H);
         // Arriba a la izquierda: el telefono conectado. Tocarlo es cambiar de telefono.
-        Button tel = boton(e.nombre.isEmpty() ? "Elegir teléfono" : e.nombre, VIDRIO, 0xFFDBE9FF, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar("?"); } });
+        Button tel = boton(e.nombre.isEmpty() ? "Elegir teléfono" : e.nombre, VIDRIO, 0xFFDBE9FF, 0, new Runnable() { @Override public void run() { e.menuTelefonos(); } });
         px(tel, 20 * u); tel.setSingleLine(true); tel.setEllipsize(TextUtils.TruncateAt.END); tel.setPadding(Math.round(12 * u), 0, Math.round(12 * u), 0); en(f, tel, 10 * u, 8 * u, 220 * u, 48 * u);
+        // Señal de internet: verde buena, amarillo lenta, rojo sin internet.
+        punto = new View(this);
+        GradientDrawable pg = new GradientDrawable();
+        pg.setShape(GradientDrawable.OVAL); pg.setColor(Senal.color(Senal.estado)); pg.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF);
+        punto.setBackground(pg);
+        puntoAntes = Senal.estado;
+        en(f, punto, 242 * u, 21 * u, 22 * u, 22 * u);
         arriba = texto("", 0, TEXTO); arriba.setTypeface(Typeface.DEFAULT_BOLD); arriba.setMaxLines(4); arriba.setEllipsize(TextUtils.TruncateAt.END); arriba.setShadowLayer(6 * u, 0, u, 0xFF000000); px(arriba, 25 * u);
         en(f, arriba, 8 * u, 62 * u, 285 * u, 122 * u);
         abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); abajo.setShadowLayer(6 * u, 0, u, 0xFF000000); px(abajo, 21 * u);
@@ -144,8 +182,7 @@ public final class Principal extends Activity {
         }
         remix = orden(e, "Remix", "remix", VIDRIO, TEXTO, 0);
         dj = orden(e, "DJ", "dj", VIDRIO, TEXTO, 0);
-        Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { e.aviso = "No pude abrir Productividad"; } } });
+        Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });
         Button[] c = {remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
         float a = (H - 56 * u) / 6;
         for (int k = 0; k < 6; k++) { px(c[k], (k == 5 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
@@ -156,6 +193,8 @@ public final class Principal extends Activity {
         r.setShape(GradientDrawable.OVAL); r.setColor(0xE0B3261E);
         en(f, simbolo(e, Simbolo.CERRAR, "Cancelar", new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), r, null)), 10 * u, (H - 75 * u) / 2, 75 * u, 75 * u);
     }
+    private View punto;
+    private int puntoAntes = -1;
     private static final int VIDRIO = 0xBD16284E;
     private View simbolo(final Enlazado e, float[][] forma, final String nombre, android.graphics.drawable.Drawable fondo) {
         Simbolo v = new Simbolo(this, forma);

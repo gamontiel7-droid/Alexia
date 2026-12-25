@@ -21,7 +21,7 @@ import java.util.UUID;
 /** Pasa direcciones entre los telefonos de Axel por Bluetooth. Solo entre telefonos ya emparejados. */
 @SuppressLint("MissingPermission")
 final class Enlace {
-    interface Oyente { void llego(String destino); void turno(Turno.Aviso a, String deQuien); }
+    interface Oyente { void llego(String destino, String deQuien, String nombre); void turno(Turno.Aviso a, String deQuien); }
     private static final UUID ID = UUID.fromString("6f0c1f0e-7f5b-4c0a-9d53-a1e81a2d7c11");
     private final Context c;
     private final Oyente oyente;
@@ -101,7 +101,7 @@ final class Enlace {
                         boolean ok = d != null && d.startsWith("https://");
                         s.getOutputStream().write(ok ? 'S' : 'N');
                         s.getOutputStream().flush();
-                        if (ok) oyente.llego(d);
+                        if (ok) oyente.llego(d, s.getRemoteDevice().getAddress(), nombre(s.getRemoteDevice()));
                         Thread.sleep(300);
                     } catch (IOException e) { /* se corto: sigue esperando */ }
                     finally { corte.interrupt(); s.close(); }

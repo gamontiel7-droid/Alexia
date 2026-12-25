@@ -122,6 +122,7 @@ public final class Voz extends Service implements Control.Dueno {
         }
         if (HABLAR.equals(a)) activar();
         if (USAR.equals(a) && pausada()) usarAqui();
+        if ("dir_si".equals(a) || "dir_no".equals(a)) responderDireccion("dir_si".equals(a));
         return START_NOT_STICKY;
     }
 
@@ -186,15 +187,70 @@ public final class Voz extends Service implements Control.Dueno {
         boolean quiere = Datos.p(this).getBoolean("recibir", true) && Enlace.permiso(this);
         if (!quiere) { if (enlace != null) { enlace.cerrar(); enlace = null; } return; }
         if (enlace == null) enlace = new Enlace(this, new Enlace.Oyente() {
-            @Override public void turno(final Turno.Aviso a, final String quien) { h.post(new Runnable() { @Override public void run() { recordar("bt_mios", quien); otroTelefono(a, true); } }); }
-            @Override public void llego(final String d) {
-            h.post(new Runnable() { @Override public void run() {
-                if (cerrado) return;
-                if (rec != null) rec.cancel();
-                if (enEstereo() || Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(Mapas.preferido(d, prefiereGoogle())); decir("Te llegó una dirección. La abro en el estéreo.", null, false); return; }
-                decir("Te llegó una dirección. Abro el mapa.", new Runnable() { @Override public void run() { irA(Mapas.preferido(d, prefiereGoogle())); } }, false);
-            } });
-        } });
+            @Override public void turno(final Turno.Aviso a, final String quien) { h.post(new Runnable() { @Override public void run() { boolean mio = esMio(a.id) || Permiso.automatico(permitidas(quien)); if (mio) recordar("bt_mios", quien); otroTelefono(a, mio); } }); }
+            @Override public void llego(final String d, final String quien, final String nombre) {
+                h.post(new Runnable() { @Override public void run() { if (!cerrado) llegoDireccion(new Permiso(d, quien, nombre, SystemClock.elapsedRealtime())); } });
+            }
+        });
+    }
+
+    // ---------- Direcciones de otros telefonos ----------
+    private final java.util.ArrayDeque<Permiso> porPermitir = new java.util.ArrayDeque<Permiso>();
+    private Permiso preguntada;
+    private int permitidas(String quien) { return Datos.p(this).getInt("dir_ok_" + quien, 0); }
+    /** La que espera respuesta, o null. Vence a los 3 minutos. */
+    Permiso pideDireccion() {
+        while (!porPermitir.isEmpty() && SystemClock.elapsedRealtime() - porPermitir.peek().hora > 180000) { porPermitir.poll(); quitarNotaDireccion(); }
+        return porPermitir.peek();
+    }
+    private void quitarNotaDireccion() { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(5); }
+
+    private void llegoDireccion(Permiso p) {
+        if (Permiso.automatico(permitidas(p.quien))) { abrirDireccion(p); return; }
+        if (porPermitir.size() < 5) porPermitir.add(p);
+        preguntarDireccion();
+    }
+
+    private void preguntarDireccion() {
+        final Permiso p = pideDireccion();
+        if (p == null || p == preguntada) return;
+        preguntada = p;
+        if (Permiso.automatico(permitidas(p.quien))) { porPermitir.poll(); abrirDireccion(p); return; } // con la anterior ya quedo permitido
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
+        nm.notify(5, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle(p.nombre + " te manda una dirección").setContentText(p.lugar()).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(this, 5, new Intent(this, Pantalla.class), PendingIntent.FLAG_IMMUTABLE))
+                .addAction(new Notification.Action.Builder(null, "Permitir", PendingIntent.getService(this, 6, new Intent(this, Voz.class).setAction("dir_si"), PendingIntent.FLAG_IMMUTABLE)).build())
+                .addAction(new Notification.Action.Builder(null, "No", PendingIntent.getService(this, 7, new Intent(this, Voz.class).setAction("dir_no"), PendingIntent.FLAG_IMMUTABLE)).build()).build());
+        dirlaCuandoPueda(p);
+    }
+    /** Espera a que termine lo que este haciendo. En pausa no habla: queda el aviso en pantalla. */
+    private void dirlaCuandoPueda(final Permiso p) {
+        if (cerrado || pausada() || porPermitir.peek() != p) return;
+        if (estado == ESPERA) decir(p.nombre + " te manda una dirección. ¿La abro? Di sí o no.", null, true);
+        else h.postDelayed(new Runnable() { @Override public void run() { dirlaCuandoPueda(p); } }, 1500);
+    }
+
+    void responderDireccion(boolean si) {
+        Permiso p = pideDireccion();
+        if (p == null) return;
+        porPermitir.poll();
+        quitarNotaDireccion();
+        Datos.p(this).edit().putInt("dir_ok_" + p.quien, Permiso.cuenta(permitidas(p.quien), si)).apply();
+        if (si) abrirDireccion(p); else decir("Listo, no la abro.", null, false);
+        h.postDelayed(new Runnable() { @Override public void run() { preguntarDireccion(); } }, 6000);
+    }
+
+    private void abrirDireccion(final Permiso p) {
+        if (rec != null) rec.cancel();
+        final String d = Mapas.preferido(p.destino, prefiereGoogle());
+        if (enEstereo() || Datos.p(this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Dirección de " + p.nombre + ". La abro en el estéreo.", null, false); return; }
+        decir("Dirección de " + p.nombre + ". Abro el mapa.", new Runnable() { @Override public void run() { irA(d); } }, false);
+    }
+    static void olvidarPermitidos(Context c) {
+        android.content.SharedPreferences.Editor e = Datos.p(c).edit();
+        for (String k : Datos.p(c).getAll().keySet()) if (k.startsWith("dir_ok_")) e.remove(k);
+        e.apply();
     }
 
     private Faro faro;
@@ -239,7 +295,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(this, 8000);
     } };
 
-    /** seguro: llego por Bluetooth de un telefono emparejado. Por la red, primero se pregunta si es tuyo. */
+    /** seguro: llego por Bluetooth de un telefono ya permitido. Si no, primero se pregunta si es tuyo. */
     private void otroTelefono(Turno.Aviso a, boolean seguro) {
         if (cerrado) return;
         if (seguro) recordar("mis_telefonos", a.id);
@@ -542,6 +598,7 @@ public final class Voz extends Service implements Control.Dueno {
         dicho = texto;
         aviso = "";
         estado = PENSANDO;
+        if (pideDireccion() != null && Permiso.respuesta(texto) >= 0) { responderDireccion(Permiso.respuesta(texto) == 1); return; }
         final Comandos.Orden o = Comandos.entender(texto);
         if (anotar(texto, o)) return;
         String t = o.tipo;

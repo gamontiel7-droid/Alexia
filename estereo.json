@@ -3,5 +3,5 @@
  "nombre": "2.2",
  "archivo": "Estereo-2.2.apk",
  "sha256": "248e40e40795adf6a3b369985692f5fa3d620308f361e9b80746c089494560b7",
- "cambios": "Un solo teléfono activo, Alexia Bluetooth al compartir y voz desde un enlace"
+ "cambios": "Direcciones por Bluetooth: permiso las primeras 2 veces"
 }

@@ -170,6 +170,8 @@ public final class Pantalla extends Activity {
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Alexia Bluetooth” y se manda sola. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
+        di.addView(texto("Cada teléfono pide permiso las primeras 2 veces. Después sus direcciones se abren solas.", 16, SUAVE));
+        di.addView(boton("Olvidar teléfonos con permiso", new Runnable() { @Override public void run() { Voz.olvidarPermitidos(Pantalla.this); aviso("Listo. Volverán a pedir permiso."); } }), alto());
         di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));
         di.addView(interruptor("Las que lleguen, abrirlas en el estéreo", "llegan_estereo", false));
         central = boton("", new Runnable() { @Override public void run() { hacerCentral(); } });
@@ -620,6 +622,8 @@ public final class Pantalla extends Activity {
         } }).start();
     }
     private static ServerSocket espera;
+    private Permiso dirVista;
+    private AlertDialog dirDialogo;
     private String preguntado = "", preguntadoMio = "";
 
     /** Este telefono recibe las direcciones: se anuncia como Alexia Bluetooth por 5 minutos. */
@@ -713,6 +717,14 @@ public final class Pantalla extends Activity {
                 .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, true); } })
                 .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, false); } }).show();
         }
+        final Permiso pd = v == null ? null : v.pideDireccion();
+        if (pd != null && pd != dirVista) {
+            dirVista = pd;
+            if (dirDialogo != null) dirDialogo.dismiss();
+            dirDialogo = new AlertDialog.Builder(Pantalla.this).setTitle(pd.nombre + " te manda una dirección").setMessage(pd.lugar())
+                .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null && Voz.actual.pideDireccion() == pd) Voz.actual.responderDireccion(true); } })
+                .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null && Voz.actual.pideDireccion() == pd) Voz.actual.responderDireccion(false); } }).show();
+        } else if (pd == null && dirDialogo != null) { dirDialogo.dismiss(); dirDialogo = null; }
         if (v != null && !v.desconocido.isEmpty() && !v.desconocido.equals(preguntadoMio)) {
             preguntadoMio = v.desconocido;
             final String id = v.desconocido;

@@ -1,7 +1,7 @@
 {
- "codigo": 19,
- "nombre": "2.8",
- "archivo": "Alexia-2.8.apk",
- "sha256": "20ebf4e8484fd92ecc19ed2800132da19944a8394d58334d5394ba05f788456b",
- "cambios": "Un solo teléfono activo, Alexia Bluetooth al compartir y voz desde un enlace"
+ "codigo": 20,
+ "nombre": "2.9",
+ "archivo": "Alexia-2.9.apk",
+ "sha256": "5f087c36c555959c2005ca0cb6c301350e6ac17f5d405a11b1536b3d77dfb29d",
+ "cambios": "Direcciones por Bluetooth: permiso las primeras 2 veces"
 }

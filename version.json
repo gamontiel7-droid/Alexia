@@ -1,7 +1,7 @@
 {
- "codigo": 5,
- "nombre": "1.4",
+ "codigo": 6,
+ "nombre": "1.5",
  "archivo": "Alexia.apk",
- "sha256": "085cd5d548e362288e88545f474b0cfefaa7b95fd42187b9a6be9d03a6fbae68",
- "cambios": "Pregunta a dónde mandar cada dirección: al otro teléfono, al estéreo o aquí"
+ "sha256": "e89eec27db4a3b95a623c28bc10b175ea881f513b67b61ebc73a243296b9d972",
+ "cambios": "Reconoce mejor este teléfono en Spotify cuando usas la misma cuenta en dos"
 }

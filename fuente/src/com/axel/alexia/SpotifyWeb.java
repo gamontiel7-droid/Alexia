@@ -34,7 +34,7 @@ class SpotifyWeb {
     SpotifyWeb(Almacen a) { this.a = a; }
 
     boolean conectado() { return !a.leer("sp_renovar").isEmpty(); }
-    void desconectar() { for (String k : new String[]{"sp_renovar", "sp_acceso", "sp_vence", "sp_verif", "sp_estado"}) a.guardar(k, ""); }
+    void desconectar() { for (String k : new String[]{"sp_renovar", "sp_acceso", "sp_vence", "sp_verif", "sp_estado", "sp_aparato"}) a.guardar(k, ""); }
 
     String direccionEntrar(int puerto) throws Exception {
         String v = azar(48), e = azar(16);
@@ -202,26 +202,44 @@ class SpotifyWeb {
         return x == null ? "" : x.optString("name");
     }
 
-    /** Busca este telefono entre los aparatos de Spotify. Nunca elige una bocina o tele. */
-    String aparato(String nombre, String modelo) throws Exception {
+    volatile String vistos = "";
+
+    /**
+     * Busca este telefono entre los aparatos de Spotify. Si sonandoAqui es true, el que esta activo es este y se recuerda.
+     * Devuelve null si no se puede saber cual es, para no poner musica en el aparato equivocado.
+     */
+    String aparato(String[] nombres, boolean sonandoAqui) throws Exception {
         JSONArray l = new JSONObject(pedir("GET", "/me/player/devices", null)).getJSONArray("devices");
-        String unico = null;
-        int telefonos = 0;
+        String guardado = a.leer("sp_aparato"), unico = null, activo = null, porNombre = null;
+        int telefonos = 0, activos = 0;
+        StringBuilder v = new StringBuilder();
         for (int i = 0; i < l.length(); i++) {
             JSONObject x = l.getJSONObject(i);
-            if (x.isNull("id") || !"smartphone".equals(x.optString("type").toLowerCase(Locale.ROOT))) continue;
-            String nom = x.optString("name");
-            if (nom.equalsIgnoreCase(nombre) || nom.equalsIgnoreCase(modelo)) return x.getString("id");
-            telefonos++;
-            unico = x.getString("id");
+            String tipo = x.optString("type").toLowerCase(Locale.ROOT), id = x.isNull("id") ? "" : x.optString("id");
+            v.append(v.length() == 0 ? "" : ", ").append(x.optString("name"));
+            if (id.isEmpty() || x.optBoolean("is_restricted") || tipo.matches("tv|speaker|computer|avr|stb|audiodongle|gameconsole|castvideo|castaudio")) continue;
+            if (x.optBoolean("is_active")) { activo = id; activos++; }
+            if (id.equals(guardado) && !sonandoAqui) { vistos = v.toString(); return id; }
+            String nom = Comandos.limpiar(x.optString("name"));
+            for (String n : nombres) { String y = n == null ? "" : Comandos.limpiar(n); if (y.length() > 2 && y.equals(nom)) { porNombre = porNombre == null || porNombre.equals(id) ? id : ""; } }
+            if (tipo.equals("smartphone") || tipo.equals("tablet")) { telefonos++; unico = id; }
         }
-        return telefonos == 1 ? unico : null;
+        vistos = v.toString();
+        String r = sonandoAqui && activos == 1 ? activo : porNombre != null && !porNombre.isEmpty() ? porNombre : telefonos == 1 && !sonandoAqui ? unico : null;
+        if (r != null) a.guardar("sp_aparato", r);
+        return r;
     }
 
     void tocar(Eleccion e, String aparato) throws Exception {
         boolean lista = e.cuerpo.optString("context_uri").contains(":playlist:");
         if (lista) revolver(true, aparato);
-        pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString());
+        for (int i = 0; ; i++) {
+            try { pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString()); break; }
+            catch (Falla f) { // Spotify a veces tarda en despertar: se intenta otra vez
+                if (i >= 2 || f.codigo != 404 && f.codigo < 500) throw f;
+                Thread.sleep(1500);
+            }
+        }
         if (!lista) revolver(false, aparato);
     }
 

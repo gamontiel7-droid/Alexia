@@ -567,17 +567,27 @@ public final class Voz extends Service implements Control.Dueno {
                 if (e == null) e = web.elegir(que, varias);
                 if (e == null) mal = "No encontré " + que + " en Spotify";
                 else {
-                    String ap = miAparato();
-                    for (int i = 0; ap == null && i < 5; i++) {
-                        if (i == 0) h.post(new Runnable() { @Override public void run() {
+                    String ap = miAparato(false);
+                    // Si no se sabe cual es, se le da play un momento aqui: el que quede activo es este telefono.
+                    if (ap == null) { h.post(tecla(KeyEvent.KEYCODE_MEDIA_PLAY)); Thread.sleep(2500); ap = miAparato(audio.isMusicActive()); }
+                    if (ap == null) {
+                        h.post(new Runnable() { @Override public void run() {
                             if (lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify")) volverAWaze();
                         } });
-                        Thread.sleep(2000);
-                        ap = miAparato();
+                        for (int i = 0; ap == null && i < 4; i++) {
+                            Thread.sleep(2500);
+                            if (!audio.isMusicActive()) { h.post(tecla(KeyEvent.KEYCODE_MEDIA_PLAY)); Thread.sleep(1500); }
+                            ap = miAparato(audio.isMusicActive());
+                        }
                     }
-                    if (ap == null) mal = "Spotify no aparece en este teléfono. Ábrelo una vez e intenta otra vez.";
+                    if (ap == null) mal = "Spotify no reconoce este teléfono." + (web.vistos.isEmpty() ? " Ábrelo, pon cualquier canción y repite." : " Solo ve: " + web.vistos + ".");
                     else {
-                        web.tocar(e, ap);
+                        try { web.tocar(e, ap); }
+                        catch (SpotifyWeb.Falla f) {
+                            if (f.codigo != 404) throw f;
+                            Datos.p(Voz.this).edit().remove("sp_aparato").commit(); // cambio de numero: se busca de nuevo
+                            throw new SpotifyWeb.Falla(404, "Spotify perdió este teléfono. Repite la canción, por favor.");
+                        }
                         if (e.cuerpo.has("uris")) ultimaDelBloque = ultimo(e);
                         contesto = "Va " + e.nombre;
                     }
@@ -598,9 +608,9 @@ public final class Voz extends Service implements Control.Dueno {
         h.post(new Runnable() { @Override public void run() { aviso = m; if (estado == ESPERA) decir(m, null, false); } });
     }
 
-    private String miAparato() throws Exception {
-        String n = Settings.Global.getString(getContentResolver(), "device_name");
-        return web.aparato(n == null ? Build.MODEL : n, Build.MODEL);
+    private String miAparato(boolean sonando) throws Exception {
+        return web.aparato(new String[]{Settings.Global.getString(getContentResolver(), "device_name"), Settings.Secure.getString(getContentResolver(), "bluetooth_name"),
+                Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL}, sonando);
     }
 
     /** En modo DJ revisa que suena, presenta canciones y prepara el siguiente bloque antes de que se acabe. */
@@ -626,7 +636,7 @@ public final class Voz extends Service implements Control.Dueno {
             musica.execute(new Runnable() { @Override public void run() {
                 try {
                     SpotifyWeb.Eleccion e = web.bloque(r.canciones, gustos);
-                    String ap = miAparato();
+                    String ap = miAparato(false);
                     if (e != null && ap != null && dj) { web.formar(e, ap); ultimaDelBloque = ultimo(e); }
                 } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
                 pidiendoBloque = false;

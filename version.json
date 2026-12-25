@@ -1,7 +1,7 @@
 {
- "codigo": 10,
- "nombre": "1.9",
- "archivo": "Alexia-1.9.apk",
- "sha256": "dccc705bd63e41630d5c548d1325c07232551ff57e0875e354aba914318f35f3",
- "cambios": "Entiende gastos, ingresos, compras y tareas para Productividad"
+ "codigo": 11,
+ "nombre": "2.0",
+ "archivo": "Alexia-2.0.apk",
+ "sha256": "1e76b20819063d6b7f8a1f547dc8bd976da4df8c54efb89deb2cf308353e1e7c",
+ "cambios": "Avisa con voz cuando Productividad ya guardó"
 }

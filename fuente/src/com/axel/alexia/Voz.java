@@ -133,6 +133,7 @@ public final class Voz extends Service implements Control.Dueno {
         web = web(this);
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
+        reciboProductividad();
         h.postDelayed(vigilar, 15000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
@@ -256,6 +257,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
             soltarRed();
             if (enlace != null) enlace.cerrar();
+            if (recibo != null) recibo.cerrar();
             soltarFoco();
             red.shutdownNow();
             musica.shutdownNow();
@@ -744,6 +746,33 @@ public final class Voz extends Service implements Control.Dueno {
 
     // ---------- Gastos, ingresos, compras y tareas para Productividad ----------
 
+    private Recibo recibo;
+    private volatile String esperaId = "", esperaTexto = "";
+    private volatile boolean confirmando;
+
+    void reciboProductividad() {
+        boolean quiere = Datos.p(this).getBoolean("anotar", false);
+        if (!quiere) { if (recibo != null) { recibo.cerrar(); recibo = null; } return; }
+        if (recibo != null) return;
+        try {
+            recibo = new Recibo(Datos.PRODUCTIVIDAD, new Recibo.Oyente() { @Override public boolean confirmo(final String id, String clave, final String e) {
+                if (!id.equals(esperaId) || !clave.equals(Datos.claveEnlace(Voz.this))) return false;
+                esperaId = "";
+                h.post(new Runnable() { @Override public void run() {
+                    contarle(e.equals("guardado") ? "Listo, ya quedó guardado. " + esperaTexto : e.equals("repetido") ? "Ese ya estaba guardado" : "Productividad no pudo guardarlo. Anótalo a mano.");
+                    volverAWaze();
+                } });
+                return true;
+            } });
+        } catch (Exception e) { aviso = "No pude preparar la confirmación de Productividad"; }
+    }
+    /** Lo dice cuando este desocupada, sin interrumpir otra orden. */
+    private void contarle(final String m) {
+        if (cerrado) return;
+        if (estado == ESPERA) decir(m, null, false);
+        else h.postDelayed(new Runnable() { @Override public void run() { contarle(m); } }, 1500);
+    }
+
     private Anotar porCompletar;
     private long porCompletarHora = 0;
 
@@ -769,13 +798,22 @@ public final class Voz extends Service implements Control.Dueno {
         if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
         final Anotar a = n;
         final String dicho = texto;
-        decir(a.resumen() + ". Lo mando a Productividad.", new Runnable() { @Override public void run() {
+        decir(a.resumen() + ". Un momento.", new Runnable() { @Override public void run() {
             try {
-                JSONObject j = new JSONObject().put("v", 1).put("id", Datos.azar()).put("clave", Datos.claveEnlace(Voz.this)).put("tipo", a.tipo).put("concepto", a.concepto)
+                final String id = Datos.azar();
+                JSONObject j = new JSONObject().put("v", 1).put("id", id).put("clave", Datos.claveEnlace(Voz.this)).put("tipo", a.tipo).put("concepto", a.concepto)
                         .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
                 if (a.monto > 0) j.put("monto", a.monto);
                 String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
-                if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD) + "/#alexia=" + b)), "Productividad")) volverAWaze();
+                if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD) + "/#alexia=" + b)), "Productividad")) {
+                    esperaId = id; confirmando = false; esperaTexto = a.resumen();
+                    h.postDelayed(new Runnable() { @Override public void run() {
+                        if (!id.equals(esperaId) || confirmando) return;
+                        confirmando = true; // si llega tarde, todavia se avisa
+                        contarle("Ojo, Productividad no me ha confirmado. Revisa si se guardó.");
+                        volverAWaze();
+                    } }, 25000);
+                }
             } catch (Exception e) { avisar("No pude mandarlo a Productividad"); }
         } }, false);
         return true;

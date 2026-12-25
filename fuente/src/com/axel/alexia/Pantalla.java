@@ -335,7 +335,7 @@ public final class Pantalla extends Activity {
                 .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, true); } })
                 .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, false); } }).show();
         }
-        if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); }
+        if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); v.reciboProductividad(); }
         boolean sc = !Datos.p(Pantalla.this).getString("sp_renovar", "").isEmpty();
         String st = sc ? "Conectado. Ya le puede dar play solo." : "Falta conectar. Hasta entonces, solo abre la búsqueda.";
         String sf = Datos.p(Pantalla.this).getString("sp_falla", "");

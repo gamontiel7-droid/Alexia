@@ -26,6 +26,7 @@ final class Gemini {
         + "Contesta SOLO un JSON con: decir (texto), accion (una de: poner, siguiente, pausa, seguir, nada), "
         + "valor (para poner: artista o genero en pocas palabras), "
         + "canciones (para poner: bloque de 8 canciones reales y conocidas del estilo pedido, cada una como \"Titulo - Artista\", variadas y sin repetir las anteriores; "
+        + "en modo remix son 10, sin platicar entre ellas, ordenadas para mezclarse como en una fiesta: ritmo y energia parecidos entre una y la siguiente, subiendo poco a poco; "
         + "si pidio una cancion exacta, esa va primero y las demas son parecidas), esperar (true solo si haces una pregunta y necesitas su respuesta). "
         + "Si el contexto dice que le gusta o que no poner, respetalo y usalo para elegir. Si pide musica o que cambies, usa accion poner con algo distinto a lo ya puesto.";
     private final List<JSONObject> historia = new ArrayList<JSONObject>();

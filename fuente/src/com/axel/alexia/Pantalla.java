@@ -181,6 +181,17 @@ public final class Pantalla extends Activity {
             aviso("Llave borrada");
         } }), alto());
 
+        LinearLayout me = tarjeta(l, "Remix: canciones entrelazadas");
+        me.addView(texto("La mezcla la hace Spotify. Actívala una sola vez en este teléfono, con el auto detenido:\n1. Abre Spotify y toca tu foto.\n2. Ajustes y privacidad > Reproducción.\n3. Sube Crossfade a 12 segundos.\n4. Prende Automix, si aparece.\nLuego di: “pon un remix de cumbias”.", 16, SUAVE));
+        me.addView(boton("Abrir Spotify", new Runnable() { @Override public void run() {
+            Intent i = getPackageManager().getLaunchIntentForPackage(Voz.SPOTIFY);
+            if (i == null) aviso("No tienes instalado Spotify"); else ir(i);
+        } }), alto());
+        me.addView(interruptor("Ya lo activé en Spotify", "mezcla_lista", false));
+        me.addView(boton("Poner o quitar el remix", new Runnable() { @Override public void run() {
+            if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.orden("remix");
+        } }), alto());
+
         LinearLayout aj = tarjeta(l, "Ajustes");
         aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));
         final Button s = boton("", null);

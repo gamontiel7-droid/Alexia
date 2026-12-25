@@ -13,6 +13,7 @@ button{border:0;border-radius:16px;background:#1d2a42;color:#eef4ff;font-size:25
 button:active{background:#3b5480}
 #h{grid-row:span 2;background:#19b6d9;color:#04202a;font-size:38px}
 #h.oye{background:#ffb703;color:#2b1d00}
+#dd{display:grid;grid-template-columns:2fr 3fr;gap:8px;min-width:0;min-height:0}
 .x{background:#b3261e}.on{background:#6c3bd1}
 #c{position:fixed;top:0;left:0;right:0;bottom:0;background:#0b1220;display:none;padding:12px 24px}
 #c.v{display:flex;align-items:stretch}
@@ -26,7 +27,7 @@ button:active{background:#3b5480}
 <div id="t"><div id="e"><div id="a">Conectando…</div><div id="b"></div></div>
 <div id="g">
 <button id="h" data-o="hablar">Hablar</button><button data-o="anterior">Anterior</button><button data-o="pausa">Pausa</button><button data-o="siguiente">Siguiente</button>
-<button data-o="baja">Volumen −</button><button data-o="sube">Volumen +</button><button id="dj" data-o="dj">Modo DJ</button>
+<button data-o="baja">Volumen −</button><button data-o="sube">Volumen +</button><div id="dd"><button id="dj" data-o="dj">DJ</button><button id="re" data-o="remix">Remix</button></div>
 <button class="x" data-o="cancelar">Cancelar</button><button data-o="spotify">Spotify</button><button data-o="waze">Waze</button><button data-o="productividad">Productividad</button>
 </div></div>
 <div id="n"><p>Llegó una dirección</p><a id="w" href="#">Abrir en Waze</a><button id="q">Cerrar</button></div>
@@ -47,7 +48,7 @@ x.onload=function(){
   try{var j=JSON.parse(x.responseText);ver(j)}catch(e){}}
  if(fin)fin()};
 x.onerror=x.ontimeout=function(){$('a').textContent='Sin conexión con el teléfono';$('b').textContent='Revisa el WiFi. Se reconecta solo.';if(fin)fin()};x.send()}
-function ver(j){var d=j.destino||'';if(/^https:\/\/(www\.|ul\.)?waze\.com\//.test(d)){if($('w').getAttribute('data-d')!==d){$('w').setAttribute('data-d',d);$('w').href='intent://'+d.slice(8)+'#Intent;scheme=https;package=com.waze;S.browser_fallback_url='+encodeURIComponent(d)+';end'}$('n').className='v'}else $('n').className='';$('a').textContent=j.estado;$('b').textContent=j.cancion?('Suena: '+j.cancion):(j.texto||'');$('h').className=j.oyendo?'oye':'';$('h').textContent=j.oyendo?'Te escucho':'Hablar';$('dj').className=j.dj?'on':''}
+function ver(j){var d=j.destino||'';if(/^https:\/\/(www\.|ul\.)?waze\.com\//.test(d)){if($('w').getAttribute('data-d')!==d){$('w').setAttribute('data-d',d);$('w').href='intent://'+d.slice(8)+'#Intent;scheme=https;package=com.waze;S.browser_fallback_url='+encodeURIComponent(d)+';end'}$('n').className='v'}else $('n').className='';$('a').textContent=j.estado;$('b').textContent=j.cancion?('Suena: '+j.cancion):(j.texto||'');$('h').className=j.oyendo?'oye':'';$('h').textContent=j.oyendo?'Te escucho':'Hablar';$('dj').className=j.dj?'on':'';$('re').className=j.remix?'on':''}
 function vuelta(){if($('c').className||!cod){if(!cod&&!$('c').className)pedir();setTimeout(vuelta,1000);return}ir('GET','/estado',function(){setTimeout(vuelta,1200)})}
 var bs=document.querySelectorAll('[data-o]'),i;
 for(i=0;i<bs.length;i++)bs[i].addEventListener('click',function(){ir('POST','/orden?o='+this.getAttribute('data-o'))});

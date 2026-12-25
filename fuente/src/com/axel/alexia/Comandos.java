@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class Comandos {
     public static final String PONER = "PONER", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
             SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", ABRIR = "ABRIR",
-            VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY",
+            VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA";
 
@@ -52,8 +52,12 @@ public final class Comandos {
         v = saca(t, "(?:(?:recuerda|acuerdate|anota|guarda)(?: de)? que )?me (?:gustan?|encantan?) (?:mucho )?(?:la musica de |las canciones de |el |la |los |las )?(.+)");
         if (v != null) return new Orden(GUSTA, v);
 
-        if (es(t, "(quita|apaga|desactiva|termina|sal|salte|salir|cierra)( ya)?( del?| el)?( modo)? (dj|dije|diyei|di jey|disyoquei)( .*)?")) return new Orden(DJ_NO, "");
+        if (es(t, "(quita|apaga|desactiva|termina|sal|salte|salir|cierra)( ya)?( del?| el)?( modo)? (dj|dije|diyei|di jey|disyoquei|remix|rimix|remis|remixes)( .*)?")) return new Orden(DJ_NO, "");
         if (es(t, ".*\\b(dj|diyei|di jey) de spotify\\b.*")) return new Orden(DJ_SPOTIFY, "");
+        // "Pon un remix de cumbias" son canciones seguidas; "pon Gasolina remix" es una cancion y sigue de largo.
+        v = saca(t, "(?:(?:pon|ponme|ponte|haz|hazme|echa|echate|activa|arma|armame|quiero|toca|tocame|dame|inicia|prende|empieza|reproduce)(?: con)? )?(?:(?:un|el|mi|otro|unos|en|al) )?(?:modo )?(?:remix|rimix|remis|remixes|mix)(?: como dj)?(?: (?:de|del|con|en|para))*(?: (?:musica|canciones|rolas|puras?|puros?|la|las|los|el)(?: de)?)*(?: (.+))?");
+        if (v == null) v = saca(t, "(?:mezcla|mezclame|entrelaza|entrelazame)(?: (?:canciones|musica|rolas|puras?|puros?))*(?: (?:de|con))?(?: (.+))?");
+        if (v != null) return new Orden(REMIX, v);
         v = saca(t, "(activa|pon|ponte|prende|enciende|inicia|abre|se|quiero|entra)?( ?en| ?el| ?al| ?mi| ?un)*( ?modo)? ?(dj|diyei|di jey|disyoquei)( de| con| y pon)?( musica)?( de)?( .*)?");
         if (v != null) v = v.trim().replaceAll("^(en vivo|vivo)( de| con)?", "").trim();
         String actua = saca(t, "(?:actua|comportate|se|haz|hazla|funciona|trabaja|quiero que seas|quiero que actues|ahora eres)(?: como| de)?(?: un| mi| el)? (?:dj|dije|diyei|di jey|disyoquei)(?: en vivo)?(?: de| con| y pon)?(?: musica)?(?: de)?( .*)?");

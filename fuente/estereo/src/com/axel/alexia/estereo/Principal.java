@@ -30,7 +30,7 @@ public final class Principal extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout raiz;
     private TextView arriba, abajo;
-    private Button hablar, dj;
+    private Button hablar, dj, remix;
     private String vista = "";
 
     @Override protected void onCreate(Bundle b) {
@@ -61,6 +61,7 @@ public final class Principal extends Activity {
             hablar.setText(e.oyendo ? "Te escucho" : "Hablar");
             hablar.setBackground(fondo(e.oyendo ? 0xFFFFB703 : AZUL));
             dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : NORMAL));
+            remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : NORMAL));
             if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.aviso = ""; e.waze(d); }
         }
         h.postDelayed(this, 500);
@@ -120,9 +121,10 @@ public final class Principal extends Activity {
         cuerpo.addView(izq, new LinearLayout.LayoutParams(0, -1, 1.5f));
         LinearLayout der = new LinearLayout(this);
         der.setOrientation(LinearLayout.VERTICAL);
-        dj = orden(e, "Modo DJ", "dj", NORMAL, TEXTO, 24);
+        dj = orden(e, "DJ", "dj", NORMAL, TEXTO, 24);
+        remix = orden(e, "Remix", "remix", NORMAL, TEXTO, 24);
         der.addView(trio(orden(e, "Anterior", "anterior", NORMAL, TEXTO, 24), orden(e, "Pausa", "pausa", NORMAL, TEXTO, 24), orden(e, "Siguiente", "siguiente", NORMAL, TEXTO, 24)), new LinearLayout.LayoutParams(-1, 0, 1));
-        der.addView(trio(orden(e, "Volumen −", "baja", NORMAL, TEXTO, 24), orden(e, "Volumen +", "sube", NORMAL, TEXTO, 24), dj), new LinearLayout.LayoutParams(-1, 0, 1));
+        der.addView(trio(orden(e, "Volumen −", "baja", NORMAL, TEXTO, 24), orden(e, "Volumen +", "sube", NORMAL, TEXTO, 24), dj, remix), new LinearLayout.LayoutParams(-1, 0, 1));
         der.addView(trio(boton("Waze aquí", NORMAL, TEXTO, 24, new Runnable() { @Override public void run() { e.soloWaze(); } }),
                 orden(e, "Spotify", "spotify", NORMAL, TEXTO, 24), boton("Productividad", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { e.aviso = "No pude abrir Productividad"; } } })), new LinearLayout.LayoutParams(-1, 0, 1));
@@ -131,9 +133,9 @@ public final class Principal extends Activity {
     }
 
     private Button orden(final Enlazado e, String t, final String o, int f, int c, int s) { return boton(t, f, c, s, new Runnable() { @Override public void run() { e.aviso = ""; e.orden(o); } }); }
-    private LinearLayout trio(View a, View b, View c) {
+    private LinearLayout trio(View... vs) {
         LinearLayout l = new LinearLayout(this);
-        for (View v : new View[]{a, b, c}) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1); p.setMargins(dp(5), dp(5), dp(5), dp(5)); l.addView(v, p); }
+        for (View v : vs) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1); p.setMargins(dp(5), dp(5), dp(5), dp(5)); l.addView(v, p); }
         return l;
     }
     private LinearLayout.LayoutParams fila() { return fila(1); }

@@ -1,7 +1,7 @@
 {
- "codigo": 13,
- "nombre": "2.2",
- "archivo": "Alexia-2.2.apk",
- "sha256": "aebedf5492598d98f54df844a290386c15ab5721e344d685c26bd7a086db6d14",
- "cambios": "Permiso por teléfono en Productividad, sin código largo"
+ "codigo": 14,
+ "nombre": "2.3",
+ "archivo": "Alexia-2.3.apk",
+ "sha256": "32dae12ff6ed83c9139f1dbce47f4600634c58d271173ae4f2469d17b80421cc",
+ "cambios": "Modo remix: canciones seguidas y entrelazadas"
 }

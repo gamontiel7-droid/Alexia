@@ -37,7 +37,7 @@ public final class Enlazado extends Service {
     static volatile Enlazado actual;
     volatile int fase = BUSCANDO;
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
-    volatile boolean oyendo, dj, sinSenal;
+    volatile boolean oyendo, dj, remix, sinSenal;
     volatile List<Red.Telefono> telefonos = new ArrayList<Red.Telefono>();
     private volatile String direccion = "", llave = "", id = "";
     private volatile int vuelta = 0;
@@ -147,7 +147,7 @@ public final class Enlazado extends Service {
 
     private void leer(JSONObject j) {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
-        oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj");
+        oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
         final String d = j.optString("destino");
         if (d.isEmpty()) { abierto = ""; return; }
         if (d.equals(abierto) || !d.matches("https://(www\\.|ul\\.)?waze\\.com/.*")) return;
@@ -171,7 +171,7 @@ public final class Enlazado extends Service {
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;
         try { ordenes.execute(new Runnable() { @Override public void run() {
-            try { Red.Resultado r = Red.pedir("POST", d, "/orden?o=" + o, k); if (r.codigo == 200) { JSONObject j = new JSONObject(r.cuerpo); estado = j.optString("estado"); oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); } }
+            try { Red.Resultado r = Red.pedir("POST", d, "/orden?o=" + o, k); if (r.codigo == 200) { JSONObject j = new JSONObject(r.cuerpo); estado = j.optString("estado"); oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix"); } }
             catch (Exception e) { sinSenal = true; }
         } }); } catch (RuntimeException e) { /* cerrando */ }
     }

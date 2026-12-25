@@ -1,7 +1,7 @@
 {
- "codigo": 4,
- "nombre": "1.3",
+ "codigo": 5,
+ "nombre": "1.4",
  "archivo": "Alexia.apk",
- "sha256": "a300b60317a2bef8ccc54b579c1486c29d5f186f415dab553dd6c4c2a1051ded",
- "cambios": "Spotify se conecta con un botón, recuerda tus gustos y pone éxitos y listas"
+ "sha256": "085cd5d548e362288e88545f474b0cfefaa7b95fd42187b9a6be9d03a6fbae68",
+ "cambios": "Pregunta a dónde mandar cada dirección: al otro teléfono, al estéreo o aquí"
 }

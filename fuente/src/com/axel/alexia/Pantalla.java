@@ -125,8 +125,9 @@ public final class Pantalla extends Activity {
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
-        di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y se abre en el teléfono que elijas.", 16, SUAVE));
+        di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
         di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));
+        di.addView(interruptor("Las que lleguen, abrirlas en el estéreo", "llegan_estereo", false));
         mandarA = boton("", new Runnable() { @Override public void run() { elegirTelefono(); } });
         di.addView(mandarA, alto());
 
@@ -236,13 +237,15 @@ public final class Pantalla extends Activity {
 
     private void elegirTelefono() {
         if (!Enlace.permiso(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 8); return; }
-        final List<android.bluetooth.BluetoothDevice> l = Enlace.emparejados(this);
-        if (l.isEmpty()) { aviso("Enciende el Bluetooth y empareja los dos teléfonos primero"); return; }
-        final String[] n = new String[l.size() + 1];
-        n[0] = "Ninguno: abrir aquí";
-        for (int i = 0; i < l.size(); i++) { String x = l.get(i).getName(); n[i + 1] = x == null ? l.get(i).getAddress() : x; }
-        new AlertDialog.Builder(this).setTitle("Mandar las direcciones a").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
-            Datos.p(Pantalla.this).edit().putString("mandar_a", w == 0 ? "" : l.get(w - 1).getAddress()).putString("mandar_nombre", w == 0 ? "" : n[w]).apply();
+        final List<android.bluetooth.BluetoothDevice> l = Enlace.telefonos(this);
+        final String[] n = new String[l.size() + 3], k = new String[n.length];
+        n[0] = "Preguntar cada vez"; k[0] = "";
+        n[1] = "Siempre en este teléfono"; k[1] = "aqui";
+        n[2] = "Siempre al estéreo"; k[2] = "estereo";
+        for (int i = 0; i < l.size(); i++) { n[i + 3] = "Siempre a " + Enlace.nombre(l.get(i)); k[i + 3] = l.get(i).getAddress(); }
+        if (l.isEmpty()) aviso("Para ver tu otro teléfono aquí, primero empareja los dos por Bluetooth");
+        new AlertDialog.Builder(this).setTitle("Al compartir una dirección").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+            Datos.p(Pantalla.this).edit().putString("mandar_a", k[w]).putString("mandar_nombre", w == 0 ? "" : n[w]).apply();
         } }).show();
     }
 
@@ -270,6 +273,7 @@ public final class Pantalla extends Activity {
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
+        if (c == 9) { if (!Enlace.permiso(this)) aviso("Sin ese permiso no puedo recibir direcciones"); return; }
         if (c == 8) { if (Enlace.permiso(this)) elegirTelefono(); else aviso("Sin ese permiso no puedo pasar direcciones"); return; }
         if (tiene(Manifest.permission.RECORD_AUDIO)) { if (visible) encender(); else encenderAlVolver = true; }
         else aviso("Sin el micrófono no puedo escucharte");
@@ -294,7 +298,7 @@ public final class Pantalla extends Activity {
         String st = sc ? "Conectado. Ya le puede dar play solo." : "Falta conectar. Hasta entonces, solo abre la búsqueda.";
         if (!st.contentEquals(spotify.getText())) spotify.setText(st);
         String mn = Datos.p(Pantalla.this).getString("mandar_nombre", "");
-        String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Se abren aquí. Tocar para mandar a otro" : "Se mandan a: " + mn;
+        String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Preguntar cada vez" : mn;
         if (!mt.contentEquals(mandarA.getText())) mandarA.setText(mt);
         List<String> ds = Datos.direcciones();
         StringBuilder sb = new StringBuilder();
@@ -318,7 +322,8 @@ public final class Pantalla extends Activity {
         boolean encima = Settings.canDrawOverlays(this);
         boolean bat = ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
         boolean mic = tiene(Manifest.permission.RECORD_AUDIO);
-        String clave = "" + encima + bat + mic;
+        boolean bt = Enlace.permiso(this) || !Datos.p(this).getBoolean("recibir", true);
+        String clave = "" + encima + bat + mic + bt;
         if (clave.equals(pendientesAntes)) return;
         pendientesAntes = clave;
         while (pendientes.getChildCount() > 1) pendientes.removeViewAt(1);
@@ -329,6 +334,7 @@ public final class Pantalla extends Activity {
         } }), alto());
         if (!encima) pendientes.addView(boton("Permitir abrir otras apps", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, yo)); } }), alto());
         if (!bat) pendientes.addView(boton("Mantener siempre activa", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, yo)); } }), alto());
+        if (!bt) pendientes.addView(boton("Permitir Bluetooth para recibir direcciones", new Runnable() { @Override public void run() { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 9); } }), alto());
         pendientes.setVisibility(pendientes.getChildCount() > 1 ? View.VISIBLE : View.GONE);
     }
 

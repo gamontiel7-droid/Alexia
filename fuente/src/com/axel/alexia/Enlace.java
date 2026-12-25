@@ -41,6 +41,17 @@ final class Enlace {
         return a == null ? new ArrayList<BluetoothDevice>() : new ArrayList<BluetoothDevice>(a.getBondedDevices());
     }
 
+    /** Solo telefonos emparejados: ni el estereo ni audifonos. */
+    static List<BluetoothDevice> telefonos(Context c) {
+        List<BluetoothDevice> r = new ArrayList<BluetoothDevice>();
+        for (BluetoothDevice d : emparejados(c)) {
+            android.bluetooth.BluetoothClass k = d.getBluetoothClass();
+            if (k == null || k.getMajorDeviceClass() == android.bluetooth.BluetoothClass.Device.Major.PHONE || k.getMajorDeviceClass() == android.bluetooth.BluetoothClass.Device.Major.UNCATEGORIZED) r.add(d);
+        }
+        return r;
+    }
+    static String nombre(BluetoothDevice d) { String n = d.getName(); return n == null || n.isEmpty() ? d.getAddress() : n; }
+
     Enlace(Context c, Oyente o) {
         this.c = c.getApplicationContext();
         oyente = o;

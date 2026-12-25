@@ -171,6 +171,7 @@ public final class Voz extends Service implements Control.Dueno {
             h.post(new Runnable() { @Override public void run() {
                 if (cerrado) return;
                 if (rec != null) rec.cancel();
+                if (Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Te llegó una dirección. Tócala en el estéreo.", null, false); return; }
                 decir("Te llegó una dirección. Abro Waze.", new Runnable() { @Override public void run() {
                     if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(d)).setPackage(WAZE), "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
                 } }, false);
@@ -803,6 +804,13 @@ public final class Voz extends Service implements Control.Dueno {
 
     // ---------- Control desde el estereo ----------
 
+    private static volatile long estereoVisto = 0;
+    private volatile String destinoEstereo = "";
+    private volatile long destinoHora = 0;
+    /** El estereo esta conectado si su pagina pregunto hace poco. */
+    static boolean hayEstereo() { return actual != null && estereoVisto > 0 && SystemClock.elapsedRealtime() - estereoVisto < 15000; }
+    void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }
+
     @Override public String codigo() { return Datos.codigo(this); }
 
     String estadoTexto() {
@@ -815,14 +823,17 @@ public final class Voz extends Service implements Control.Dueno {
     String cancion() { return pista.isEmpty() ? "" : pista + ", " + artista; }
 
     @Override public String estadoJson() {
+        estereoVisto = SystemClock.elapsedRealtime();
+        if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
-            return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("dj", dj)
+            return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
     @Override public boolean orden(final String o) {
-        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|spotify|waze|productividad")) return false;
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|spotify|waze|productividad|visto")) return false;
+        if (o.equals("visto")) { destinoEstereo = ""; return true; }
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
             if (o.equals("hablar")) activar();

@@ -17,11 +17,15 @@ final class Gemini {
         final List<String> canciones = new ArrayList<String>();
         boolean esperar = false;
     }
+    static final String SATURADO = "Google tiene mucha gente usando Gemini ahorita y no me contestó. No es tu teléfono. Intenta en un minuto.";
     private static final String BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
-    private static final String[] MODELOS = {"gemini-flash-lite-latest", "gemini-flash-latest"};
+    private static final String[] MODELOS = {"gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"};
     private static final String REGLAS =
-        "Eres un DJ y asistente de voz dentro del auto de Axel, en la Ciudad de Mexico. Hablas espanol de Mexico, alegre y natural, "
-        + "en una o dos frases cortas porque se lee en voz alta mientras maneja. Conoces musica: propones canciones reales, explicas en breve por que y las pones. "
+        "Eres la asistente personal de voz de Axel, en la Ciudad de Mexico. Le ayudas con lo que sea: dudas, explicaciones, ideas, cuentas, consejos, textos y platica; y tambien con su musica, como buen DJ. "
+        + "Hablas espanol de Mexico, natural y directo. SIEMPRE contesta lo que pregunta, primero la respuesta. Nunca evadas una pregunta ni le digas que se concentre en el camino, que maneje con cuidado o que lo vea despues. "
+        + "No supongas que va manejando: solo si el contexto dice modo trabajo. Sin modo trabajo contesta completo, hasta unas 6 frases si hace falta. En modo trabajo contesta igual lo que pregunta, pero en una o dos frases. Tu respuesta se lee en voz alta: sin listas ni simbolos. "
+        + "Si pregunta por una falla o un error, explicalo con palabras sencillas usando la ultima falla del contexto. No tienes internet: si algo es de hoy o cambia seguido, dilo. Solo habla de musica si el tema es musica. "
+        + "Cuando pida musica propones canciones reales y las pones. "
         + "Si no estas seguro de un dato, no lo digas. Nunca digas la palabra Alexa. No hables de Uber ni inDrive. "
         + "Contesta SOLO un JSON con: decir (texto), accion (una de: poner, siguiente, pausa, seguir, nada), "
         + "valor (para poner: artista o genero en pocas palabras), "
@@ -47,6 +51,7 @@ final class Gemini {
             String salida = null;
             for (int v = 0; v < MODELOS.length * 2; v++) {
                 String m = MODELOS[v / 2];
+                if (v == 6) Thread.sleep(1800); // ultima vuelta: casi siempre se despeja en un momento
                 // Primero pide pensar poco para contestar rapido; si el modelo no acepta ese ajuste, va sin el.
                 JSONObject g = cuerpo.getJSONObject("generationConfig");
                 if (v % 2 == 0) g.put("thinkingConfig", new JSONObject().put("thinkingLevel", "low")); else g.remove("thinkingConfig");
@@ -63,11 +68,12 @@ final class Gemini {
                     if (cod == 200) { salida = todo(c.getInputStream()); break; }
                     InputStream er = c.getErrorStream();
                     String x = er == null ? "" : todo(er);
-                    if (cod == 401 || cod == 403 || x.contains("API_KEY_INVALID") || x.contains("API key")) { r.error = "Gemini no aceptó la llave. Revísala en DJ que platica."; break; }
+                    if (cod == 401 || cod == 403 || x.contains("API_KEY_INVALID") || x.contains("API key")) { r.error = "Gemini no aceptó la llave. Revísala en Ajustes, Plática y DJ."; break; }
                     if (cod == 400 && v % 2 == 0) { r.error = "Gemini no entendió la pregunta."; continue; }
-                    r.error = cod == 429 ? "Se acabaron las preguntas gratis de Gemini por ahora. Intenta en un rato." : "Gemini no contestó. Código " + cod + ".";
+                    if (cod == 404 && r.error != null) { v |= 1; continue; }
+                    r.error = cod == 429 ? "Se acabaron las preguntas gratis de Gemini por ahora. Intenta en un rato." : cod >= 500 ? SATURADO : "Gemini no contestó. Código " + cod + ".";
                     v |= 1; // al otro modelo
-                } catch (java.net.UnknownHostException e) { r.error = "No hay internet para el DJ."; break; }
+                } catch (java.net.UnknownHostException e) { r.error = "No tengo internet para contestarte."; break; }
                 catch (java.net.SocketTimeoutException e) { r.error = "Gemini tardó demasiado en contestar."; v |= 1;
                 } finally { c.disconnect(); }
             }
@@ -95,12 +101,12 @@ final class Gemini {
                 while (historia.size() > 16) { historia.remove(0); historia.remove(0); }
             }
         } catch (Exception e) {
-            r.error = "El DJ falló al contestar (" + e.getClass().getSimpleName() + ").";
+            r.error = "Algo falló al contestar (" + e.getClass().getSimpleName() + ").";
         }
         return r;
     }
 
-    private static String corto(String s) { return s.length() > 500 ? s.substring(0, 500) : s; }
+    private static String corto(String s) { return s.length() > 1300 ? s.substring(0, 1300) : s; }
     private static JSONObject turno(String rol, String t) throws Exception {
         return new JSONObject().put("role", rol).put("parts", new JSONArray().put(new JSONObject().put("text", t)));
     }

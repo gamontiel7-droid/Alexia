@@ -1,7 +1,7 @@
 {
- "codigo": 25,
- "nombre": "2.14",
- "archivo": "Alexia-2.14.apk",
- "sha256": "4ef0d4a97cb9a17a862d9d21f40dcdc33d14c91026aa45feb8cc4c7c7eea96b8",
- "cambios": "Mapa en vivo y fotos en emergencia, tu frase sola con tu voz, sección Seguridad, hora, canción y círculo flotante en el teléfono"
+ "codigo": 26,
+ "nombre": "2.15",
+ "archivo": "Alexia-2.15.apk",
+ "sha256": "cfc34012c00da85f477a4fe7ce15bb67d204b2c8b0dc07b3856d50375e91dfbc",
+ "cambios": "Alexia contesta de todo, modo trabajo solo cuando lo pidas y menos errores 503"
 }

@@ -218,7 +218,7 @@ public final class Pantalla extends Piezas {
             aviso("Listo. Tendrán que pedir permiso otra vez.");
         } }), alto());
 
-        LinearLayout dj = tarjeta(l, "DJ que platica");
+        LinearLayout dj = tarjeta(l, "Plática y DJ");
         dj.addView(texto("Pega aquí tu llave gratis de Gemini. Se guarda solo en este teléfono. Sin llave, las órdenes de música siguen funcionando.", 16, SUAVE));
         final EditText g = campo(Datos.p(this).getString("gemini", "").isEmpty() ? "Llave de Gemini" : "Llave guardada. Pega otra para cambiarla");
         g.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);

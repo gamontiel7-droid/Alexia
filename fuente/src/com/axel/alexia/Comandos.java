@@ -12,7 +12,7 @@ public final class Comandos {
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA",
-            LLAMAR = "LLAMAR", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
+            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -69,6 +69,10 @@ public final class Comandos {
         String v;
         if (t.isEmpty()) return new Orden(CANCELAR, "");
         if (es(t, "(cancela|cancelar|cancelalo|olvidalo|nada|ya nada|callate|silencio|dejalo|no gracias)( eso| todo)?")) return new Orden(CANCELAR, "");
+
+        if (es(t, "(ya )?(vamos|vamonos|voy|me voy|ya me voy|hay que ir|es hora de)( a)? (trabajar|chambear|manejar|dar vueltas|dar la vuelta|ruletear|darle)( .*)?|(activa|pon|entra a|entra en|prende)?( el| en)? ?modo (trabajo|manejo|auto|carro|chamba)|(ya )?(estoy|voy) (manejando|trabajando|en el carro|en el auto)")) return new Orden(TRABAJO_SI, "");
+        if (es(t, "(ya )?(termine|acabe|terminamos|acabamos)( de)? (trabajar|manejar|chambear|dar vueltas|el trabajo|la chamba|mi turno)( .*)?|(quita|apaga|desactiva|sal del?|termina)( el)? modo (trabajo|manejo|auto|carro|chamba)|(ya )?no (estoy|voy) (manejando|trabajando|en el carro|en el auto)|ya (llegue|estoy en|llegamos)( a)?( mi| la)? casa")) return new Orden(TRABAJO_NO, "");
+        if (es(t, "(que|cual)( es| fue| significa| paso con| quiere decir)? (ese|este|el|la|esa)? ?(error|falla)( .*)?|(que|por que) (fallo|fallaste|dio error|salio error|no (la )?(pusiste|puso|contestaste|funciono))( .*)?|que paso( ahi| con (eso|la musica|la cancion|spotify|gemini))?|que (error|falla) (es|fue|salio|dio)( .*)?")) return new Orden(QUE_FALLO, "");
 
         Orden tel = telefono(t);
         if (tel != null) return tel;

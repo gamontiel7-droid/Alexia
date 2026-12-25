@@ -722,6 +722,13 @@ public final class Voz extends Service implements Control.Dueno {
         }
         else if (t.equals(Comandos.QUE_SUENA)) decir(pista.isEmpty() ? "Todavía no me llega el dato de Spotify. Activa el estado de transmisión en sus ajustes."
                 : "Suena " + pista + ", de " + artista, null, false);
+        else if (t.equals(Comandos.TRABAJO_SI) || t.equals(Comandos.TRABAJO_NO)) {
+            boolean si = t.equals(Comandos.TRABAJO_SI);
+            Datos.p(this).edit().putBoolean("trabajo", si).apply();
+            decir(si ? "Va, modo trabajo. Te contesto cortito." : "Listo, quité el modo trabajo.", null, false);
+        }
+        else if (t.equals(Comandos.QUE_FALLO) && (falla.isEmpty() || SystemClock.elapsedRealtime() - fallaHora > 20 * 60000L) && conGemini()) platicar(texto);
+        else if (t.equals(Comandos.QUE_FALLO)) decir(falla.isEmpty() ? "No tengo ninguna falla anotada." : "Lo último que falló: " + falla, null, false);
         else if (t.equals(Comandos.HORA)) {
             Calendar c = Calendar.getInstance();
             decir(String.format(Locale.ROOT, "Son las %d:%02d", c.get(Calendar.HOUR) == 0 ? 12 : c.get(Calendar.HOUR), c.get(Calendar.MINUTE)), null, false);
@@ -828,12 +835,22 @@ public final class Voz extends Service implements Control.Dueno {
 
     private boolean conGemini() { return Datos.p(this).getString("gemini", "").length() > 10; }
 
+    private String falla = "";
+    private long fallaHora = 0;
+    private void anotarFalla(String m) { falla = m; fallaHora = SystemClock.elapsedRealtime(); }
+    private static final String[] DIAS = {"domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"};
+    private String ahora() {
+        Calendar c = Calendar.getInstance();
+        return DIAS[c.get(Calendar.DAY_OF_WEEK) - 1] + String.format(Locale.US, " %d/%d/%d %02d:%02d", c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+                + (Datos.p(this).getBoolean("trabajo", false) ? ". Modo trabajo activo" : "") + (falla.isEmpty() || SystemClock.elapsedRealtime() - fallaHora > 20 * 60000L ? "" : ". Ultima falla: " + falla) + ". ";
+    }
+
     private void platicar(final String texto) {
         estado = PENSANDO;
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -846,7 +863,13 @@ public final class Voz extends Service implements Control.Dueno {
             final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
             h.post(new Runnable() { @Override public void run() {
                 if (mio != turno) return;
-                if (r.error != null) { aviso = r.error; decir(r.error, null, false); return; }
+                if (r.error != null) {
+                    anotarFalla(r.error);
+                    // Si pedia musica, no hace falta la platica: se pone directo.
+                    Comandos.Orden q = Comandos.entender(texto);
+                    if (q.tipo.equals(Comandos.PONER) && web.conectado()) { decir("Va " + q.valor, poner(q.valor, true), false); return; }
+                    aviso = r.error; decir(r.error, null, false); return;
+                }
                 Runnable a = null;
                 if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
                 else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -966,7 +989,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private void avisar(final String m) {
-        h.post(new Runnable() { @Override public void run() { aviso = m; if (estado == ESPERA) decir(m, null, false); } });
+        h.post(new Runnable() { @Override public void run() { aviso = m; anotarFalla(m); if (estado == ESPERA) decir(m, null, false); } });
     }
 
     /** El Spotify del estereo, si se eligio para la musica. Si esta cerrado, lo abre y espera. null: suena en el telefono. */

@@ -46,6 +46,7 @@ public final class Pantalla extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Button grande;
     private TextView estado, detalle, estereo;
+    private TextView vozTexto;
     private LinearLayout pendientes;
     private Button actualizar;
     private TextView version, spotify;
@@ -119,6 +120,15 @@ public final class Pantalla extends Activity {
         } });
         ac.addView(actualizar, alto());
 
+        LinearLayout vo = tarjeta(l, "Voz de Alexia");
+        vozTexto = texto("", 17, SUAVE);
+        vo.addView(vozTexto);
+        vo.addView(boton("Elegir voz", new Runnable() { @Override public void run() { elegirVoz(); } }), alto());
+        vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
+        vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
+        vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(boton("Conectar con Dalevoz", new Runnable() { @Override public void run() { conectarDalevoz(""); } }), alto());
+
         LinearLayout sp = tarjeta(l, "Conectar Spotify");
         spotify = texto("", 17, SUAVE);
         sp.addView(spotify);
@@ -127,6 +137,15 @@ public final class Pantalla extends Activity {
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
         an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Actívalo cuando Productividad ya tenga el enlace con Alexia; antes de eso no se guarda nada.", 16, SUAVE));
         an.addView(interruptor("Mandar a Productividad", "anotar", false));
+        final String[] dv = {"donde estaba", "Waze", "la pantalla de inicio", "ningún lado: ver Productividad"};
+        final Button al = boton("", null);
+        al.setText("Al guardar, regresar a " + dv[Datos.p(this).getInt("al_guardar", 0)]);
+        al.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int k = (Datos.p(Pantalla.this).getInt("al_guardar", 0) + 1) % 4;
+            Datos.p(Pantalla.this).edit().putInt("al_guardar", k).apply();
+            al.setText("Al guardar, regresar a " + dv[k]);
+        } });
+        an.addView(al, alto());
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
@@ -217,6 +236,137 @@ public final class Pantalla extends Activity {
         mostrarFalla();
     }
 
+    // ---------- Voz ----------
+
+    private void pintarVoz() {
+        android.content.SharedPreferences p = Datos.p(this);
+        boolean con = !p.getString("dalevoz", "").isEmpty();
+        vozTexto.setText("Ahora: " + (p.getString("voz_id", "").isEmpty() ? "voz del teléfono" : p.getString("voz_nombre", "")) + "\n" + (con ? "Dalevoz conectada. Dalevoz hace la voz; si no hay internet, contesto con la del teléfono." : "Conecta Dalevoz para tener más voces."));
+    }
+
+    private void probarVoz() {
+        if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.probarVoz();
+    }
+
+    /** Botones grandes de menos y mas para un ajuste de la voz. */
+    private View masMenos(final String nombre, final String clave, final int normal, final int paso, final int min, final int max) {
+        LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        f.setPadding(0, dp(12), 0, 0);
+        final TextView t = texto("", 18, TEXTO);
+        t.setGravity(Gravity.CENTER);
+        final Runnable pinta = new Runnable() { @Override public void run() {
+            int v = Datos.p(Pantalla.this).getInt(clave, normal), d = (v - normal) / paso;
+            t.setText(nombre + "\n" + (d == 0 ? "normal" : d > 0 ? "+" + d : "" + d));
+        } };
+        for (int k = -1; k <= 1; k++) {
+            if (k == 0) { f.addView(t, new LinearLayout.LayoutParams(0, -2, 2)); continue; }
+            final int s = k * paso;
+            Button b = boton(k < 0 ? "−" : "+", new Runnable() { @Override public void run() {
+                int v = Math.max(min, Math.min(max, Datos.p(Pantalla.this).getInt(clave, normal) + s));
+                Datos.p(Pantalla.this).edit().putInt(clave, v).apply();
+                pinta.run();
+            } });
+            b.setTextSize(26);
+            b.setContentDescription((k < 0 ? "Menos " : "Más ") + nombre);
+            f.addView(b, new LinearLayout.LayoutParams(0, dp(60), 1));
+        }
+        pinta.run();
+        return f;
+    }
+
+    private void conectarDalevoz(String codigo) {
+        final EditText e = campo("Pega aquí el código");
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setText(codigo);
+        LinearLayout c = columna();
+        c.setPadding(dp(20), dp(8), dp(20), 0);
+        c.addView(texto(codigo.isEmpty() ? "1. Abre Dalevoz.\n2. Entra a Ajustes y busca “Conectar una app”.\n3. Escribe Alexia y toca “Generar código”.\n4. Regresa aquí y pégalo." : "Dalevoz mandó su código. Conéctalo solo si tú lo pediste.", 17, TEXTO));
+        c.addView(e);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("Conectar Dalevoz").setView(c)
+            .setPositiveButton("Conectar", null).setNegativeButton("Cerrar", null)
+            .setNeutralButton("Abrir Dalevoz", null).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Dalevoz.CASA))); } });
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            try {
+                Datos.p(Pantalla.this).edit().putString("dalevoz", Dalevoz.clave(e.getText().toString())).apply();
+                d.dismiss();
+                elegirVoz();
+            } catch (Dalevoz.Falla x) { aviso(x.getMessage()); }
+        } });
+    }
+
+    private void elegirVoz() {
+        final String k = Datos.p(this).getString("dalevoz", "");
+        if (k.isEmpty()) { conectarDalevoz(""); return; }
+        aviso("Buscando tus voces…");
+        new Thread(new Runnable() { @Override public void run() {
+            List<Dalevoz.Una> l = null;
+            String m = "";
+            try { l = new Dalevoz(new java.io.File(getCacheDir(), "voz"), k).voces(); } catch (Dalevoz.Falla e) { m = e.getMessage(); }
+            final List<Dalevoz.Una> r = l;
+            final String mal = m;
+            h.post(new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                if (r == null) aviso(mal); else elegirSexo(r);
+            } });
+        } }).start();
+    }
+
+    private void elegirSexo(final List<Dalevoz.Una> l) {
+        final String[] s = {"F", "M", "", "tel"};
+        lista("¿Qué voz quieres?", new String[]{"Mujer", "Hombre", "Ver todas", "Voz del teléfono"}, new Elegido() { @Override public void es(int w) {
+            if (s[w].equals("tel")) { ponerVoz(null); return; }
+            List<Dalevoz.Una> r = new java.util.ArrayList<Dalevoz.Una>();
+            for (Dalevoz.Una u : l) if (s[w].isEmpty() || u.sexo.equals(s[w])) r.add(u);
+            elegirPais(r);
+        } });
+    }
+
+    private void elegirPais(final List<Dalevoz.Una> l) {
+        final java.util.LinkedHashMap<String, List<Dalevoz.Una>> g = new java.util.LinkedHashMap<String, List<Dalevoz.Una>>();
+        for (Dalevoz.Una u : l) {
+            String n = u.mia ? "Mis voces guardadas" : Dalevoz.lugar(u.lugar);
+            if (!g.containsKey(n)) g.put(n, new java.util.ArrayList<Dalevoz.Una>());
+            g.get(n).add(u);
+        }
+        if (g.isEmpty()) { aviso("Dalevoz no tiene voces de ese tipo"); return; }
+        final String[] n = g.keySet().toArray(new String[0]), t = new String[n.length];
+        for (int i = 0; i < n.length; i++) t[i] = n[i] + " (" + g.get(n[i]).size() + ")";
+        lista("¿De qué país?", t, new Elegido() { @Override public void es(int w) {
+            final List<Dalevoz.Una> v = g.get(n[w]);
+            String[] e = new String[v.size()];
+            for (int i = 0; i < e.length; i++) e[i] = v.get(i).etiqueta() + (v.get(i).creada ? "\n(suena con una voz parecida)" : "");
+            lista(n[w], e, new Elegido() { @Override public void es(int q) { ponerVoz(v.get(q)); } });
+        } });
+    }
+
+    private interface Elegido { void es(int w); }
+    private void lista(String titulo, String[] n, final Elegido r) {
+        new AlertDialog.Builder(this).setTitle(titulo).setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { r.es(w); } }).show();
+    }
+
+    private void ponerVoz(Dalevoz.Una u) {
+        android.content.SharedPreferences.Editor e = Datos.p(this).edit();
+        if (u == null) e.remove("voz_id").remove("voz_nombre").remove("voz_mia");
+        else e.putString("voz_id", u.id).putBoolean("voz_mia", u.mia).putString("voz_nombre", u.etiqueta() + (u.lugar.isEmpty() ? "" : ", " + Dalevoz.lugar(u.lugar)));
+        e.apply();
+        pintarVoz();
+        probarVoz();
+    }
+
+    /** Dalevoz puede mandar su codigo directo con alexia-axel://voz?c=... Siempre se pregunta antes. */
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
+    private void revisarEnlace() {
+        Intent i = getIntent();
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"alexia-axel".equals(u.getScheme()) || !"voz".equals(u.getHost())) return;
+        setIntent(new Intent());
+        String c = u.getQueryParameter("c");
+        if (c != null && c.length() < 2000) conectarDalevoz(c);
+    }
+
     /** Espera en este mismo telefono la respuesta de Spotify despues de aceptar. */
     private void conectarSpotify() {
         final android.content.Context app = getApplicationContext();
@@ -297,6 +447,8 @@ public final class Pantalla extends Activity {
     @Override protected void onResume() {
         super.onResume();
         visible = true;
+        pintarVoz();
+        revisarEnlace();
         h.post(refresco);
         if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 6 * 3600000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);
         if (encenderAlVolver) { encenderAlVolver = false; encender(); }

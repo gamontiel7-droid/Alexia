@@ -1,5 +1,8 @@
 package com.axel.alexia;
 
+import java.io.File;
+import android.media.PlaybackParams;
+import android.media.MediaPlayer;
 import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -70,6 +73,9 @@ public final class Voz extends Service implements Control.Dueno {
     private AudioFocusRequest foco;
     private boolean conFoco;
     private TextToSpeech tts;
+    private MediaPlayer suena;
+    private long sinDalevoz = 0;
+    private final ExecutorService voces = Executors.newFixedThreadPool(2);
     private boolean ttsListo;
     private int frase = 0;
     private SpeechRecognizer rec;
@@ -253,7 +259,9 @@ public final class Voz extends Service implements Control.Dueno {
             h.removeCallbacksAndMessages(null);
             pararOido();
             if (rec != null) rec.destroy();
-            if (tts != null) { tts.stop(); tts.shutdown(); }
+            callar();
+            voces.shutdownNow();
+            if (tts != null) tts.shutdown();
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
             if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
             soltarRed();
@@ -321,6 +329,8 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("microfono ocupado");
                 r.startRecording();
                 short[] b = new short[Oido.BLOQUE];
+                float[] lim = limites();
+                int cuenta = 1;
                 while (hiloOido == yo) {
                     int n = 0;
                     while (n < b.length && hiloOido == yo) {
@@ -329,7 +339,8 @@ public final class Voz extends Service implements Control.Dueno {
                         n += k;
                     }
                     if (hiloOido != yo) break;
-                    if (oido.escuchar(b) >= limite()) {
+                    if (cuenta++ % 10 == 0) lim = limites();
+                    if (oido.oye(b, lim[0], lim[1])) {
                         h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; activar(); } } });
                         break;
                     }
@@ -347,9 +358,13 @@ public final class Voz extends Service implements Control.Dueno {
         }
     }
 
-    private float limite() {
+    // Poco sensible, normal y muy sensible: {detector, filtro}
+    private static final float[][] LIMITES = {{0.25f, 0.7f}, {0.1f, 0.5f}, {0.02f, 0.5f}};
+    /** Con musica sonando en el telefono es mas exigente, para que la cancion no la despierte. */
+    private float[] limites() {
         int s = Datos.p(this).getInt("sensible", 1);
-        return s == 0 ? 0.8f : s == 2 ? 0.25f : 0.5f;
+        float[] l = LIMITES[s < 0 || s > 2 ? 1 : s];
+        return s != 0 && audio.isMusicActive() ? new float[]{Math.max(l[0], 0.25f), l[1]} : l;
     }
 
     // ---------- Escuchar la orden ----------
@@ -361,7 +376,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         alTerminar = null;
         aviso = "";
-        if (tts != null) tts.stop();
+        callar();
         pararOido();
         pedirFoco();
         tono(ToneGenerator.TONE_PROP_BEEP);
@@ -431,7 +446,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     void cancelar() {
-        if (tts != null) tts.stop();
+        callar();
         contesto = "Cancelado";
         aviso = "";
         descansar(null);
@@ -617,7 +632,12 @@ public final class Voz extends Service implements Control.Dueno {
         arrancarOido(); // para poder interrumpir
         final String ctx = (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen();
         h.postDelayed(new Runnable() { @Override public void run() {
-            if (mio == turno && estado == PENSANDO && ttsListo) tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno");
+            if (mio != turno || estado != PENSANDO) return;
+            String voz = Datos.p(Voz.this).getString("voz_id", "");
+            Dalevoz dv = voz.isEmpty() ? null : dalevoz();
+            File g = dv == null ? null : dv.guardado("Dame un momento", voz);
+            if (g != null) sonar(g, "", -1);
+            else if (dv == null && ttsListo) { tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno"); }
         } }, 2500);
         red.execute(new Runnable() { @Override public void run() {
             final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
@@ -815,7 +835,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r < 0) return false;
                 if (r == 1) h.post(new Runnable() { @Override public void run() {
                     contarle(Entregas.frase(e));
-                    if (!e.equals("error") || !porMandar.isEmpty()) siguienteNota();
+                    if (!e.equals("error") || !porMandar.isEmpty()) { siguienteNota(); if (!e.equals("error")) h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, 700); }
                 } });
                 return true;
             } });
@@ -870,21 +890,46 @@ public final class Voz extends Service implements Control.Dueno {
                     .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
             if (a.monto > 0) j.put("monto", a.monto);
             String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
-            if (!lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.PRODUCTIVIDAD + "/#alexia=" + b)).setPackage("com.android.chrome"), "Chrome")) { avisar("No lo mandé: " + aviso); siguienteNota(); return; }
+            if (!volviendo) desdeAlexia = Pantalla.visible;
+            volviendo = true;
+            if (!lanzar(verProductividad("/#alexia=" + b), "Productividad")) { avisar("No lo mandé: " + aviso); volviendo = false; siguienteNota(); return; }
             entregas.mandada(id);
             h.postDelayed(new Runnable() { @Override public void run() {
                 if (!entregas.vencio(id)) return;
+                volviendo = false;
                 contarle("No pude confirmar, revisa Productividad");
                 if (!porMandar.isEmpty()) siguienteNota(); // si no hay otra, deja Productividad a la vista
             } }, Entregas.ESPERA);
         } catch (Exception e) { avisar("No lo mandé a Productividad. Intenta otra vez."); siguienteNota(); }
     }
 
+    private boolean volviendo, desdeAlexia;
+
+    /** Productividad instalada como app (usa la misma sesion de Chrome). Si no esta instalada, se abre en Chrome. */
+    private Intent verProductividad(String resto) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.PRODUCTIVIDAD + resto)).addCategory(Intent.CATEGORY_BROWSABLE);
+        for (ResolveInfo r : getPackageManager().queryIntentActivities(i, PackageManager.MATCH_ALL))
+            if (r.activityInfo.packageName.startsWith("org.chromium.webapk.")) return i.setPackage(r.activityInfo.packageName);
+        return i.setPackage("com.android.chrome");
+    }
+
+    /** Ya se guardo: quita Productividad de enfrente y regresa a donde estabas. */
+    private void regresar() {
+        if (!volviendo || !porMandar.isEmpty()) return;
+        volviendo = false;
+        int m = Datos.p(this).getInt("al_guardar", 0);
+        if (m == 3) return;
+        boolean w = m == 1 || (m == 0 && !desdeAlexia && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 4 * 3600000L);
+        if (w) waze("").run();
+        else if (m == 0 && desdeAlexia) lanzar(new Intent(this, Pantalla.class), "Alexia");
+        else lanzar(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "inicio");
+    }
+
     /** Manda la que estaba esperando, ya que la anterior tuvo respuesta. */
     private void siguienteNota() {
         h.postDelayed(new Runnable() { @Override public void run() {
             if (cerrado || entregas.ocupada()) return;
-            if (porMandar.isEmpty()) { volverAWaze(); return; }
+            if (porMandar.isEmpty()) return;
             if (estado != ESPERA) { siguienteNota(); return; }
             porMandar.poll().run();
         } }, 3000);
@@ -892,7 +937,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     private Runnable productividad() {
         return new Runnable() { @Override public void run() {
-            lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD))), "Productividad");
+            lanzar(verProductividad("/"), "Productividad");
         } };
     }
 
@@ -938,7 +983,6 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r < 0) r = tts.setLanguage(new Locale("es"));
                 if (r < 0) { aviso = "Falta la voz en español del teléfono"; return; }
                 tts.setAudioAttributes(at);
-                tts.setSpeechRate(1.05f);
                 ttsListo = true;
             } }); }
         });
@@ -959,18 +1003,107 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
-    private void decir(String t, Runnable despues, boolean oirDespues) {
+    private void decir(String t, final Runnable despues, boolean oirDespues) {
+        callar();
         turno++;
         contesto = t;
-        if (t.isEmpty() || !ttsListo) { descansar(despues); return; }
+        final String voz = Datos.p(this).getString("voz_id", "");
+        final Dalevoz dv = voz.isEmpty() || SystemClock.elapsedRealtime() < sinDalevoz ? null : dalevoz();
+        if (t.isEmpty() || (!ttsListo && dv == null)) { descansar(despues); return; }
         estado = HABLANDO;
         alTerminar = despues;
         oirAlTerminar = oirDespues;
         pedirFoco();
         final int f = ++frase;
-        if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "f" + f) != TextToSpeech.SUCCESS) { descansar(despues); return; }
+        if (dv == null) delTelefono(t, f); else deDalevoz(dv, t, voz, f);
+        if (estado != HABLANDO) return;
         arrancarOido(); // asi puedes interrumpirla diciendo su nombre
-        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, 6000 + t.length() * 120L);
+        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, (long) (10000 + t.length() * 130L / ritmo()));
+    }
+
+    // Tono en semitonos y velocidad en por ciento; valen igual para las dos voces.
+    private float tonoVoz() { return (float) Math.pow(2, Datos.p(this).getInt("voz_tono", 0) / 12.0); }
+    private float ritmo() { return Datos.p(this).getInt("voz_ritmo", 100) / 100f; }
+
+    private void delTelefono(String t, int f) {
+        if (ttsListo) {
+            tts.setPitch(tonoVoz());
+            tts.setSpeechRate(1.05f * ritmo());
+            if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "f" + f) == TextToSpeech.SUCCESS) return;
+        }
+        fin("f" + f);
+    }
+
+    private Dalevoz dalevoz() {
+        String k = Datos.p(this).getString("dalevoz", "");
+        return k.isEmpty() ? null : new Dalevoz(new File(getCacheDir(), "voz"), k);
+    }
+
+    /** Pide el audio a Dalevoz. Si tarda o falla, contesta con la voz del telefono para no dejarte esperando. */
+    private void deDalevoz(final Dalevoz dv, final String t, final String voz, final int f) {
+        File g = dv.guardado(t, voz);
+        if (g != null) { sonar(g, t, f); return; }
+        final boolean mia = Datos.p(this).getBoolean("voz_mia", false);
+        final boolean[] ya = {false};
+        voces.execute(new Runnable() { @Override public void run() {
+            File a = null;
+            String m = null;
+            try { a = dv.audio(t, voz, mia); } catch (Dalevoz.Falla e) { m = e.getMessage(); }
+            final File audio = a;
+            final String mal = m;
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado) return;
+                if (mal != null) { aviso = mal.replaceAll("\\.$", "") + ". Uso la voz del teléfono."; sinDalevoz = SystemClock.elapsedRealtime() + 120000; }
+                if (ya[0] || f != frase || estado != HABLANDO) return;
+                ya[0] = true;
+                if (audio != null) sonar(audio, t, f); else delTelefono(t, f);
+            } });
+        } });
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (ya[0] || f != frase || estado != HABLANDO) return;
+            ya[0] = true;
+            delTelefono(t, f);
+        } }, 5000);
+    }
+
+    private void sonar(File a, final String t, final int f) {
+        callar();
+        final MediaPlayer m = new MediaPlayer();
+        suena = m;
+        try {
+            m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            m.setDataSource(a.getPath());
+            m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer x) { if (suena == m) { callar(); fin("f" + f); } } });
+            m.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer x, int w, int e) { if (suena == m) { callar(); if (f == frase && estado == HABLANDO) delTelefono(t, f); } return true; } });
+            m.prepare();
+            if (tonoVoz() != 1f || ritmo() != 1f) m.setPlaybackParams(new PlaybackParams().setPitch(tonoVoz()).setSpeed(ritmo()));
+            m.start();
+        } catch (Exception e) {
+            a.delete();
+            callar();
+            delTelefono(t, f);
+        }
+    }
+
+    private void callar() {
+        if (tts != null) tts.stop();
+        MediaPlayer m = suena;
+        suena = null;
+        if (m != null) m.release();
+    }
+
+    /** Dice una frase para escuchar como quedo la voz. */
+    void probarVoz() {
+        if (estado == OYENDO) return;
+        sinDalevoz = 0;
+        aviso = "";
+        decir("Hola, soy tu asistente. Así se escucha mi voz.", null, false);
+        final Dalevoz dv = dalevoz();
+        final String voz = Datos.p(this).getString("voz_id", "");
+        final boolean mia = Datos.p(this).getBoolean("voz_mia", false);
+        if (dv != null && !voz.isEmpty()) voces.execute(new Runnable() { @Override public void run() {
+            try { dv.audio("Dame un momento", voz, mia); } catch (Dalevoz.Falla e) { /* se pedira despues */ }
+        } });
     }
 
     private void pedirFoco() { if (!conFoco) conFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; }

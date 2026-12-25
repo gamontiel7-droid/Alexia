@@ -6,16 +6,18 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Detector de la palabra "Alexa". Trabaja dentro del telefono, sin internet y sin guardar audio.
+ * Detector de "Alexa" y "Alexia", con un segundo filtro entrenado contra platicas y canciones. Trabaja dentro del telefono, sin internet y sin guardar audio.
  * Usa los modelos de openWakeWord (CC BY-NC-SA 4.0, uso personal) calculados paso a paso.
- * Recibe bloques de 1280 muestras (80 ms a 16 kHz) y devuelve un valor de 0 a 1.
+ * Recibe bloques de 1280 muestras (80 ms a 16 kHz).
  */
 public final class Oido {
     public static final int BLOQUE = 1280;
     private final float[] ventana = new float[512];
     private final float[][] mel = new float[257][32];
     private final Capa[] capas;
-    private final float[] w1, b1, w2, b2, w3, b3;
+    private final float[][] cabezas = new float[12][]; // 6 del detector y 6 del filtro
+    private final float[] vistos = new float[8]; // ultimos 4 valores de cada uno
+    private int vuelta = 0;
     private final float[] audio = new float[BLOQUE + 480];
     private final float[] re = new float[512], im = new float[512];
     private final float[] cosT = new float[256], sinT = new float[256];
@@ -126,9 +128,8 @@ public final class Oido {
                 }
                 c.filas = new float[c.kh][];
             }
-            w1 = new float[128 * 1536]; b1 = new float[128]; leer(d, w1); leer(d, b1);
-            w2 = new float[128 * 128]; b2 = new float[128]; leer(d, w2); leer(d, b2);
-            w3 = new float[128]; b3 = new float[1]; leer(d, w3); leer(d, b3);
+            int[] t = {128 * 1536, 128, 128 * 128, 128, 128, 1};
+            for (int i = 0; i < 12; i++) { cabezas[i] = new float[t[i % 6]]; leer(d, cabezas[i]); }
         } finally { d.close(); }
         for (int i = 0; i < 256; i++) {
             cosT[i] = (float) Math.cos(-2 * Math.PI * i / 512);
@@ -150,6 +151,7 @@ public final class Oido {
         java.util.Arrays.fill(uno, 1f);
         for (int i = 0; i < 76; i++) empujar(uno.clone());
         listos = 0;
+        java.util.Arrays.fill(vistos, 0f);
     }
 
     private void empujar(float[] fila) {
@@ -163,7 +165,15 @@ public final class Oido {
         listos++;
     }
 
-    public float escuchar(short[] bloque) {
+    /** Verdadero si se oyo el nombre: los dos tienen que estar de acuerdo en menos de un tercio de segundo. */
+    public boolean oye(short[] bloque, float minimo, float filtro) {
+        escuchar(bloque);
+        return valor(0) >= minimo && valor(4) >= filtro;
+    }
+
+    float valor(int o) { return Math.max(Math.max(vistos[o], vistos[o + 1]), Math.max(vistos[o + 2], vistos[o + 3])); }
+
+    private void escuchar(short[] bloque) {
         System.arraycopy(audio, BLOQUE, audio, 0, 480);
         for (int i = 0; i < BLOQUE; i++) audio[480 + i] = bloque[i];
         float[][] m = new float[8][32];
@@ -187,11 +197,15 @@ public final class Oido {
             for (int b = 0; b < 32; b++) m[t][b] = (m[t][b] < piso ? piso : m[t][b]) / 10f + 2f;
             empujar(m[t]);
         }
-        if (listos < 16) return 0f;
-        float[] a = densa(memoria, w1, b1, 1536), c = densa(a, w2, b2, 128);
-        float s = b3[0];
-        for (int i = 0; i < 128; i++) s += c[i] * w3[i];
-        return (float) (1.0 / (1.0 + Math.exp(-s)));
+        if (listos < 16) return;
+        vuelta = (vuelta + 1) % 4;
+        for (int k = 0; k < 2; k++) {
+            int q = k * 6;
+            float[] a = densa(memoria, cabezas[q], cabezas[q + 1], 1536), c = densa(a, cabezas[q + 2], cabezas[q + 3], 128);
+            float s = cabezas[q + 5][0];
+            for (int i = 0; i < 128; i++) s += c[i] * cabezas[q + 4][i];
+            vistos[k * 4 + vuelta] = (float) (1.0 / (1.0 + Math.exp(-s)));
+        }
     }
 
     private static float[] densa(float[] x, float[] w, float[] b, int n) {

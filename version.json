@@ -1,7 +1,7 @@
 {
- "codigo": 14,
- "nombre": "2.3",
- "archivo": "Alexia-2.3.apk",
- "sha256": "32dae12ff6ed83c9139f1dbce47f4600634c58d271173ae4f2469d17b80421cc",
- "cambios": "Modo remix: canciones seguidas y entrelazadas"
+ "codigo": 15,
+ "nombre": "2.4",
+ "archivo": "Alexia-2.4.apk",
+ "sha256": "0114434894fbc3b98b24a3027deb2df179e46bb413db9ebfa2708c2d55f1a653",
+ "cambios": "Menos activaciones falsas, voces de Dalevoz, tono y velocidad, y gastos en tu app instalada"
 }

@@ -55,7 +55,7 @@ import java.util.concurrent.Executors;
 /** Siempre activo: espera su nombre, escucha la orden y la hace. */
 public final class Voz extends Service implements Control.Dueno {
     static final String SPOTIFY = "com.spotify.music", WAZE = "com.waze", YOUTUBE = "com.google.android.youtube";
-    static final String HABLAR = "hablar", DETENER = "detener";
+    static final String HABLAR = "hablar", DETENER = "detener", USAR = "usar";
     static volatile Voz actual;
 
     private static final int ESPERA = 0, OYENDO = 1, PENSANDO = 2, HABLANDO = 3;
@@ -121,6 +121,7 @@ public final class Voz extends Service implements Control.Dueno {
             arrancar();
         }
         if (HABLAR.equals(a)) activar();
+        if (USAR.equals(a) && pausada()) usarAqui();
         return START_NOT_STICKY;
     }
 
@@ -141,6 +142,10 @@ public final class Voz extends Service implements Control.Dueno {
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
         reciboProductividad();
+        if (reclamar || !Datos.p(this).contains("turno_desde")) usarAqui();
+        else pausadaPor = Datos.p(this).getString("pausada_por", "");
+        reclamar = false;
+        h.post(avisarTurno);
         h.postDelayed(vigilar, 15000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
@@ -158,7 +163,9 @@ public final class Voz extends Service implements Control.Dueno {
             Control c = new Control(this, leerArchivo("estereo.html"));
             c.iniciar(Datos.PUERTO);
             control = c;
-            faro = new Faro(Datos.id(this), Datos.nombre(this), Datos.PUERTO);
+            faro = new Faro(Datos.id(this), Datos.nombre(this), Datos.PUERTO, new Faro.Oyente() { @Override public void aviso(final Turno.Aviso a) {
+                h.post(new Runnable() { @Override public void run() { otroTelefono(a, false); } });
+            } });
             android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
             if (w != null) { avisosRed = w.createMulticastLock("alexia"); avisosRed.setReferenceCounted(false); avisosRed.acquire(); }
         } catch (Exception e) { aviso = "No pude abrir el control del estéreo"; }
@@ -178,7 +185,9 @@ public final class Voz extends Service implements Control.Dueno {
     void enlaceTelefonos() {
         boolean quiere = Datos.p(this).getBoolean("recibir", true) && Enlace.permiso(this);
         if (!quiere) { if (enlace != null) { enlace.cerrar(); enlace = null; } return; }
-        if (enlace == null) enlace = new Enlace(this, new Enlace.Oyente() { @Override public void llego(final String d) {
+        if (enlace == null) enlace = new Enlace(this, new Enlace.Oyente() {
+            @Override public void turno(final Turno.Aviso a, final String quien) { h.post(new Runnable() { @Override public void run() { recordar("bt_mios", quien); otroTelefono(a, true); } }); }
+            @Override public void llego(final String d) {
             h.post(new Runnable() { @Override public void run() {
                 if (cerrado) return;
                 if (rec != null) rec.cancel();
@@ -191,6 +200,68 @@ public final class Voz extends Service implements Control.Dueno {
     private Faro faro;
     private android.net.wifi.WifiManager.MulticastLock avisosRed;
     private void soltarRed() { if (avisosRed != null) { if (avisosRed.isHeld()) avisosRed.release(); avisosRed = null; } }
+
+    // ---------- Un solo telefono activo ----------
+    static volatile boolean reclamar; // se toco Encender: este telefono pide el turno
+    volatile String pausadaPor = "", desconocido = "", desconocidoNombre = "";
+    boolean pausada() { return !pausadaPor.isEmpty(); }
+
+    private void recordar(String clave, String x) {
+        java.util.Set<String> s = new java.util.HashSet<String>(Datos.p(this).getStringSet(clave, new java.util.HashSet<String>()));
+        if (s.add(x)) Datos.p(this).edit().putStringSet(clave, s).apply();
+    }
+    private boolean esMio(String id) { return Datos.p(this).getStringSet("mis_telefonos", new java.util.HashSet<String>()).contains(id); }
+
+    /** Este telefono toma el turno y los demas se pausan. */
+    void usarAqui() {
+        long d = Math.max(System.currentTimeMillis(), Datos.p(this).getLong("turno_visto", 0) + 1);
+        Datos.p(this).edit().putLong("turno_desde", d).putLong("turno_visto", d).remove("pausada_por").apply();
+        boolean antes = pausada();
+        pausadaPor = "";
+        if (antes) { aviso = ""; avisoNota(); arrancarOido(); }
+        final String t = Turno.texto(Datos.id(this), d, Datos.nombre(this));
+        for (int i = 0; i < 3; i++) h.postDelayed(new Runnable() { @Override public void run() { gritar(t); } }, i * 700L);
+        if (!Enlace.permiso(this)) return;
+        final java.util.Set<String> a = new java.util.LinkedHashSet<String>(Datos.p(this).getStringSet("bt_mios", new java.util.HashSet<String>()));
+        String c = Enlace.central(this);
+        if (!c.isEmpty()) a.add(c);
+        if (!a.isEmpty()) buscador.execute(new Runnable() { @Override public void run() { for (String x : a) Enlace.mandar(getApplicationContext(), x, t); } });
+    }
+
+    private void gritar(final String t) {
+        if (cerrado) return;
+        try { avisos.execute(new Runnable() { @Override public void run() { Turno.gritar(t, Faro.PUERTO); } }); } catch (RuntimeException e) { /* cerrando */ }
+    }
+    private final ExecutorService avisos = Executors.newSingleThreadExecutor();
+    private final Runnable avisarTurno = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        if (!pausada()) gritar(Turno.texto(Datos.id(Voz.this), Datos.p(Voz.this).getLong("turno_desde", 0), Datos.nombre(Voz.this)));
+        h.postDelayed(this, 8000);
+    } };
+
+    /** seguro: llego por Bluetooth de un telefono emparejado. Por la red, primero se pregunta si es tuyo. */
+    private void otroTelefono(Turno.Aviso a, boolean seguro) {
+        if (cerrado) return;
+        if (seguro) recordar("mis_telefonos", a.id);
+        else if (!esMio(a.id)) {
+            if (!Datos.p(this).getStringSet("ajenos", new java.util.HashSet<String>()).contains(a.id)) { desconocido = a.id; desconocidoNombre = a.nombre; }
+            return;
+        }
+        if (a.desde > System.currentTimeMillis() + 86400000L) return; // reloj descompuesto
+        if (a.desde > Datos.p(this).getLong("turno_visto", 0)) Datos.p(this).edit().putLong("turno_visto", a.desde).apply();
+        int r = Turno.decidir(!pausada(), Datos.id(this), Datos.p(this).getLong("turno_desde", 0), a);
+        if (r == Turno.RESPONDER) gritar(Turno.texto(Datos.id(this), Datos.p(this).getLong("turno_desde", 0), Datos.nombre(this)));
+        else if (r == Turno.PAUSAR) {
+            dj = false; remix = false; ultimaDelBloque = "";
+            pausadaPor = a.nombre;
+            Datos.p(this).edit().putString("pausada_por", a.nombre).apply();
+            if (estado != ESPERA) cancelar();
+            pararOido();
+            avisoNota();
+        }
+    }
+    void responderMio(String id, boolean si) { recordar(si ? "mis_telefonos" : "ajenos", id); if (id.equals(desconocido)) desconocido = ""; }
+    private void avisoNota() { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, nota()); }
 
     // ---------- Permiso para cada estereo ----------
     volatile String pideId = "", pideNombre = "";
@@ -268,6 +339,7 @@ public final class Voz extends Service implements Control.Dueno {
             soltarFoco();
             red.shutdownNow();
             buscador.shutdownNow();
+            avisos.shutdownNow();
             musica.shutdownNow();
             if (despierto != null && despierto.isHeld()) despierto.release();
         }
@@ -280,9 +352,9 @@ public final class Voz extends Service implements Control.Dueno {
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Pantalla.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent ha = PendingIntent.getService(this, 1, new Intent(this, Voz.class).setAction(HABLAR), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent de = PendingIntent.getService(this, 2, new Intent(this, Voz.class).setAction(DETENER), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, "activa").setSmallIcon(R.drawable.ic_nota).setContentTitle("Alexia está escuchando su nombre")
-                .setContentText("Di “" + Datos.llamado(this) + "” y espera el tono").setContentIntent(abrir).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Hablar", ha).build())
+        return new Notification.Builder(this, "activa").setSmallIcon(R.drawable.ic_nota).setContentTitle(pausada() ? "Alexia en pausa" : "Alexia está escuchando su nombre")
+                .setContentText(pausada() ? "Está activa en " + pausadaPor : "Di “" + Datos.llamado(this) + "” y espera el tono").setContentIntent(abrir).setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, pausada() ? "Usar aquí" : "Hablar", pausada() ? PendingIntent.getService(this, 4, new Intent(this, Voz.class).setAction(USAR), PendingIntent.FLAG_IMMUTABLE) : ha).build())
                 .addAction(new Notification.Action.Builder(null, "Apagar", de).build()).build();
     }
 
@@ -300,7 +372,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Oido: espera el nombre ----------
 
     private void arrancarOido() {
-        if (cerrado || grabando || hiloOido != null || estado == OYENDO) return;
+        if (cerrado || grabando || pausada() || hiloOido != null || estado == OYENDO) return;
         Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
         hiloOido = t;
         t.start();
@@ -381,6 +453,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     void activar() {
         if (cerrado || estado == OYENDO) return;
+        if (pausada()) usarAqui();
         estado = OYENDO;
         intentos = 0;
         final int mio = ++turno;
@@ -1155,6 +1228,7 @@ public final class Voz extends Service implements Control.Dueno {
             m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer x) { if (suena == m) { callar(); fin("f" + f); } } });
             m.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer x, int w, int e) { if (suena == m) { callar(); if (f == frase && estado == HABLANDO) delTelefono(t, f); } return true; } });
             m.prepare();
+            ecualizar(m);
             if (tonoVoz() != 1f || ritmo() != 1f) m.setPlaybackParams(new PlaybackParams().setPitch(tonoVoz()).setSpeed(ritmo()));
             m.start();
         } catch (Exception e) {
@@ -1164,10 +1238,28 @@ public final class Voz extends Service implements Control.Dueno {
         }
     }
 
+    private android.media.audiofx.Equalizer ecual;
+    /** Graves, medios y agudos de la voz que venia en el enlace de Dalevoz. */
+    private void ecualizar(MediaPlayer m) {
+        android.content.SharedPreferences p = Datos.p(this);
+        int g = p.getInt("voz_graves", 0), d = p.getInt("voz_medios", 0), a = p.getInt("voz_agudos", 0);
+        if (g == 0 && d == 0 && a == 0) return;
+        try {
+            ecual = new android.media.audiofx.Equalizer(0, m.getAudioSessionId());
+            short[] r = ecual.getBandLevelRange();
+            for (short b = 0; b < ecual.getNumberOfBands(); b++) {
+                int f = ecual.getCenterFreq(b) / 1000, db = f < 500 ? g : f < 2500 ? d : a;
+                ecual.setBandLevel(b, (short) Math.max(r[0], Math.min(r[1], db * 100)));
+            }
+            ecual.setEnabled(true);
+        } catch (RuntimeException e) { ecual = null; }
+    }
+
     private void callar() {
         if (tts != null) tts.stop();
         MediaPlayer m = suena;
         suena = null;
+        if (ecual != null) { try { ecual.release(); } catch (RuntimeException e) { /* ya no */ } ecual = null; }
         if (m != null) m.release();
     }
 
@@ -1254,6 +1346,7 @@ public final class Voz extends Service implements Control.Dueno {
     @Override public String codigo() { return Datos.codigo(this); }
 
     String estadoTexto() {
+        if (pausada()) return "En pausa. Alexia está activa en " + pausadaPor + ".";
         if (estado == OYENDO) return "Te escucho…";
         if (estado == PENSANDO) return "Dame un momento…";
         if (estado == HABLANDO) return contesto;
@@ -1267,7 +1360,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo())
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada())
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }

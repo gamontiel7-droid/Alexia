@@ -86,10 +86,10 @@ public final class Principal extends Activity {
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
         if (v.startsWith("elegir")) {
             List<Red.Telefono> l = e.telefonos;
-            raiz.addView(texto(l.isEmpty() ? "No hay teléfonos" : "¿Con cuál teléfono?", 28, TEXTO));
+            raiz.addView(texto(l.isEmpty() ? "No hay teléfonos" : "Elige el teléfono que quieres conectar", 28, TEXTO));
             if (!e.aviso.isEmpty()) raiz.addView(texto(e.aviso, 20, SUAVE));
             for (final Red.Telefono t : l) raiz.addView(boton(t.nombre, AZUL, OSCURO, 28, new Runnable() { @Override public void run() { e.aviso = ""; e.elegir(t); } }), fila());
-            raiz.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar(""); } }), fila());
+            raiz.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar("?"); } }), fila());
             return;
         }
         if (v.startsWith("permiso")) {
@@ -99,7 +99,7 @@ public final class Principal extends Activity {
             n.setGravity(Gravity.CENTER);
             raiz.addView(n, fila());
             raiz.addView(texto("Debe salir este mismo número. Solo se hace una vez.", 22, SUAVE));
-            raiz.addView(boton("Cancelar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar(""); } }), fila());
+            raiz.addView(boton("Cancelar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.conectar("?"); } }), fila());
             return;
         }
         boolean nada = v.equals("nada");
@@ -125,7 +125,7 @@ public final class Principal extends Activity {
         en(f, arriba, 12 * u, 66 * u, 330 * u, 118 * u);
         abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); px(abajo, 21 * u);
         en(f, abajo, 12 * u, 190 * u, 330 * u, 90 * u);
-        Button tel = boton("Teléfono", NORMAL, SUAVE, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar(""); } });
+        Button tel = boton("Teléfono", NORMAL, SUAVE, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar("?"); } });
         px(tel, 18 * u); en(f, tel, 8 * u, 8 * u, 130 * u, 48 * u);
         Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); en(f, ac, 146 * u, 8 * u, 180 * u, 48 * u);
         if (!Enlazado.puede(this)) {

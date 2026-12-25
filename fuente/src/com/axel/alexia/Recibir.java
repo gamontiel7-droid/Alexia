@@ -27,6 +27,12 @@ public final class Recibir extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         final Intent i = getIntent();
+        String voz = i.getStringExtra(Intent.EXTRA_TEXT), paquete = Dalevoz.paquete(voz);
+        if (paquete != null) { // un enlace de voz, no una direccion
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("alexia-axel://voz?c=" + Uri.encode(Dalevoz.CASA + "/paquete/" + paquete)), this, Pantalla.class));
+            finish();
+            return;
+        }
         new Thread(new Runnable() { @Override public void run() {
             String d = null;
             try {
@@ -40,7 +46,15 @@ public final class Recibir extends Activity {
                 destino = z;
                 String a = Datos.p(Recibir.this).getString("mandar_a", "");
                 if (Intent.ACTION_VIEW.equals(i.getAction())) a = "aqui";
-                if (a.isEmpty() && !Voz.hayEstereo()) a = Enlace.central(Recibir.this);
+                if (a.isEmpty()) {
+                    if (Voz.hayApp()) a = "estereo";
+                    else if (!(a = Enlace.central(Recibir.this)).isEmpty()) { /* al telefono que se llama Alexia Bluetooth */ }
+                    else if (Enlace.NOMBRE.equals(Enlace.miNombre(Recibir.this)) && !Voz.hayEstereo()) a = "aqui";
+                    else {
+                        String u = Datos.p(Recibir.this).getString("mandar_ultimo", "");
+                        for (BluetoothDevice t : Enlace.telefonos(Recibir.this)) if (t.getAddress().equals(u)) a = u;
+                    }
+                }
                 if (a.isEmpty() || (a.equals("estereo") && !Voz.hayEstereo())) preguntar(); else enviar(a);
             } });
         } }).start();
@@ -73,17 +87,19 @@ public final class Recibir extends Activity {
 
     private void enviar(final String a) {
         if (a.equals("aqui")) {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(destino)).setPackage(Voz.WAZE)); finish(); }
-            catch (RuntimeException e) { fin("No pude abrir Waze"); }
+            String z = Mapas.preferido(destino, Datos.p(this).getInt("mapa", 0) == 1);
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Mapas.paraAbrir(z))).setPackage(Mapas.esGoogle(z) ? Mapas.MAPS : Voz.WAZE)); finish(); }
+            catch (RuntimeException e) { fin("No pude abrir el mapa"); }
             return;
         }
-        if (a.equals("estereo")) { Voz v = Voz.actual; if (v != null) v.alEstereo(destino); fin("Enviada al estéreo"); return; }
+        if (a.equals("estereo")) { Voz v = Voz.actual; if (v != null) v.alEstereo(Mapas.preferido(destino, v.prefiereGoogle())); fin("Enviada al estéreo"); return; }
         Toast.makeText(this, "Enviando…", Toast.LENGTH_SHORT).show();
         final Context app = getApplicationContext();
         final String d = destino;
         new Thread(new Runnable() { @Override public void run() {
             final String f = Enlace.mandar(app, a, d);
-            h.post(new Runnable() { @Override public void run() { fin(f == null ? "Dirección enviada" : f); } });
+            if (f == null) Datos.p(app).edit().putString("mandar_ultimo", a).apply();
+            h.post(new Runnable() { @Override public void run() { fin(f == null ? "Dirección enviada a Alexia" : f); } });
         } }).start();
     }
 

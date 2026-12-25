@@ -83,7 +83,7 @@ public final class Pantalla extends Activity {
         p.topMargin = dp(20);
         l.addView(grande, p);
         grande.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            if (Voz.actual != null) Voz.actual.activar(); else encender();
+            if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else Voz.actual.activar();
         } });
         estado = texto("", 22, TEXTO);
         estado.setGravity(Gravity.CENTER);
@@ -147,6 +147,7 @@ public final class Pantalla extends Activity {
         vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
         vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
         vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(boton("Pegar enlace de una voz", new Runnable() { @Override public void run() { pegarVoz(""); } }), alto());
         vo.addView(boton("Conectar con Dalevoz", new Runnable() { @Override public void run() { conectarDalevoz(""); } }), alto());
 
         LinearLayout sp = tarjeta(l, "Conectar Spotify");
@@ -168,7 +169,7 @@ public final class Pantalla extends Activity {
         an.addView(al, alto());
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
-        di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
+        di.addView(texto("Comparte una dirección de Waze o Maps con “Alexia Bluetooth” y se manda sola. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
         di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));
         di.addView(interruptor("Las que lleguen, abrirlas en el estéreo", "llegan_estereo", false));
         central = boton("", new Runnable() { @Override public void run() { hacerCentral(); } });
@@ -425,6 +426,7 @@ public final class Pantalla extends Activity {
             b.setContentDescription((k < 0 ? "Menos " : "Más ") + nombre);
             f.addView(b, new LinearLayout.LayoutParams(0, dp(60), 1));
         }
+        pintores.add(pinta);
         pinta.run();
         return f;
     }
@@ -503,6 +505,7 @@ public final class Pantalla extends Activity {
 
     private void ponerVoz(Dalevoz.Una u) {
         android.content.SharedPreferences.Editor e = Datos.p(this).edit();
+        e.remove("voz_graves").remove("voz_medios").remove("voz_agudos");
         if (u == null) e.remove("voz_id").remove("voz_nombre").remove("voz_mia");
         else e.putString("voz_id", u.id).putBoolean("voz_mia", u.mia).putString("voz_nombre", u.etiqueta() + (u.lugar.isEmpty() ? "" : ", " + Dalevoz.lugar(u.lugar)));
         e.apply();
@@ -518,8 +521,65 @@ public final class Pantalla extends Activity {
         if (u == null || !"alexia-axel".equals(u.getScheme()) || !"voz".equals(u.getHost())) return;
         setIntent(new Intent());
         String c = u.getQueryParameter("c");
-        if (c != null && c.length() < 2000) conectarDalevoz(c);
+        if (c != null && c.length() < 2000) { if (Dalevoz.paquete(c) != null) pegarVoz(c); else conectarDalevoz(c); }
     }
+
+    /** Guarda la voz que viene en un enlace de Dalevoz: su voz, tono, velocidad, graves y agudos. */
+    private void pegarVoz(String enlace) {
+        final EditText e = campo("Pega aquí el enlace");
+        ClipboardManager cb = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        CharSequence x = null;
+        if (enlace.isEmpty()) try { ClipData cd = cb.getPrimaryClip(); if (cd != null && cd.getItemCount() > 0) x = cd.getItemAt(0).getText(); } catch (RuntimeException z) { /* sin permiso */ }
+        if (x != null && Dalevoz.paquete(x.toString()) != null) enlace = x.toString();
+        e.setText(enlace);
+        LinearLayout c = columna();
+        c.setPadding(dp(20), dp(8), dp(20), 0);
+        c.addView(texto("En Dalevoz comparte tu voz y copia el enlace. Pégalo aquí para que Alexia hable con ese tono.", 17, TEXTO));
+        c.addView(e);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("Voz de un enlace").setView(c).setPositiveButton("Guardar voz", null).setNegativeButton("Cerrar", null).create();
+        d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            final String k = Dalevoz.paquete(e.getText().toString());
+            if (k == null) { aviso("Ese no es un enlace de voz de tu Dalevoz"); return; }
+            d.dismiss();
+            aviso("Leyendo la voz…");
+            final String llave = Datos.p(Pantalla.this).getString("dalevoz", "");
+            new Thread(new Runnable() { @Override public void run() {
+                List<Dalevoz.Receta> l = null;
+                List<Dalevoz.Una> mias = new ArrayList<Dalevoz.Una>();
+                String m = "";
+                try { l = Dalevoz.recetas(k, Dalevoz.CASA); } catch (Dalevoz.Falla z) { m = z.getMessage(); }
+                if (l != null && !llave.isEmpty()) try { mias = new Dalevoz(new java.io.File(getCacheDir(), "voz"), llave).voces(); } catch (Dalevoz.Falla z) { /* se usa la parecida */ }
+                final List<Dalevoz.Receta> r = l;
+                final List<Dalevoz.Una> n = mias;
+                final String mal = m;
+                h.post(new Runnable() { @Override public void run() {
+                    if (isFinishing()) return;
+                    if (r == null) { aviso(mal); return; }
+                    if (r.size() == 1) { usarReceta(r.get(0), n); return; }
+                    String[] s = new String[r.size()];
+                    for (int i = 0; i < s.length; i++) s[i] = r.get(i).nombre;
+                    lista("¿Cuál voz uso?", s, new Elegido() { @Override public void es(int w) { usarReceta(r.get(w), n); } });
+                } });
+            } }).start();
+        } });
+    }
+
+    private void usarReceta(Dalevoz.Receta x, List<Dalevoz.Una> mias) {
+        android.content.SharedPreferences.Editor e = Datos.p(this).edit();
+        String id = x.tipo.equals("creada") ? x.parecida() : "";
+        boolean mia = false;
+        if (id.isEmpty()) for (Dalevoz.Una u : mias) if (u.mia && u.nombre.equals(x.nombre)) { id = u.id; mia = true; }
+        if (id.isEmpty()) { aviso(mias.isEmpty() ? "Primero toca Conectar con Dalevoz; esa voz solo suena desde ahí" : "Esa voz es solo una muestra. Guárdala en tu Dalevoz primero."); return; }
+        e.putString("voz_id", id).putBoolean("voz_mia", mia).putString("voz_nombre", x.nombre + (mia ? "" : " (parecida)"))
+            .putInt("voz_tono", x.tono).putInt("voz_ritmo", x.ritmo).putInt("voz_graves", x.graves).putInt("voz_medios", x.medios).putInt("voz_agudos", x.agudos).apply();
+        for (Runnable r : pintores) r.run();
+        pintarVoz();
+        if (Datos.p(this).getString("dalevoz", "").isEmpty()) aviso("Voz guardada. Por ahora uso la voz del teléfono con ese tono; conecta Dalevoz para la otra.");
+        else aviso("Voz guardada: " + x.nombre);
+        probarVoz();
+    }
+    private final List<Runnable> pintores = new ArrayList<Runnable>();
 
     /** Espera en este mismo telefono la respuesta de Spotify despues de aceptar. */
     private void conectarSpotify() {
@@ -560,7 +620,7 @@ public final class Pantalla extends Activity {
         } }).start();
     }
     private static ServerSocket espera;
-    private String preguntado = "";
+    private String preguntado = "", preguntadoMio = "";
 
     /** Este telefono recibe las direcciones: se anuncia como Alexia Bluetooth por 5 minutos. */
     private void hacerCentral() {
@@ -637,12 +697,12 @@ public final class Pantalla extends Activity {
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Voz v = Voz.actual;
         boolean o = v != null && v.oyendo();
-        grande.setText(v == null ? "Encender" : o ? "Te escucho" : "Hablar");
+        grande.setText(v == null ? "Encender" : v.pausada() ? "Usar aquí" : o ? "Te escucho" : "Hablar");
         GradientDrawable c = new GradientDrawable();
         c.setShape(GradientDrawable.OVAL);
-        c.setColor(v == null ? 0xFF33425F : o ? AMBAR : AZUL);
+        c.setColor(v == null || v.pausada() ? 0xFF33425F : o ? AMBAR : AZUL);
         grande.setBackground(c);
-        grande.setTextColor(v == null ? TEXTO : 0xFF04202A);
+        grande.setTextColor(v == null || v.pausada() ? TEXTO : 0xFF04202A);
         estado.setText(v == null ? "Está apagada" : v.estadoTexto());
         String d = v == null ? "" : v.cancion().isEmpty() ? (v.dicho.isEmpty() ? "" : "Dijiste: " + v.dicho) : "Suena: " + v.cancion();
         detalle.setText(d);
@@ -652,6 +712,13 @@ public final class Pantalla extends Activity {
             new AlertDialog.Builder(Pantalla.this).setTitle("¿Conectar " + v.pideNombre + "?").setMessage("Permítelo solo si en el estéreo ves el número " + Voz.numero(id) + ".")
                 .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, true); } })
                 .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, false); } }).show();
+        }
+        if (v != null && !v.desconocido.isEmpty() && !v.desconocido.equals(preguntadoMio)) {
+            preguntadoMio = v.desconocido;
+            final String id = v.desconocido;
+            new AlertDialog.Builder(Pantalla.this).setTitle("¿" + v.desconocidoNombre + " también es tuyo?").setMessage("Si dices que sí, Alexia solo estará activa en un teléfono a la vez. Solo se pregunta una vez.")
+                .setPositiveButton("Sí, es mío", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderMio(id, true); } })
+                .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderMio(id, false); } }).show();
         }
         if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); v.reciboProductividad(); }
         boolean sc = !Datos.p(Pantalla.this).getString("sp_renovar", "").isEmpty();

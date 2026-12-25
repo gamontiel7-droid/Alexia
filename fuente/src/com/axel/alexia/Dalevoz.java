@@ -53,6 +53,51 @@ final class Dalevoz {
         catch (Exception e) { throw new Falla("El código está incompleto. Cópialo otra vez."); }
     }
 
+    /** Lo que trae un enlace de voz (…/paquete/…): el tono es para ponerlo encima de la voz mas parecida. */
+    static final class Receta {
+        String nombre = "", tipo = "", idioma = "";
+        boolean hombre;
+        int tono, ritmo = 100, graves, medios, agudos;
+        /** La voz de la nube que mas se le parece por pais y sexo. */
+        String parecida() {
+            String l = idioma;
+            if (l.equals("es-CO") && !hombre) return "aura:celeste";
+            if (l.equals("es-ES")) return hombre ? "aura:alvaro" : "aura:diana";
+            if (l.startsWith("es-") && !l.equals("es-MX")) return hombre ? "aura:javier" : "aura:selena";
+            return hombre ? "aura:sirio" : "aura:estrella";
+        }
+    }
+
+    /** El codigo del enlace, o null si el texto no trae un enlace de voz de Dalevoz. */
+    static String paquete(String texto) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https://dalevoz\\.gamontiel7\\.workers\\.dev/paquete/([0-9a-f]{20})(?![0-9a-f])").matcher(texto == null ? "" : texto);
+        return m.find() ? m.group(1) : null;
+    }
+
+    static List<Receta> recetas(String codigo, String casa) throws Falla {
+        Dalevoz d = new Dalevoz(null, "", casa);
+        List<Receta> r = new ArrayList<Receta>();
+        try {
+            JSONArray l = new JSONObject(new String(d.bajar(casa + "/paquete/" + codigo + ".json", null, 10000), StandardCharsets.UTF_8)).getJSONArray("voces");
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject o = l.getJSONObject(i), j = o.optJSONObject("ajustes");
+                Receta x = new Receta();
+                x.nombre = o.optString("nombre"); x.tipo = o.optString("tipo"); x.idioma = o.optString("idioma");
+                String b = o.optString("base1");
+                x.hombre = b.length() > 1 && b.charAt(1) == 'm';
+                if (j != null) {
+                    x.tono = entre(j.optDouble("tono", 0), -5, 5); x.ritmo = entre(j.optDouble("ritmo", 100), 70, 140);
+                    x.graves = entre(j.optDouble("graves", 0), -10, 10); x.medios = entre(j.optDouble("medios", 0), -10, 10); x.agudos = entre(j.optDouble("agudos", 0), -10, 10);
+                }
+                if (!x.nombre.isEmpty()) r.add(x);
+            }
+        } catch (org.json.JSONException e) { throw new Falla("Dalevoz contestó algo que no entendí"); }
+        catch (Falla e) { throw e.getMessage().contains("404") ? new Falla("Ese enlace ya no está activo en Dalevoz") : e; }
+        if (r.isEmpty()) throw new Falla("Ese enlace no trae voces");
+        return r;
+    }
+    private static int entre(double v, int a, int b) { return Double.isNaN(v) ? Math.max(a, Math.min(b, 0)) : (int) Math.max(a, Math.min(b, Math.round(v))); }
+
     /** Voces en español: primero las guardadas por el usuario y luego el catalogo. */
     List<Una> voces() throws Falla {
         JSONObject j = pedir("/nube/voces", null, 8000);

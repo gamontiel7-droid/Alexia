@@ -1,7 +1,7 @@
 {
- "codigo": 18,
- "nombre": "2.7",
- "archivo": "Alexia-2.7.apk",
- "sha256": "ebaa0fc6ae2b095c1964b29fa34a1054e48f7d7cdb7a2f4288bbe93738cc53ec",
- "cambios": "Actualización automática del estéreo"
+ "codigo": 19,
+ "nombre": "2.8",
+ "archivo": "Alexia-2.8.apk",
+ "sha256": "20ebf4e8484fd92ecc19ed2800132da19944a8394d58334d5394ba05f788456b",
+ "cambios": "Un solo teléfono activo, Alexia Bluetooth al compartir y voz desde un enlace"
 }

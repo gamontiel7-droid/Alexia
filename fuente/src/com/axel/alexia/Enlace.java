@@ -21,7 +21,7 @@ import java.util.UUID;
 /** Pasa direcciones entre los telefonos de Axel por Bluetooth. Solo entre telefonos ya emparejados. */
 @SuppressLint("MissingPermission")
 final class Enlace {
-    interface Oyente { void llego(String destino); }
+    interface Oyente { void llego(String destino); void turno(Turno.Aviso a, String deQuien); }
     private static final UUID ID = UUID.fromString("6f0c1f0e-7f5b-4c0a-9d53-a1e81a2d7c11");
     private final Context c;
     private final Oyente oyente;
@@ -94,6 +94,8 @@ final class Enlace {
                     try {
                         if (s.getRemoteDevice().getBondState() != BluetoothDevice.BOND_BONDED) continue;
                         String t = leer(s.getInputStream());
+                        Turno.Aviso v = Turno.leer(t);
+                        if (v != null) { s.getOutputStream().write('S'); s.getOutputStream().flush(); oyente.turno(v, s.getRemoteDevice().getAddress()); Thread.sleep(300); continue; }
                         // Se vuelve a revisar aqui: solo se abre Waze, nunca otro enlace.
                         String d = Destino.waze(t);
                         boolean ok = d != null && d.startsWith("https://");

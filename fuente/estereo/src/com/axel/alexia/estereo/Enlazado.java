@@ -85,8 +85,9 @@ public final class Enlazado extends Service {
         if (mia != vuelta) return;
         telefonos = new ArrayList<Red.Telefono>(l.values());
         if (l.isEmpty()) { fase = NADA; esperar(mia, preferido); return; }
-        Red.Telefono t = l.get(preferido);
-        if (t == null && l.size() == 1) t = telefonos.get(0);
+        Red.Telefono t = preferido.equals("?") ? null : elActivo(l, preferido);
+        if (t == null) t = l.get(preferido);
+        if (t == null && l.size() == 1 && !preferido.equals("?")) t = telefonos.get(0);
         if (t == null) { fase = ELEGIR; return; }
         usar(mia, t);
     }
@@ -95,6 +96,21 @@ public final class Enlazado extends Service {
     private void esperar(int mia, String preferido) {
         try { Thread.sleep(8000); } catch (InterruptedException e) { return; }
         if (mia == vuelta) trabajar(mia, preferido);
+    }
+
+    private long otroIntento = 0;
+    /** De los telefonos ya permitidos, el que tiene a Alexia activa; si hay varios, el preferido. null: ninguno. */
+    private Red.Telefono elActivo(Map<String, Red.Telefono> l, String preferido) {
+        Red.Telefono r = null;
+        for (Red.Telefono t : l.values()) {
+            String k = p(this).getString("llave_" + t.id, "");
+            if (k.isEmpty() || r != null && !t.id.equals(preferido)) continue;
+            try {
+                Red.Resultado x = Red.pedir("GET", t.direccion, "/estado", k);
+                if (x.codigo == 200 && new JSONObject(x.cuerpo).optBoolean("activa", true)) r = t;
+            } catch (Exception e) { /* ese no contesta */ }
+        }
+        return r;
     }
 
     void elegir(final Red.Telefono t) {
@@ -115,7 +131,16 @@ public final class Enlazado extends Service {
                 if (r.codigo != 200) throw new java.io.IOException("codigo");
                 rechazos = 0; cortes = 0; sinSenal = false; fase = LISTO;
                 p(this).edit().putString("siempre", t.id).putString("ultima", direccion).apply();
-                leer(new JSONObject(r.cuerpo));
+                JSONObject j = new JSONObject(r.cuerpo);
+                leer(j);
+                p(this).edit().putString("dir_" + t.id, direccion).apply();
+                // Este telefono quedo en pausa: el estereo se pasa solo al que este activo.
+                if (!j.optBoolean("activa", true) && android.os.SystemClock.elapsedRealtime() > otroIntento) {
+                    otroIntento = android.os.SystemClock.elapsedRealtime() + 3000;
+                    Red.Telefono x = elActivo(Red.buscar(avisos(), directas(), 900, 8788), "");
+                    if (mia != vuelta) return;
+                    if (x != null && !x.id.equals(t.id)) { t = x; nombre = t.nombre; direccion = t.direccion; id = t.id; llave = p(this).getString("llave_" + t.id, ""); hazn = 0; abierto = ""; continue; }
+                }
                 Thread.sleep(oyendo || modo != 0 ? 600 : 1000);
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
@@ -283,6 +308,7 @@ public final class Enlazado extends Service {
         if (d != null && d.gateway != 0) r.add((d.gateway & 255) + "." + (d.gateway >> 8 & 255) + "." + (d.gateway >> 16 & 255) + "." + (d.gateway >> 24 & 255) + ":8787");
         String u = p(this).getString("ultima", "");
         if (!u.isEmpty() && !r.contains(u)) r.add(u);
+        for (Map.Entry<String, ?> x : p(this).getAll().entrySet()) if (x.getKey().startsWith("dir_") && !r.contains(String.valueOf(x.getValue())) && r.size() < 5) r.add(String.valueOf(x.getValue()));
         return r;
     }
 }

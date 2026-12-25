@@ -124,6 +124,10 @@ public final class Pantalla extends Activity {
         sp.addView(spotify);
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
 
+        LinearLayout an = tarjeta(l, "Anotar en Productividad");
+        an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Actívalo cuando Productividad ya tenga el enlace con Alexia; antes de eso no se guarda nada.", 16, SUAVE));
+        an.addView(interruptor("Mandar a Productividad", "anotar", false));
+
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
         di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));

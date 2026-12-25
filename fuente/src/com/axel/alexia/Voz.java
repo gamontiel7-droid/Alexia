@@ -431,6 +431,7 @@ public final class Voz extends Service implements Control.Dueno {
         aviso = "";
         estado = PENSANDO;
         final Comandos.Orden o = Comandos.entender(texto);
+        if (anotar(texto, o)) return;
         String t = o.tipo;
         final String v = o.valor;
         if (t.equals(Comandos.CANCELAR)) cancelar();
@@ -739,6 +740,45 @@ public final class Voz extends Service implements Control.Dueno {
                     : new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/search?q=" + Uri.encode(q)));
             lanzar(i, "Drive");
         } };
+    }
+
+    // ---------- Gastos, ingresos, compras y tareas para Productividad ----------
+
+    private Anotar porCompletar;
+    private long porCompletarHora = 0;
+
+    private boolean anotar(String texto, Comandos.Orden o) {
+        Anotar n = Anotar.de(texto);
+        if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !o.tipo.equals(Comandos.CANCELAR)) {
+            // Contesta lo que faltaba: "200 pesos", "gasolina"...
+            Anotar r = Anotar.de("anota " + porCompletar.tipo + " de " + texto);
+            n = porCompletar;
+            if (r != null) {
+                if (n.monto <= 0) n.monto = r.monto;
+                if (n.concepto.isEmpty()) n.concepto = r.concepto;
+                if (n.pago.isEmpty()) n.pago = r.pago;
+            }
+        }
+        porCompletar = null;
+        if (n == null) return false;
+        if (!Datos.p(this).getBoolean("anotar", false)) {
+            decir("Entendí: " + n.resumen() + ". No lo guardé, porque falta activar el enlace con Productividad.", null, false);
+            return true;
+        }
+        String f = n.falta();
+        if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
+        final Anotar a = n;
+        final String dicho = texto;
+        decir(a.resumen() + ". Lo mando a Productividad.", new Runnable() { @Override public void run() {
+            try {
+                JSONObject j = new JSONObject().put("v", 1).put("id", Datos.azar()).put("clave", Datos.claveEnlace(Voz.this)).put("tipo", a.tipo).put("concepto", a.concepto)
+                        .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
+                if (a.monto > 0) j.put("monto", a.monto);
+                String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+                if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD) + "/#alexia=" + b)), "Productividad")) volverAWaze();
+            } catch (Exception e) { avisar("No pude mandarlo a Productividad"); }
+        } }, false);
+        return true;
     }
 
     private Runnable productividad() {

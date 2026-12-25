@@ -1,0 +1,97 @@
+package com.axel.alexia;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Entiende "guarda en gastos 200 de gasolina en efectivo" y lo prepara para Productividad. */
+final class Anotar {
+    String tipo = "", concepto = "", pago = "";
+    double monto = -1;
+
+    private static final String VERBO = "(?:guarda(?:me|lo)?|anota(?:me)?|apunta(?:me)?|registra(?:me)?|agrega(?:me)?|añade(?:me)?|mete(?:me)?|pon(?:me)?|suma(?:me)?)";
+    private static final String[] U = {"cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciseis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiun", "veintidos", "veintitres", "veinticuatro", "veinticinco", "veintiseis", "veintisiete", "veintiocho", "veintinueve"};
+    private static final String[] D = {"treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"};
+    private static final String[] C = {"cien", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"};
+
+    /** null si no es algo para anotar. */
+    static Anotar de(String dicho) {
+        String crudo = dicho.toLowerCase(Locale.ROOT).replaceAll("(?<=\\d)[, ](?=\\d{3}(?!\\d))", "").replaceAll("\\$\\s*", "");
+        Matcher num = Pattern.compile("(\\d{1,7}(?:[.,]\\d{1,2})?)(?=\\s|$|[^\\d:.,]|[.,](?:\\s|$))").matcher(crudo);
+        String t = Comandos.limpiar(dicho);
+        Anotar a = new Anotar();
+        String ini = "^" + VERBO + "( .*)?";
+        if (t.matches("^(gaste|pague|me gaste) .+") || t.matches(ini + "\\bgastos?\\b.*")) a.tipo = "gasto";
+        else if (t.matches("^(gane|cobre|me pagaron|recibi) .+") || t.matches(ini + "\\b(ingresos?|ganancias?|propinas?)\\b.*")) a.tipo = "ingreso";
+        else if (t.matches(ini + "\\b(compras|lista del super|lista de compras)\\b.*")) a.tipo = "compra";
+        else if (t.matches(ini + "\\b(tareas?|pendientes?|recordatorios?)\\b.*")) a.tipo = "tarea";
+        else return null;
+        boolean dinero = a.tipo.equals("gasto") || a.tipo.equals("ingreso");
+        String c = t;
+        if (dinero) {
+            if (num.find()) {
+                a.monto = Double.parseDouble(num.group(1).replace(',', '.'));
+                c = Comandos.limpiar(crudo.substring(0, num.start()) + " " + crudo.substring(num.end()));
+            } else {
+                String[] p = t.split(" ");
+                for (int i = 0; i < p.length && a.monto < 0; i++) {
+                    if (valor(p[i]) < 0 || p[i].equals("un") || p[i].equals("y")) continue;
+                    int j = i;
+                    double v = 0, parte = 0;
+                    for (; j < p.length; j++) {
+                        if (p[j].equals("y")) continue;
+                        if (p[j].equals("mil")) { v += (parte == 0 ? 1 : parte) * 1000; parte = 0; continue; }
+                        double x = valor(p[j]);
+                        if (x < 0) break;
+                        parte += x;
+                    }
+                    a.monto = v + parte;
+                    StringBuilder s = new StringBuilder();
+                    for (int k = 0; k < p.length; k++) if (k < i || k >= j) s.append(p[k]).append(' ');
+                    c = s.toString().trim();
+                }
+            }
+            if (a.monto == 0 || a.monto > 1000000) a.monto = -1;
+            Matcher m = Pattern.compile("(?:^| )(?:en|con|por|de|a)?(?: la| mi)? ?(efectivo|tarjeta(?: de (?:credito|debito))?|transferencia|credito|debito|mercado pago)\\b").matcher(c);
+            if (m.find()) {
+                String g = m.group(1);
+                a.pago = g.startsWith("tarjeta") || g.contains("credito") || g.contains("debito") ? "tarjeta" : g;
+                c = (c.substring(0, m.start()) + " " + c.substring(m.end())).trim();
+            }
+        }
+        c = " " + c + " ";
+        c = c.replaceAll("^ (" + VERBO + "|gaste|me gaste|pague|gane|cobre|me pagaron|recibi) ", " ");
+        c = c.replaceAll("^ ?(que )?(gaste|pague|gane|cobre) ", " ");
+        c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del )*(gastos?|ingresos?|ganancias?|compras|super|tareas?|pendientes?|recordatorios?) ", " ");
+        if (dinero) c = c.replaceAll(" (pesos|varos|mxn|peso)(?= )", " ");
+        String antes;
+        do { antes = c; c = c.replaceAll("\\s+", " ").replaceAll("^ (de|en|por|para|a|que|del|la|el|los|las|un|una|como|mi) ", " ").replaceAll(" (de|en|por|para|a|que|del|la|el|con|y) $", " "); } while (!c.equals(antes));
+        a.concepto = c.trim();
+        if (a.concepto.isEmpty() && t.contains("propina")) a.concepto = "propina";
+        if (a.concepto.length() > 120) a.concepto = a.concepto.substring(0, 120);
+        return a;
+    }
+
+    private static double valor(String s) {
+        if (s.equals("ciento")) return 100;
+        if (s.equals("mil")) return 0;
+        if (s.equals("uno") || s.equals("una")) return -1;
+        for (int i = 1; i < U.length; i++) if (U[i].equals(s)) return i;
+        for (int i = 0; i < D.length; i++) if (D[i].equals(s)) return 30 + i * 10;
+        for (int i = 0; i < C.length; i++) if (C[i].equals(s)) return (i + 1) * 100;
+        return -1;
+    }
+
+    /** Que falta para poder guardarlo; vacio si esta completo. */
+    String falta() {
+        if ((tipo.equals("gasto") || tipo.equals("ingreso")) && monto <= 0) return "¿De cuánto fue?";
+        if (concepto.isEmpty()) return tipo.equals("gasto") ? "¿En qué fue?" : tipo.equals("ingreso") ? "" : "¿Qué anoto?";
+        return "";
+    }
+    String montoTexto() { return monto == Math.rint(monto) ? String.valueOf((long) monto) : String.format(Locale.ROOT, "%.2f", monto); }
+    String resumen() {
+        if (tipo.equals("compra")) return "Compras: " + concepto;
+        if (tipo.equals("tarea")) return "Tarea: " + concepto;
+        return (tipo.equals("gasto") ? "Gasto" : "Ingreso") + " de " + montoTexto() + " pesos" + (concepto.isEmpty() ? "" : ", " + concepto) + (pago.isEmpty() ? "" : ", " + pago);
+    }
+}

@@ -40,6 +40,12 @@ final class Datos {
         if (s.length() != 16) { s = azar().substring(0, 16); p(c).edit().putString("id", s).apply(); }
         return s;
     }
+    /** Clave que Productividad acepta una vez, para que nadie mas le meta datos con un enlace. */
+    static String claveEnlace(Context c) {
+        String s = p(c).getString("clave_enlace", "");
+        if (s.length() != 32) { s = azar(); p(c).edit().putString("clave_enlace", s).apply(); }
+        return s;
+    }
     static String nombre(Context c) {
         String n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
         return n == null || n.isEmpty() ? android.os.Build.MODEL : n;

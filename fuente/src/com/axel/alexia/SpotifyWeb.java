@@ -23,24 +23,28 @@ class SpotifyWeb {
         final int codigo;
         Falla(int c, String m) { super(m); codigo = c; }
     }
-    static final String REGRESO = "alexia-axel://spotify";
-    static final String PERMISOS = "user-modify-playback-state user-read-playback-state";
+    static final String CLIENTE = "143c9046292a4ea3a1b093b5bc2b5373"; // identificador publico de la app "Spoty Axel"; no es la clave secreta
+    static final int PUERTO = 8888;
+    static final String PERMISOS = "user-modify-playback-state user-read-playback-state user-read-currently-playing user-top-read";
     String cuentas = "https://accounts.spotify.com", api = "https://api.spotify.com/v1";
     private final Almacen a;
-    private static final String GENEROS = "(cumbias?|salsa|bachatas?|merengue|reggaeton|regueton|rock|pop|banda|norteñas?|corridos?|corridos tumbados|rancheras?|mariachi|boleros?|baladas?|electronica|house|techno|trap|rap|hip hop|jazz|blues|metal|punk|ska|reggae|clasica|instrumental|sonidero|sonideras|huapangos?|vallenatos?|duranguense|grupera|disco|funk|soul|indie|lofi|relajante|romanticas?|fiesta|para bailar|para manejar|navideñas?|navidad|villancicos|ochentas?|noventas?|80s|90s|2000s?)";
+    private static final String GENEROS = "(cumbias?|salsa|bachatas?|merengue|reggaeton|regueton|rock|pop|banda|norteñas?|corridos?|corridos tumbados|rancheras?|mariachi|boleros?|baladas?|electronica|house|techno|trap|rap|hip hop|jazz|blues|metal|punk|ska|reggae|clasica|instrumental|sonidero|sonideras|huapangos?|vallenatos?|duranguense|grupera|disco|funk|soul|indie|lofi|relajante|romanticas?|fiesta|para bailar|para manejar|navideñas?|navidad|villancicos|ochentas?|noventas?|setentas?|[5-9]0s?|2000s?|exitos?|hits|playlist|lista|del momento|de moda|top 50)";
+    private static final String RELLENO = "(de|del|la|las|el|los|en|y|con|puros?|puras?|musica|canciones|mejores|grandes|años?|español|ingles|mexican[oa]s?|mexico|viej[oa]s?|clasic[oa]s?|nuev[oa]s?|mas|sonad[oa]s?|escuchad[oa]s?|actual(es)?|momento|moda|para|tumbados|romanticas?)";
 
     SpotifyWeb(Almacen a) { this.a = a; }
 
     boolean conectado() { return !a.leer("sp_renovar").isEmpty(); }
     void desconectar() { for (String k : new String[]{"sp_renovar", "sp_acceso", "sp_vence", "sp_verif", "sp_estado"}) a.guardar(k, ""); }
 
-    String direccionEntrar(String id) throws Exception {
+    String direccionEntrar(int puerto) throws Exception {
         String v = azar(48), e = azar(16);
+        String id = CLIENTE;
         a.guardar("sp_id", id);
+        a.guardar("sp_regreso", "http://127.0.0.1:" + puerto + "/callback");
         a.guardar("sp_verif", v);
         a.guardar("sp_estado", e);
         String reto = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(v.getBytes("US-ASCII")));
-        return cuentas + "/authorize?response_type=code&client_id=" + u(id) + "&scope=" + u(PERMISOS) + "&redirect_uri=" + u(REGRESO)
+        return cuentas + "/authorize?response_type=code&show_dialog=true&client_id=" + u(id) + "&scope=" + u(PERMISOS) + "&redirect_uri=" + u(a.leer("sp_regreso"))
                 + "&state=" + e + "&code_challenge_method=S256&code_challenge=" + reto;
     }
 
@@ -48,7 +52,7 @@ class SpotifyWeb {
         String bueno = a.leer("sp_estado");
         if (bueno.isEmpty() || !bueno.equals(estado) || codigo == null) throw new Falla(0, "La respuesta de Spotify no coincide. Intenta conectar otra vez.");
         a.guardar("sp_estado", "");
-        pedirLlave("grant_type=authorization_code&code=" + u(codigo) + "&redirect_uri=" + u(REGRESO) + "&client_id=" + u(a.leer("sp_id")) + "&code_verifier=" + a.leer("sp_verif"));
+        pedirLlave("grant_type=authorization_code&code=" + u(codigo) + "&redirect_uri=" + u(a.leer("sp_regreso")) + "&client_id=" + u(a.leer("sp_id")) + "&code_verifier=" + a.leer("sp_verif"));
         a.guardar("sp_verif", "");
     }
 
@@ -83,7 +87,7 @@ class SpotifyWeb {
     static String n(String s) { return Comandos.limpiar(s.replaceAll("(?i)\\s*[(\\[].*?[)\\]]", " ").replaceAll("(?i)\\s+-\\s+.*(remaster|version|versión|live|vivo|edit|mix|single).*$", "")); }
 
     /** Arma un bloque con varias canciones "Titulo - Artista". Las que no existan se saltan. */
-    Eleccion bloque(java.util.List<String> cs) throws Exception {
+    Eleccion bloque(java.util.List<String> cs, Gustos g) throws Exception {
         java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(4);
         java.util.List<java.util.concurrent.Future<JSONObject>> fs = new java.util.ArrayList<java.util.concurrent.Future<JSONObject>>();
         llave(false);
@@ -106,7 +110,7 @@ class SpotifyWeb {
         for (java.util.concurrent.Future<JSONObject> f : fs) {
             try {
                 JSONObject x = f.get();
-                if (x == null || !ya.add(x.getString("uri"))) continue;
+                if (x == null || g != null && g.evita(artista(x)) || !ya.add(x.getString("uri"))) continue;
                 us.put(x.getString("uri"));
                 if (e.nombre == null) e.nombre = x.optString("name") + ", de " + artista(x);
             } catch (java.util.concurrent.ExecutionException z) { if (z.getCause() instanceof Exception) mala = (Exception) z.getCause(); }
@@ -123,14 +127,15 @@ class SpotifyWeb {
 
     Eleccion elegir(String que, boolean varias) throws Exception {
         String q = Comandos.limpiar(que);
-        JSONObject r = new JSONObject(pedir("GET", "/search?type=track,artist,playlist&limit=10&q=" + u(que), null));
+        JSONObject r = new JSONObject(pedir("GET", "/search?type=track,artist,playlist&limit=10&q=" + u(consulta(q, que)), null));
         JSONArray artistas = lista(r, "artists"), pistas = lista(r, "tracks"), listas = lista(r, "playlists");
         Eleccion e = new Eleccion();
-        for (int i = 0; i < artistas.length(); i++) {
+        boolean puroEstilo = (" " + q + " ").replaceAll("(?<= )" + GENEROS + "(?= )", "").replaceAll("(?<= )" + RELLENO + "(?= )", "").trim().isEmpty();
+        for (int i = 0; i < artistas.length() && !puroEstilo; i++) {
             JSONObject x = artistas.optJSONObject(i);
             if (x != null && n(x.optString("name")).equals(q)) return contexto(e, x);
         }
-        boolean genero = q.matches("(.* )?" + GENEROS + "( .*)?") && q.split(" ").length <= 5 || varias;
+        boolean genero = q.matches("(.* )?" + GENEROS + "( .*)?") && q.split(" ").length <= 8 || varias;
         JSONObject mejor = null;
         int puntos = 0;
         for (int i = 0; i < pistas.length(); i++) {
@@ -162,6 +167,24 @@ class SpotifyWeb {
         e.nombre = mejor.optString("name") + ", de " + artista(mejor);
         return e;
     }
+
+    /** "Exitos del momento" se busca con el pais y el año actual para que salgan los de ahora. */
+    static String consulta(String q, String que) {
+        int y = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        if (q.matches(".*(del momento|de moda|actual(es)?|mas (sonad|escuchad)[oa]s|de ahorita|de hoy).*"))
+            return q.replaceAll("\\b(del momento|de moda|actual(es)?|de ahorita|de hoy|playlist|lista|de|mas (sonad|escuchad)[oa]s)\\b", " ").replaceAll("\\s+", " ").trim().replaceAll("^$", "exitos") + " Mexico " + y;
+        return q.matches("(una |la )?(playlist|lista) .+") ? q.replaceAll("^(una |la )?(playlist|lista)( de| con)? ", "") : que;
+    }
+
+    /** Artistas que mas escucha en Spotify, para empezar conociendo sus gustos. */
+    java.util.List<String> favoritos() throws Exception {
+        java.util.List<String> l = new java.util.ArrayList<String>();
+        JSONArray x = new JSONObject(pedir("GET", "/me/top/artists?limit=10&time_range=medium_term", null)).optJSONArray("items");
+        for (int i = 0; x != null && i < x.length(); i++) l.add(x.getJSONObject(i).optString("name"));
+        return l;
+    }
+
+    void revolver(boolean si, String aparato) { try { pedir("PUT", "/me/player/shuffle?state=" + si + "&device_id=" + u(aparato), ""); } catch (Exception e) { /* suena en orden */ } }
 
     private static Eleccion contexto(Eleccion e, JSONObject x) throws Exception {
         e.cuerpo = new JSONObject().put("context_uri", x.getString("uri"));
@@ -195,7 +218,12 @@ class SpotifyWeb {
         return telefonos == 1 ? unico : null;
     }
 
-    void tocar(Eleccion e, String aparato) throws Exception { pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString()); }
+    void tocar(Eleccion e, String aparato) throws Exception {
+        boolean lista = e.cuerpo.optString("context_uri").contains(":playlist:");
+        if (lista) revolver(true, aparato);
+        pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString());
+        if (!lista) revolver(false, aparato);
+    }
 
     /** id, cancion y artista de lo que suena; null si nada. */
     String[] suena() throws Exception {

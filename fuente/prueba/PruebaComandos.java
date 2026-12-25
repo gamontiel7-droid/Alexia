@@ -1,5 +1,7 @@
 import com.axel.alexia.Comandos;
 public class PruebaComandos { public static void main(String[] a){ String[][] c={
+{"pon éxitos del momento","PONER:exitos del momento"},{"pon una playlist de rock en español","PONER:una playlist de rock en español"},{"pon éxitos de los 80s en inglés","PONER:exitos de los 80s en ingles"},{"pon puros éxitos de los 90","PONER:puros exitos de los 90"},
+{"me gusta esta canción","GUSTA"},{"recuerda que me gusta la salsa","GUSTA:salsa"},{"no me gusta el reggaetón","NO_GUSTA:reggaeton"},{"no me gusta esa","SIGUIENTE"},{"pon algo que me guste","MIS_GUSTOS"},{"pon mi música","MIS_GUSTOS"},{"qué música me gusta","QUE_GUSTA"},{"olvida mis gustos","OLVIDA"},
 {"Alexa, abre Spotify y pon Querida de Juan Gabriel","PONER:querida de juan gabriel"},{"abre Spotify y pone esta canción Amor Eterno","PONER:amor eterno"},
 {"pon música de Los Ángeles Azules","PONER:los angeles azules"},{"pon canciones de cumbia","PONER:cumbia"},{"ponme salsa","PONER:salsa"},{"pon algo de rock en español por favor","PONER:rock en español"},
 {"pon La Chona en Spotify","PONER:la chona"},{"pon canciones así","PARECIDAS"},{"pon más como esta","PARECIDAS"},{"ponme música parecida","PARECIDAS"},

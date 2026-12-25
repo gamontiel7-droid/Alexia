@@ -34,6 +34,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -119,20 +122,7 @@ public final class Pantalla extends Activity {
         LinearLayout sp = tarjeta(l, "Conectar Spotify");
         spotify = texto("", 17, SUAVE);
         sp.addView(spotify);
-        final EditText ci = campo("Client ID de tu app de Spotify");
-        ci.setText(Datos.p(this).getString("sp_id", ""));
-        sp.addView(ci);
-        sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() {
-            String x = ci.getText().toString().trim();
-            if (!x.matches("[0-9a-fA-F]{32}")) { aviso("El Client ID tiene 32 letras y números"); return; }
-            try { ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Voz.web(Pantalla.this).direccionEntrar(x)))); }
-            catch (Exception e) { aviso("No pude abrir Spotify"); }
-        } }), alto());
-        sp.addView(boton("Copiar la dirección de regreso", new Runnable() { @Override public void run() {
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("regreso", SpotifyWeb.REGRESO));
-            aviso("Copiada: " + SpotifyWeb.REGRESO);
-        } }), alto());
-        sp.addView(boton("Abrir mi panel de Spotify", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } }), alto());
+        sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y se abre en el teléfono que elijas.", 16, SUAVE));
@@ -190,28 +180,59 @@ public final class Pantalla extends Activity {
             s.setText(n[k]);
         } });
         aj.addView(s, alto());
+        aj.addView(boton("Ver o borrar mis gustos", new Runnable() { @Override public void run() {
+            String g = new Gustos(Voz.almacen(Pantalla.this)).resumen();
+            AlertDialog.Builder d = new AlertDialog.Builder(Pantalla.this).setTitle("Tus gustos").setMessage(g.isEmpty() ? "Todavía no hay nada guardado. Dile: “me gusta esta canción”." : g).setPositiveButton("Cerrar", null);
+            if (!g.isEmpty()) d.setNegativeButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface x, int w) {
+                if (Voz.actual != null) Voz.actual.olvidarGustos(); else new Gustos(Voz.almacen(Pantalla.this)).olvidar();
+                aviso("Gustos borrados");
+            } });
+            d.show();
+        } }), alto());
         aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
 
         mostrarFalla();
-        regresoSpotify(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); regresoSpotify(i); }
-
-    private void regresoSpotify(Intent i) {
-        final Uri u = i == null ? null : i.getData();
-        if (u == null || !"alexia-axel".equals(u.getScheme())) return;
-        i.setData(null);
-        if (u.getQueryParameter("code") == null) { aviso("No se conectó Spotify"); return; }
+    /** Espera en este mismo telefono la respuesta de Spotify despues de aceptar. */
+    private void conectarSpotify() {
+        final android.content.Context app = getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
-            String m;
-            try { Voz.web(getApplicationContext()).terminarEntrada(u.getQueryParameter("code"), u.getQueryParameter("state")); m = "Spotify conectado"; }
-            catch (SpotifyWeb.Falla e) { m = e.getMessage(); }
-            catch (Exception e) { m = "No pude terminar de conectar Spotify"; }
+            ServerSocket ss = null;
+            String m = "No se conectó Spotify. Intenta otra vez.";
+            try {
+                synchronized (Pantalla.class) { if (espera != null) espera.close(); }
+                InetAddress yo = InetAddress.getByName("127.0.0.1");
+                try { ss = new ServerSocket(SpotifyWeb.PUERTO, 4, yo); } catch (java.io.IOException e) { ss = new ServerSocket(0, 4, yo); }
+                synchronized (Pantalla.class) { espera = ss; }
+                SpotifyWeb w = Voz.web(app);
+                final String u = w.direccionEntrar(ss.getLocalPort());
+                h.post(new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } });
+                ss.setSoTimeout(300000);
+                while (true) {
+                    Socket s = ss.accept();
+                    try {
+                        s.setSoTimeout(5000);
+                        String l = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "ISO-8859-1")).readLine();
+                        String[] p = l == null ? new String[0] : l.split(" ");
+                        if (p.length < 2 || !p[1].startsWith("/callback?")) { s.getOutputStream().write("HTTP/1.1 404 No\r\nConnection: close\r\n\r\n".getBytes("UTF-8")); continue; }
+                        Uri r = Uri.parse("http://127.0.0.1" + p[1]);
+                        if (r.getQueryParameter("code") == null) m = "No aceptaste el permiso de Spotify";
+                        else try { w.terminarEntrada(r.getQueryParameter("code"), r.getQueryParameter("state")); m = "Spotify conectado"; }
+                        catch (SpotifyWeb.Falla e) { m = e.getMessage(); }
+                        s.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<!DOCTYPE html><meta name=viewport content='width=device-width'><title>Alexia</title><body style='background:#0b1220;color:#eef4ff;font:24px sans-serif;text-align:center;padding:80px 24px'><p>" + m + "</p><p><a style='display:inline-block;background:#19b6d9;color:#04202a;padding:18px 30px;border-radius:16px;text-decoration:none;font-weight:700' href='alexia-axel://abrir'>Regresar a Alexia</a></p>").getBytes("UTF-8"));
+                        s.getOutputStream().flush();
+                        break;
+                    } finally { s.close(); }
+                }
+            } catch (java.net.SocketException e) { return; }
+            catch (Exception e) { /* se avisa abajo */ }
+            finally { if (ss != null) try { ss.close(); } catch (java.io.IOException e) { /* cerrado */ } }
             final String f = m;
-            h.post(new Runnable() { @Override public void run() { aviso(f); } });
+            h.post(new Runnable() { @Override public void run() { Toast.makeText(app, f, Toast.LENGTH_LONG).show(); } });
         } }).start();
     }
+    private static ServerSocket espera;
 
     private void elegirTelefono() {
         if (!Enlace.permiso(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 8); return; }

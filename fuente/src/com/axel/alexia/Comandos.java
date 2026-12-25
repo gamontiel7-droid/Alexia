@@ -10,7 +10,8 @@ public final class Comandos {
     public static final String PONER = "PONER", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
             SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", ABRIR = "ABRIR",
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY",
-            CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA";
+            CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
+            GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -41,6 +42,15 @@ public final class Comandos {
         String v;
         if (t.isEmpty()) return new Orden(CANCELAR, "");
         if (es(t, "(cancela|cancelar|cancelalo|olvidalo|nada|ya nada|callate|silencio|dejalo|no gracias)( eso| todo)?")) return new Orden(CANCELAR, "");
+
+        if (es(t, "(olvida|borra) (todos )?mis gustos")) return new Orden(OLVIDA, "");
+        if (es(t, "(que (musica )?me gusta|cuales son mis gustos|que sabes de mis gustos|dime mis gustos)")) return new Orden(QUE_GUSTA, "");
+        if (es(t, "sorprendeme|(pon|ponme|toca)( algo| musica| canciones| lo| rolas)?( de| con)? ?(que me gustan?|que me guste|que me gusten|mis gustos|mi musica|mis favoritas|mis canciones favoritas|a mi gusto)")) return new Orden(MIS_GUSTOS, "");
+        if (es(t, "(si )?me (gusta|encanta|gusto|fascina)( mucho)?( esa| esta| eso)?( cancion| rola)?")) return new Orden(GUSTA, "");
+        v = saca(t, "(?:(?:recuerda|acuerdate|anota|guarda)(?: de)? que )?no me gustan? (?!esa$|esta$|eso$|esa cancion$|esta cancion$|esa rola$|esta rola$)(?:mucho )?(?:la musica de |las canciones de |el |la |los |las )?(.+)");
+        if (v != null) return new Orden(NO_GUSTA, v);
+        v = saca(t, "(?:(?:recuerda|acuerdate|anota|guarda)(?: de)? que )?me (?:gustan?|encantan?) (?:mucho )?(?:la musica de |las canciones de |el |la |los |las )?(.+)");
+        if (v != null) return new Orden(GUSTA, v);
 
         if (es(t, "(quita|apaga|desactiva|termina|sal|salte|salir|cierra)( ya)?( del?| el)?( modo)? (dj|dije|diyei|di jey|disyoquei)( .*)?")) return new Orden(DJ_NO, "");
         if (es(t, ".*\\b(dj|diyei|di jey) de spotify\\b.*")) return new Orden(DJ_SPOTIFY, "");

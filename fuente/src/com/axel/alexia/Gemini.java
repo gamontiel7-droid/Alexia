@@ -27,7 +27,7 @@ final class Gemini {
         + "valor (para poner: artista o genero en pocas palabras), "
         + "canciones (para poner: bloque de 8 canciones reales y conocidas del estilo pedido, cada una como \"Titulo - Artista\", variadas y sin repetir las anteriores; "
         + "si pidio una cancion exacta, esa va primero y las demas son parecidas), esperar (true solo si haces una pregunta y necesitas su respuesta). "
-        + "Si pide musica o que cambies, usa accion poner con algo distinto a lo ya puesto.";
+        + "Si el contexto dice que le gusta o que no poner, respetalo y usalo para elegir. Si pide musica o que cambies, usa accion poner con algo distinto a lo ya puesto.";
     private final List<JSONObject> historia = new ArrayList<JSONObject>();
 
     void olvidar() { synchronized (historia) { historia.clear(); } }

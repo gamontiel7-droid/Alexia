@@ -282,7 +282,7 @@ public final class Voz extends Service implements Control.Dueno {
         PendingIntent ha = PendingIntent.getService(this, 1, new Intent(this, Voz.class).setAction(HABLAR), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent de = PendingIntent.getService(this, 2, new Intent(this, Voz.class).setAction(DETENER), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "activa").setSmallIcon(R.drawable.ic_nota).setContentTitle("Alexia está escuchando su nombre")
-                .setContentText("Di “Alexa” y espera el tono").setContentIntent(abrir).setOngoing(true)
+                .setContentText("Di “" + Datos.llamado(this) + "” y espera el tono").setContentIntent(abrir).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Hablar", ha).build())
                 .addAction(new Notification.Action.Builder(null, "Apagar", de).build()).build();
     }
@@ -301,10 +301,20 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Oido: espera el nombre ----------
 
     private void arrancarOido() {
-        if (cerrado || hiloOido != null || estado == OYENDO) return;
+        if (cerrado || grabando || hiloOido != null || estado == OYENDO) return;
         Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
         hiloOido = t;
         t.start();
+    }
+
+    private boolean grabando;
+    /** Suelta el microfono mientras la pantalla graba un nombre; al terminar escucha el que quede elegido. */
+    void grabarNombre(boolean si) {
+        if (si) cancelar();
+        grabando = si;
+        pararOido();
+        ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, nota());
+        if (!si && estado != OYENDO) arrancarOido();
     }
 
     private void pararOido() {
@@ -329,6 +339,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("microfono ocupado");
                 r.startRecording();
                 short[] b = new short[Oido.BLOQUE];
+                final float[] propio = Datos.modelo(this);
                 float[] lim = limites();
                 int cuenta = 1;
                 while (hiloOido == yo) {
@@ -340,7 +351,7 @@ public final class Voz extends Service implements Control.Dueno {
                     }
                     if (hiloOido != yo) break;
                     if (cuenta++ % 10 == 0) lim = limites();
-                    if (oido.oye(b, lim[0], lim[1])) {
+                    if (propio == null ? oido.oye(b, lim[0], lim[1]) : oido.oyePropio(b, propio, lim[2])) {
                         h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; activar(); } } });
                         break;
                     }
@@ -358,13 +369,13 @@ public final class Voz extends Service implements Control.Dueno {
         }
     }
 
-    // Poco sensible, normal y muy sensible: {detector, filtro}
-    private static final float[][] LIMITES = {{0.25f, 0.7f}, {0.1f, 0.5f}, {0.02f, 0.5f}};
+    // Poco sensible, normal y muy sensible: {detector, filtro, nombre propio}
+    private static final float[][] LIMITES = {{0.25f, 0.7f, 0.995f}, {0.1f, 0.5f, 0.99f}, {0.02f, 0.5f, 0.975f}};
     /** Con musica sonando en el telefono es mas exigente, para que la cancion no la despierte. */
     private float[] limites() {
         int s = Datos.p(this).getInt("sensible", 1);
         float[] l = LIMITES[s < 0 || s > 2 ? 1 : s];
-        return s != 0 && audio.isMusicActive() ? new float[]{Math.max(l[0], 0.25f), l[1]} : l;
+        return s != 0 && audio.isMusicActive() ? new float[]{Math.max(l[0], 0.25f), l[1], Math.max(l[2], 0.99f)} : l;
     }
 
     // ---------- Escuchar la orden ----------
@@ -630,7 +641,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen();
+        final String ctx = (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -1169,7 +1180,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (estado == OYENDO) return "Te escucho…";
         if (estado == PENSANDO) return "Dame un momento…";
         if (estado == HABLANDO) return contesto;
-        return aviso.isEmpty() ? "Di “Alexa” o toca Hablar" : aviso;
+        return aviso.isEmpty() ? "Di “" + Datos.llamado(this) + "” o toca Hablar" : aviso;
     }
     boolean oyendo() { return estado == OYENDO; }
     String cancion() { return pista.isEmpty() ? "" : pista + ", " + artista; }

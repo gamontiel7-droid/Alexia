@@ -46,7 +46,7 @@ public final class Pantalla extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Button grande;
     private TextView estado, detalle, estereo;
-    private TextView vozTexto;
+    private TextView vozTexto, nombreTexto;
     private LinearLayout pendientes;
     private Button actualizar;
     private TextView version, spotify;
@@ -119,6 +119,21 @@ public final class Pantalla extends Activity {
             Actualizador.instalar(Pantalla.this);
         } });
         ac.addView(actualizar, alto());
+
+        LinearLayout no = tarjeta(l, "Nombre al que responde");
+        nombreTexto = texto("", 18, TEXTO);
+        no.addView(nombreTexto);
+        no.addView(texto("Escribe un nombre y dilo 5 veces. Los largos y poco comunes fallan menos, como “Rigoberta” o “Copiloto”. Hazlo con el auto detenido, y si puedes con el motor prendido.", 16, SUAVE));
+        final EditText nn = campo("Nombre nuevo");
+        nn.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
+        no.addView(nn);
+        no.addView(boton("Grabar y usar este nombre", new Runnable() { @Override public void run() {
+            String x = nn.getText().toString().trim().replaceAll("\\s+", " ");
+            if (x.length() < 3) { aviso("Escribe un nombre de 3 letras o más"); return; }
+            grabarNombre(x);
+        } }), alto());
+        no.addView(boton("Cambiar a otro nombre guardado", new Runnable() { @Override public void run() { elegirNombre(false); } }), alto());
+        no.addView(boton("Borrar un nombre", new Runnable() { @Override public void run() { elegirNombre(true); } }), alto());
 
         LinearLayout vo = tarjeta(l, "Voz de Alexia");
         vozTexto = texto("", 17, SUAVE);
@@ -234,6 +249,98 @@ public final class Pantalla extends Activity {
         aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
 
         mostrarFalla();
+    }
+
+    // ---------- Nombre ----------
+
+    private void pintarNombre() { nombreTexto.setText(Datos.p(this).getString("llamado", "").isEmpty() ? "Ahora: Alexa o Alexia" : "Ahora: " + Datos.llamado(this)); }
+
+    private void usarNombre(String n) {
+        Datos.p(this).edit().putString("llamado", n).commit();
+        pintarNombre();
+        if (Voz.actual != null) Voz.actual.grabarNombre(false);
+    }
+
+    private void elegirNombre(final boolean borrar) {
+        final List<String> l = Datos.nombres(this);
+        if (!borrar) l.add(0, "Alexa o Alexia");
+        if (l.isEmpty()) { aviso("Todavía no has grabado ninguno"); return; }
+        lista(borrar ? "¿Cuál borro?" : "¿A cuál responde?", l.toArray(new String[0]), new Elegido() { @Override public void es(int w) {
+            if (!borrar) { usarNombre(w == 0 ? "" : l.get(w)); aviso("Listo. Di: " + Datos.llamado(Pantalla.this)); return; }
+            Datos.archivoNombre(Pantalla.this, l.get(w)).delete();
+            if (l.get(w).equals(Datos.p(Pantalla.this).getString("llamado", ""))) usarNombre("");
+            aviso("Borrado");
+        } });
+    }
+
+    private volatile Thread grabador;
+    private void grabarNombre(final String n) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); return; }
+        final TextView t = texto("Prepárate…", 24, TEXTO);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(20), dp(24), dp(20), dp(24));
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle(n).setView(t).setNegativeButton("Cancelar", null).setCancelable(false).create();
+        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() { @Override public void onDismiss(android.content.DialogInterface x) {
+            grabador = null;
+            if (Voz.actual != null) Voz.actual.grabarNombre(false);
+        } });
+        d.show();
+        if (Voz.actual != null) Voz.actual.grabarNombre(true);
+        Thread h1 = new Thread(new Runnable() { @Override public void run() {
+            final Thread yo = Thread.currentThread();
+            String mal = null;
+            try {
+                final List<short[]> l = oirNombre(n, t, yo);
+                if (grabador != yo) return;
+                decirEn(t, "Aprendiendo tu voz…\nPuede tardar medio minuto.");
+                Oido o = new Oido(getAssets().open("oido.bin"));
+                float[] m = Nombre.aprender(getAssets().open("nombre.bin"), o, l);
+                if (Nombre.prueba(o, m, l, 0.95f) < 4) throw new IllegalStateException("No te salió parecido las 5 veces. Intenta otra vez, sin ruido.");
+                if (grabador != yo) return;
+                Datos.guardarNombre(Pantalla.this, n, m);
+            } catch (IllegalStateException e) { mal = e.getMessage(); }
+            catch (Exception e) { mal = "No pude grabar. Cierra otras apps que usen el micrófono."; }
+            final String r = mal;
+            h.post(new Runnable() { @Override public void run() {
+                if (grabador != yo) return;
+                if (r == null) usarNombre(n);
+                if (d.isShowing()) d.dismiss();
+                aviso(r == null ? "Listo. Ahora di: " + n : r);
+            } });
+        } }, "nombre");
+        grabador = h1;
+        h1.start();
+    }
+
+    private void decirEn(final TextView t, final String s) { h.post(new Runnable() { @Override public void run() { t.setText(s); } }); }
+
+    /** Graba 5 veces la palabra; detecta sola cuando empiezas y cuando terminas. */
+    private List<short[]> oirNombre(String n, TextView t, Thread yo) throws Exception {
+        List<short[]> l = new java.util.ArrayList<short[]>();
+        Thread.sleep(700);
+        int min = android.media.AudioRecord.getMinBufferSize(16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        android.media.AudioRecord r = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 32000));
+        try {
+            if (r.getState() != android.media.AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("El micrófono está ocupado. Intenta otra vez.");
+            r.startRecording();
+            Escucha e = new Escucha();
+            short[] b = new short[320];
+            long fin = System.currentTimeMillis() + 60000;
+            decirEn(t, "Di: “" + n + "”\n1 de 5");
+            while (l.size() < 5) {
+                if (grabador != yo) return l;
+                if (System.currentTimeMillis() > fin) throw new IllegalStateException("No te escuché bien. Intenta otra vez, más cerca del teléfono.");
+                int k = 0;
+                while (k < b.length) { int q = r.read(b, k, b.length - k); if (q <= 0) throw new java.io.IOException("microfono"); k += q; }
+                short[] p = e.oir(b);
+                if (p == null) continue;
+                p = Nombre.recortar(p);
+                if (p == null) { decirEn(t, "Esa no salió clara.\nDi solo: “" + n + "”\n" + (l.size() + 1) + " de 5"); continue; }
+                l.add(p);
+                if (l.size() < 5) decirEn(t, "✔ Bien. Otra vez:\n“" + n + "”\n" + (l.size() + 1) + " de 5");
+            }
+        } finally { try { r.stop(); } catch (RuntimeException e) { /* no empezo */ } r.release(); }
+        return l;
     }
 
     // ---------- Voz ----------
@@ -448,6 +555,7 @@ public final class Pantalla extends Activity {
         super.onResume();
         visible = true;
         pintarVoz();
+        pintarNombre();
         revisarEnlace();
         h.post(refresco);
         if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 6 * 3600000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);

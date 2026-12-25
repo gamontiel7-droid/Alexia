@@ -46,6 +46,35 @@ final class Datos {
         if (s.length() != 32) { s = azar(); p(c).edit().putString("clave_enlace", s).apply(); }
         return s;
     }
+    // Nombres grabados por el usuario: uno por archivo. Sin elegir ninguno, responde a "Alexa" y "Alexia".
+    static String llamado(Context c) { String n = p(c).getString("llamado", ""); return n.isEmpty() ? "Alexa" : n; }
+    static java.io.File archivoNombre(Context c, String n) {
+        return new java.io.File(new java.io.File(c.getFilesDir(), "nombres"), android.util.Base64.encodeToString(n.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING));
+    }
+    static java.util.List<String> nombres(Context c) {
+        java.util.List<String> r = new java.util.ArrayList<String>();
+        String[] l = new java.io.File(c.getFilesDir(), "nombres").list();
+        if (l != null) for (String s : l) try { r.add(new String(android.util.Base64.decode(s, android.util.Base64.URL_SAFE), java.nio.charset.StandardCharsets.UTF_8)); } catch (RuntimeException e) { /* otro archivo */ }
+        java.util.Collections.sort(r);
+        return r;
+    }
+    static void guardarNombre(Context c, String n, float[] m) throws java.io.IOException {
+        java.io.File f = archivoNombre(c, n);
+        f.getParentFile().mkdirs();
+        java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(f)));
+        try { for (float x : m) o.writeFloat(x); } finally { o.close(); }
+    }
+    /** null: usa el nombre de fabrica. */
+    static float[] modelo(Context c) {
+        String n = p(c).getString("llamado", "");
+        if (n.isEmpty()) return null;
+        float[] m = new float[1537];
+        try {
+            java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(archivoNombre(c, n))));
+            try { for (int i = 0; i < m.length; i++) m[i] = d.readFloat(); } finally { d.close(); }
+            return m;
+        } catch (java.io.IOException e) { p(c).edit().remove("llamado").apply(); return null; }
+    }
     static String nombre(Context c) {
         String n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
         return n == null || n.isEmpty() ? android.os.Build.MODEL : n;

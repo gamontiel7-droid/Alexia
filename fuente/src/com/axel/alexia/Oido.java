@@ -171,9 +171,25 @@ public final class Oido {
         return valor(0) >= minimo && valor(4) >= filtro;
     }
 
+    /** Igual que oye, con un nombre que grabo el usuario. */
+    public boolean oyePropio(short[] bloque, float[] modelo, float limite) {
+        mirar(bloque);
+        return propio(modelo) >= limite;
+    }
+
+    float propio(float[] modelo) {
+        if (listos < 16) return 0f;
+        float s = modelo[1536];
+        for (int i = 0; i < 1536; i++) s += memoria[i] * modelo[i];
+        return (float) (1.0 / (1.0 + Math.exp(-s)));
+    }
+
+    float[] memoria() { return memoria.clone(); }
+
     float valor(int o) { return Math.max(Math.max(vistos[o], vistos[o + 1]), Math.max(vistos[o + 2], vistos[o + 3])); }
 
-    private void escuchar(short[] bloque) {
+    /** Solo saca los rasgos del sonido. */
+    void mirar(short[] bloque) {
         System.arraycopy(audio, BLOQUE, audio, 0, 480);
         for (int i = 0; i < BLOQUE; i++) audio[480 + i] = bloque[i];
         float[][] m = new float[8][32];
@@ -197,6 +213,10 @@ public final class Oido {
             for (int b = 0; b < 32; b++) m[t][b] = (m[t][b] < piso ? piso : m[t][b]) / 10f + 2f;
             empujar(m[t]);
         }
+    }
+
+    private void escuchar(short[] bloque) {
+        mirar(bloque);
         if (listos < 16) return;
         vuelta = (vuelta + 1) % 4;
         for (int k = 0; k < 2; k++) {

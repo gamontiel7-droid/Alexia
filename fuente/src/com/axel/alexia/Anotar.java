@@ -51,7 +51,7 @@ final class Anotar {
                     c = s.toString().trim();
                 }
             }
-            if (a.monto == 0 || a.monto > 1000000) a.monto = -1;
+            if (a.monto == 0 || a.monto > 9999999) a.monto = -1;
             Matcher m = Pattern.compile("(?:^| )(?:en|con|por|de|a)?(?: la| mi)? ?(efectivo|tarjeta(?: de (?:credito|debito))?|transferencia|credito|debito|mercado pago)\\b").matcher(c);
             if (m.find()) {
                 String g = m.group(1);

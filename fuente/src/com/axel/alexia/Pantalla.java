@@ -127,6 +127,23 @@ public final class Pantalla extends Activity {
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
         an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Actívalo cuando Productividad ya tenga el enlace con Alexia; antes de eso no se guarda nada.", 16, SUAVE));
         an.addView(interruptor("Mandar a Productividad", "anotar", false));
+        an.addView(texto("Código de mis apps", 17, TEXTO));
+        final EditText cm = campo(Secreto.hay(this) ? "Código guardado. Pega otro para cambiarlo" : "AXEL-XXXX-XXXX-XXXX-XXXX");
+        cm.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        an.addView(cm);
+        an.addView(boton("Guardar código", new Runnable() { @Override public void run() {
+            String x = cm.getText().toString().trim().toUpperCase(java.util.Locale.ROOT);
+            if (!x.matches(Secreto.FORMATO)) { aviso("Revisa el código: debe ser AXEL y cuatro grupos de 4"); return; }
+            if (!Secreto.guardar(Pantalla.this, x)) { aviso("No pude guardarlo cifrado. No se guardó."); return; }
+            cm.setText("");
+            cm.setHint("Código guardado. Pega otro para cambiarlo");
+            aviso("Código guardado y cifrado en este teléfono");
+        } }), alto());
+        an.addView(boton("Borrar código", new Runnable() { @Override public void run() {
+            Secreto.borrar(Pantalla.this);
+            cm.setHint("AXEL-XXXX-XXXX-XXXX-XXXX");
+            aviso("Código borrado");
+        } }), alto());
 
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));

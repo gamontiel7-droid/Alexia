@@ -747,8 +747,6 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Gastos, ingresos, compras y tareas para Productividad ----------
 
     private Recibo recibo;
-    private volatile String esperaId = "", esperaTexto = "";
-    private volatile boolean confirmando;
 
     void reciboProductividad() {
         boolean quiere = Datos.p(this).getBoolean("anotar", false);
@@ -756,11 +754,12 @@ public final class Voz extends Service implements Control.Dueno {
         if (recibo != null) return;
         try {
             recibo = new Recibo(Datos.PRODUCTIVIDAD, new Recibo.Oyente() { @Override public boolean confirmo(final String id, String clave, final String e) {
-                if (!id.equals(esperaId) || !clave.equals(Datos.claveEnlace(Voz.this))) return false;
-                esperaId = "";
-                h.post(new Runnable() { @Override public void run() {
-                    contarle(e.equals("guardado") ? "Listo, ya quedó guardado. " + esperaTexto : e.equals("repetido") ? "Ese ya estaba guardado" : "Productividad no pudo guardarlo. Anótalo a mano.");
-                    volverAWaze();
+                int r = entregas.llega(id, clave, Datos.claveEnlace(Voz.this));
+                if (r < 0) return false;
+                if (r == 1) h.post(new Runnable() { @Override public void run() {
+                    if (!e.equals("error") && Secreto.hay(Voz.this)) Datos.p(Voz.this).edit().putBoolean("codigo_usado", true).apply();
+                    contarle(Entregas.frase(e));
+                    if (!e.equals("error") || !porMandar.isEmpty()) siguienteNota();
                 } });
                 return true;
             } });
@@ -798,25 +797,44 @@ public final class Voz extends Service implements Control.Dueno {
         if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
         final Anotar a = n;
         final String dicho = texto;
-        decir(a.resumen() + ". Un momento.", new Runnable() { @Override public void run() {
-            try {
-                final String id = Datos.azar();
-                JSONObject j = new JSONObject().put("v", 1).put("id", id).put("clave", Datos.claveEnlace(Voz.this)).put("tipo", a.tipo).put("concepto", a.concepto)
-                        .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
-                if (a.monto > 0) j.put("monto", a.monto);
-                String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
-                if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD) + "/#alexia=" + b)), "Productividad")) {
-                    esperaId = id; confirmando = false; esperaTexto = a.resumen();
-                    h.postDelayed(new Runnable() { @Override public void run() {
-                        if (!id.equals(esperaId) || confirmando) return;
-                        confirmando = true; // si llega tarde, todavia se avisa
-                        contarle("Ojo, Productividad no me ha confirmado. Revisa si se guardó.");
-                        volverAWaze();
-                    } }, 25000);
-                }
-            } catch (Exception e) { avisar("No pude mandarlo a Productividad"); }
-        } }, false);
+        Runnable mandar = new Runnable() { @Override public void run() { mandarNota(a, dicho); } };
+        if (entregas.ocupada()) { porMandar.add(mandar); decir(a.resumen() + ". Lo mando en cuanto me conteste el anterior.", null, false); }
+        else decir(a.resumen() + ". Un momento.", mandar, false);
         return true;
+    }
+
+    private final Entregas entregas = new Entregas();
+    private final java.util.ArrayDeque<Runnable> porMandar = new java.util.ArrayDeque<Runnable>();
+
+    private void mandarNota(Anotar a, String dicho) {
+        if (entregas.ocupada()) { final Anotar b = a; final String d = dicho; porMandar.add(new Runnable() { @Override public void run() { mandarNota(b, d); } }); return; }
+        final String id = Datos.azar();
+        try {
+            JSONObject j = new JSONObject().put("v", 1).put("id", id).put("clave", Datos.claveEnlace(this)).put("tipo", a.tipo).put("concepto", a.concepto)
+                    .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
+            if (a.monto > 0) j.put("monto", a.monto);
+            // El codigo va solo hasta que Productividad confirme una vez; despues basta la clave de este telefono.
+            if (!Datos.p(this).getBoolean("codigo_usado", false)) { String c = Secreto.leer(this); if (!c.isEmpty()) j.put("codigo", c); }
+            String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+            if (!lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.PRODUCTIVIDAD + "/#alexia=" + b)).setPackage("com.android.chrome"), "Chrome")) { avisar("No lo mandé: " + aviso); siguienteNota(); return; }
+            entregas.mandada(id);
+            h.postDelayed(new Runnable() { @Override public void run() {
+                if (!entregas.vencio(id)) return;
+                Datos.p(Voz.this).edit().putBoolean("codigo_usado", false).apply();
+                contarle("No pude confirmar, revisa Productividad");
+                if (!porMandar.isEmpty()) siguienteNota(); // si no hay otra, deja Productividad a la vista
+            } }, Entregas.ESPERA);
+        } catch (Exception e) { avisar("No lo mandé a Productividad. Intenta otra vez."); siguienteNota(); }
+    }
+
+    /** Manda la que estaba esperando, ya que la anterior tuvo respuesta. */
+    private void siguienteNota() {
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (cerrado || entregas.ocupada()) return;
+            if (porMandar.isEmpty()) { volverAWaze(); return; }
+            if (estado != ESPERA) { siguienteNota(); return; }
+            porMandar.poll().run();
+        } }, 3000);
     }
 
     private Runnable productividad() {

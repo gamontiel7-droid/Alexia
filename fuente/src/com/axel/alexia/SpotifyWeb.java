@@ -247,6 +247,26 @@ class SpotifyWeb {
         return r;
     }
 
+    /** Aparatos que Spotify ve ahora: nombre y si acepta ordenes. */
+    java.util.List<String> aparatos() throws Exception {
+        JSONArray l = new JSONObject(pedir("GET", "/me/player/devices", null)).getJSONArray("devices");
+        java.util.List<String> r = new java.util.ArrayList<String>();
+        for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); if (!x.isNull("id") && !x.optBoolean("is_restricted") && !x.optString("name").isEmpty()) r.add(x.optString("name")); }
+        return r;
+    }
+
+    String aparatoPorNombre(String nombre) throws Exception {
+        JSONArray l = new JSONObject(pedir("GET", "/me/player/devices", null)).getJSONArray("devices");
+        for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); if (!x.isNull("id") && !x.optBoolean("is_restricted") && x.optString("name").equals(nombre)) return x.optString("id"); }
+        return null;
+    }
+
+    /** next, previous o pause en el aparato que este sonando. */
+    void boton(String cual) throws Exception {
+        if (cual.equals("cambiar")) { String s = pedir("GET", "/me/player", null); cual = !s.isEmpty() && new JSONObject(s).optBoolean("is_playing") ? "pause" : "play"; }
+        pedir(cual.equals("pause") || cual.equals("play") ? "PUT" : "POST", "/me/player/" + cual, "");
+    }
+
     void tocar(Eleccion e, String aparato) throws Exception {
         boolean lista = e.cuerpo.optString("context_uri").contains(":playlist:");
         if (lista) revolver(true, aparato);

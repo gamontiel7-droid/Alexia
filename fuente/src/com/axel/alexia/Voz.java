@@ -182,10 +182,8 @@ public final class Voz extends Service implements Control.Dueno {
             h.post(new Runnable() { @Override public void run() {
                 if (cerrado) return;
                 if (rec != null) rec.cancel();
-                if (Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Te llegó una dirección. La mando al estéreo.", null, false); return; }
-                decir("Te llegó una dirección. Abro Waze.", new Runnable() { @Override public void run() {
-                    if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(d)).setPackage(WAZE), "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
-                } }, false);
+                if (enEstereo() || Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(Mapas.preferido(d, prefiereGoogle())); decir("Te llegó una dirección. La abro en el estéreo.", null, false); return; }
+                decir("Te llegó una dirección. Abro el mapa.", new Runnable() { @Override public void run() { irA(Mapas.preferido(d, prefiereGoogle())); } }, false);
             } });
         } });
     }
@@ -269,6 +267,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (recibo != null) recibo.cerrar();
             soltarFoco();
             red.shutdownNow();
+            buscador.shutdownNow();
             musica.shutdownNow();
             if (despierto != null && despierto.isHeld()) despierto.release();
         }
@@ -513,7 +512,11 @@ public final class Voz extends Service implements Control.Dueno {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(max * Math.min(100, Integer.parseInt(v)) / 100f), AudioManager.FLAG_SHOW_UI);
             descansar(null);
         }
-        else if (t.equals(Comandos.WAZE)) decir(v.isEmpty() ? "Abro Waze" : "Vamos a " + v, waze(v), false);
+        else if (t.equals(Comandos.WAZE) || t.equals(Comandos.MAPS)) {
+            boolean g = t.equals(Comandos.MAPS) || prefiereGoogle() && !v.isEmpty() && !Comandos.limpiar(texto).contains("waze");
+            decir(v.isEmpty() ? (g ? "Abro Google Maps" : "Abro Waze") : "Vamos a " + v, mapa(v, g), false);
+        }
+        else if (t.equals(Comandos.MENU)) descansar(new Runnable() { @Override public void run() { if (hayApp()) hazEnEstereo("menu"); else lanzar(new Intent(Voz.this, Pantalla.class), "Alexia"); } });
         else if (t.equals(Comandos.VIDEO)) decir(v.isEmpty() ? "Abro YouTube" : "Busco videos de " + v, video(v), false);
         else if (t.equals(Comandos.DOCUMENTOS)) decir(v.isEmpty() ? "Abro tus documentos" : "Busco " + v + " en tu Drive", documentos(v), false);
         else if (t.equals(Comandos.ABRIR)) abrir(v);
@@ -667,6 +670,11 @@ public final class Voz extends Service implements Control.Dueno {
 
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
+            if (musicaEstereo() && web.conectado()) {
+                final String b = k == KeyEvent.KEYCODE_MEDIA_NEXT ? "next" : k == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "previous" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "pause" : k == KeyEvent.KEYCODE_MEDIA_PLAY ? "play" : "cambiar";
+                musica.execute(new Runnable() { @Override public void run() { try { web.boton(b); } catch (Exception e) { h.post(new Runnable() { @Override public void run() { aviso = "Spotify no obedeció en el estéreo"; } }); } } });
+                return;
+            }
             long t = SystemClock.uptimeMillis();
             audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
             audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, k, 0));
@@ -683,6 +691,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private void volumen(int d) {
+        if (musicaEstereo()) { hazEnEstereo(d > 0 ? "sube" : "baja"); return; }
         for (int i = 0; i < 2; i++)
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, d > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
     }
@@ -714,7 +723,9 @@ public final class Voz extends Service implements Control.Dueno {
                 if (e == null) e = web.elegir(que, varias);
                 if (e == null) mal = "No encontré " + que + " en Spotify";
                 else {
-                    String ap = miAparato(false);
+                    String ap = aparatoEstereo();
+                    final boolean alla = ap != null;
+                    if (ap == null) ap = miAparato(false);
                     // Si no se sabe cual es, se le da play un momento aqui: el que quede activo es este telefono.
                     if (ap == null) { h.post(tecla(KeyEvent.KEYCODE_MEDIA_PLAY)); Thread.sleep(2500); ap = miAparato(audio.isMusicActive()); }
                     if (ap == null) {
@@ -731,7 +742,7 @@ public final class Voz extends Service implements Control.Dueno {
                     else {
                         try { web.tocar(e, ap); }
                         catch (SpotifyWeb.Falla f) {
-                            if (f.codigo != 404) throw f;
+                            if (f.codigo != 404 || alla) throw f;
                             Datos.p(Voz.this).edit().remove("sp_aparato").commit(); // cambio de numero: se busca de nuevo
                             throw new SpotifyWeb.Falla(404, "Spotify perdió este teléfono. Repite la canción, por favor.");
                         }
@@ -758,6 +769,19 @@ public final class Voz extends Service implements Control.Dueno {
 
     private void avisar(final String m) {
         h.post(new Runnable() { @Override public void run() { aviso = m; if (estado == ESPERA) decir(m, null, false); } });
+    }
+
+    /** El Spotify del estereo, si se eligio para la musica. Si esta cerrado, lo abre y espera. null: suena en el telefono. */
+    private String aparatoEstereo() throws Exception {
+        String n = Datos.p(this).getString("musica_en", "");
+        if (n.isEmpty() || !hayApp()) return null;
+        String id = web.aparatoPorNombre(n);
+        if (id != null) return id;
+        hazEnEstereo("spotify");
+        for (int i = 0; i < 6 && id == null; i++) { Thread.sleep(2500); id = web.aparatoPorNombre(n); }
+        if (id == null) avisar("Spotify no abrió en el estéreo. La pongo en el teléfono.");
+        else hazEnEstereo("menu");
+        return id;
     }
 
     private String miAparato(boolean sonando) throws Exception {
@@ -787,7 +811,7 @@ public final class Voz extends Service implements Control.Dueno {
             musica.execute(new Runnable() { @Override public void run() {
                 try {
                     SpotifyWeb.Eleccion e = web.bloque(r.canciones, gustos);
-                    String ap = miAparato(false);
+                    String ap = musicaEstereo() ? web.aparatoPorNombre(Datos.p(Voz.this).getString("musica_en", "")) : miAparato(false);
                     if (e != null && ap != null && dj) { web.formar(e, ap); ultimaDelBloque = ultimo(e); }
                 } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
                 pidiendoBloque = false;
@@ -796,6 +820,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private void volverAWaze() {
+        if (enEstereo() && !enTelefono()) return; // el mapa esta en el estereo, no aqui
         if (Datos.p(this).getBoolean("volver", true) && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 2 * 3600000L)
             h.postDelayed(waze(""), 6000);
     }
@@ -809,13 +834,55 @@ public final class Voz extends Service implements Control.Dueno {
         } };
     }
 
-    private Runnable waze(final String a) {
+    private Runnable waze(final String a) { return mapa(a, false); }
+
+    /** Abre el mapa donde toque: en el estereo si esta conectado, o en este telefono. Con lugar, arranca la ruta. */
+    private Runnable mapa(final String lugar, final boolean google) {
         return new Runnable() { @Override public void run() {
-            Intent i = a.isEmpty() ? getPackageManager().getLaunchIntentForPackage(WAZE)
-                    : new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(a) + "&navigate=yes")).setPackage(WAZE);
-            if (lanzar(i, "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
+            if (lugar.isEmpty()) {
+                if (enEstereo()) { hazEnEstereo(google ? "maps" : "waze"); if (!enTelefono()) return; }
+                Intent i = getPackageManager().getLaunchIntentForPackage(google ? Mapas.MAPS : WAZE);
+                if (lanzar(i, google ? "Google Maps" : "Waze") && !google) wazeAbierto = SystemClock.elapsedRealtime();
+                return;
+            }
+            aviso = "Buscando " + lugar + "…";
+            buscador.execute(new Runnable() { @Override public void run() {
+                final android.location.Address d = google || lugar.length() < 3 ? null : ubicar(lugar);
+                h.post(new Runnable() { @Override public void run() {
+                    if (cerrado) return;
+                    aviso = d == null ? "" : "Destino: " + (d.getAddressLine(0) == null ? lugar : d.getAddressLine(0));
+                    irA(Mapas.enlace(google, lugar, d == null ? null : new double[]{d.getLatitude(), d.getLongitude()}));
+                } });
+            } });
         } };
     }
+    private final ExecutorService buscador = Executors.newSingleThreadExecutor();
+
+    /** Waze solo arranca la ruta con el punto exacto. Se busca primero en el Valle de Mexico y luego en todo el pais. */
+    private android.location.Address ubicar(String lugar) {
+        if (Mapas.enlace(false, lugar, null).contains("favorite=") || !android.location.Geocoder.isPresent()) return null;
+        try {
+            android.location.Geocoder g = new android.location.Geocoder(this, new Locale("es", "MX"));
+            List<android.location.Address> l = g.getFromLocationName(lugar, 1, 19.05, -99.45, 19.80, -98.85);
+            if (l == null || l.isEmpty()) l = g.getFromLocationName(lugar + ", México", 1);
+            if (l == null || l.isEmpty() || !l.get(0).hasLatitude() || !l.get(0).hasLongitude()) return null;
+            android.location.Address a = l.get(0);
+            // Si solo reconocio la ciudad o el pais, no es el lugar pedido.
+            boolean fino = a.getThoroughfare() != null || a.getSubLocality() != null || a.getPremises() != null || a.getFeatureName() != null && !a.getFeatureName().equals(a.getLocality()) && !a.getFeatureName().equals(a.getAdminArea()) && !a.getFeatureName().equals(a.getCountryName());
+            return fino || a.getLocality() != null && Comandos.limpiar(a.getLocality()).equals(Comandos.limpiar(lugar)) ? a : null;
+        } catch (Exception e) { return null; }
+    }
+
+    /** enlace: el que arma Mapas o Destino. */
+    private void irA(String enlace) {
+        if (enEstereo()) { alEstereo(enlace); if (!enTelefono()) return; }
+        boolean g = Mapas.esGoogle(enlace);
+        if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Mapas.paraAbrir(enlace))).setPackage(g ? Mapas.MAPS : WAZE), g ? "Google Maps" : "Waze") && !g) wazeAbierto = SystemClock.elapsedRealtime();
+    }
+    boolean prefiereGoogle() { return Datos.p(this).getInt("mapa", 0) == 1; }
+    /** mapa_en: 0 el estereo si esta conectado, 1 este telefono, 2 los dos. */
+    private boolean enEstereo() { return hayApp() && Datos.p(this).getInt("mapa_en", 0) != 1; }
+    private boolean enTelefono() { return Datos.p(this).getInt("mapa_en", 0) != 0; }
 
     private Runnable video(final String q) {
         return new Runnable() { @Override public void run() {
@@ -955,6 +1022,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void abrir(String n) {
         String q = Comandos.limpiar(n);
         if (q.contains("productividad")) { decir("Abro Productividad", productividad(), false); return; }
+        if (q.equals("spotify") && hayApp()) { decir("Abro Spotify en el estéreo", new Runnable() { @Override public void run() { hazEnEstereo("spotify"); } }, false); return; }
         if (q.replace(" ", "").matches("(uber|indrive|indriver|eldrive).*") ) { decir("Esa la dejamos fuera. Ábrela tú en el teléfono.", null, false); return; }
         PackageManager pm = getPackageManager();
         List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
@@ -1172,6 +1240,14 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile long destinoHora = 0;
     /** El estereo esta conectado si su pagina pregunto hace poco. */
     static boolean hayEstereo() { return actual != null && estereoVisto > 0 && SystemClock.elapsedRealtime() - estereoVisto < 15000; }
+    private static volatile long appVista = 0;
+    /** Esta conectada la app Alexia Estéreo 2 o mas nueva, que abre las cosas sola. */
+    static boolean hayApp() { return hayEstereo() && appVista > 0 && SystemClock.elapsedRealtime() - appVista < 15000; }
+    private volatile String haz = "";
+    private volatile long hazHora = 0, hazn = 0;
+    private void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
+    private boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
+
     void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }
 
     @Override public String codigo() { return Datos.codigo(this); }
@@ -1190,12 +1266,15 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo())
+                    .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
     @Override public boolean orden(final String o) {
-        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|productividad|visto")) return false;
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app")) return false;
+        if (o.equals("app")) { appVista = SystemClock.elapsedRealtime(); return true; }
         if (o.equals("visto")) { destinoEstereo = ""; return true; }
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
@@ -1209,7 +1288,7 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.equals("dj")) procesar(dj && !remix ? "quita el modo dj" : "modo dj");
             else if (o.equals("remix")) procesar(remix ? "quita el remix" : "modo remix");
             else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");
-            else if (o.equals("waze")) waze("").run();
+            else if (o.equals("waze") || o.equals("maps")) mapa("", o.equals("maps")).run();
             else productividad().run();
         } });
         return true;

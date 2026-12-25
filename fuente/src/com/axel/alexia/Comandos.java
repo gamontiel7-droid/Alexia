@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /** Convierte lo que dice Axel en una orden. No usa internet. */
 public final class Comandos {
     public static final String PONER = "PONER", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
-            SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", ABRIR = "ABRIR",
+            SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", MAPS = "MAPS", MENU = "MENU", ABRIR = "ABRIR",
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA";
@@ -81,7 +81,13 @@ public final class Comandos {
         if (es(t, "(que|cual|como|quien|dime|sabes).*(suena|sonando|se llama (esta|esa|la)( cancion| rola)?|canta( esta| esa| eso| esto)?( cancion| rola)?|cancion es( esta| esa)?|nombre de (la|esta) cancion)")) return new Orden(QUE_SUENA, "");
         if (es(t, "(que hora es|dime la hora|que horas son|la hora|me dices la hora)")) return new Orden(HORA, "");
 
-        v = saca(t, "(?:abre|pon|usa|busca en|en) (?:el )?(?:waze|weis|ways|waes|wei)(?: (?:y|para))?(?: (?:llevame|navega|busca|pon|ve|vamos|ir))?(?: (?:a la|a el|a|al|hacia|hasta|con destino a|la direccion|en))? ?(.*)");
+        if (es(t, "(?:abre|muestra|ponme|pon|regresa(?: a)?l?|vuelve(?: a)?l?|ve al)(?: el| al)? ?(?:menu|asistente|pantalla principal|circulo)(?: principal)?(?: en el estereo)?|(?:cierra|quita|oculta|minimiza)(?: el| los)? (?:waze|mapas?|maps|google maps|spotify)")) return new Orden(MENU, "");
+        // Google Maps: "abre Google Maps", "llevame a X en Google Maps", "en Google Maps llevame a X"
+        String g = "(?:google ?maps?|gugol maps?|maps|mapas?(?: de google)?)";
+        v = saca(t, "(?:abre|pon|usa|busca en|en) (?:el |los )?" + g + "(?: (?:y|para))?(?: (?:llevame|navega|busca|pon|ve|vamos|ir))?(?: (?:a la|a el|al|a|con destino al?|hacia|hasta|la direccion|en))? ?(.*)");
+        if (v == null) v = saca(t, "(?:llevame|navega|navegar|vamos|vamonos|quiero ir|necesito ir|tengo que ir|como llego|como me voy|pon (?:la )?ruta|dame (?:la )?ruta|traza (?:la )?ruta|ruta|pon (?:el )?destino|busca la direccion|direccion)(?: (?:a|al|hacia|hasta|para|en|de))? (.+?) (?:en|con|por|usando) (?:el |los )?" + g);
+        if (v != null) return new Orden(MAPS, v);
+        v = saca(t, "(?:abre|pon|usa|busca en|en) (?:el )?(?:waze|weis|ways|waes|wei)(?: (?:y|para))?(?: (?:llevame|navega|busca|pon|ve|vamos|ir))?(?: (?:a la|a el|al|a|con destino al?|hacia|hasta|la direccion|en))? ?(.*)");
         if (v != null) return new Orden(WAZE, v);
         v = saca(t, "(?:llevame|navega|navegar|vamos|vamonos|quiero ir|necesito ir|tengo que ir|como llego|como me voy|pon (?:la )?ruta|dame (?:la )?ruta|traza (?:la )?ruta|ruta|pon (?:el )?destino|busca la direccion|direccion)(?: (?:a|al|hacia|hasta|para|en|de))? (.+?)(?: (?:en|con|por) waze)?");
         if (v != null) return new Orden(WAZE, v);

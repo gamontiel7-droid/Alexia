@@ -186,6 +186,11 @@ public final class Pantalla extends Activity {
         estereo = texto("", 18, SUAVE);
         estereo.setTextIsSelectable(true);
         es.addView(estereo);
+        es.addView(gira("mapa", new String[]{"Mapa preferido: Waze", "Mapa preferido: Google Maps"}), alto());
+        es.addView(gira("mapa_en", new String[]{"Abrir mapas: en el estéreo", "Abrir mapas: en este teléfono", "Abrir mapas: en los dos"}), alto());
+        musicaEn = boton("", new Runnable() { @Override public void run() { elegirMusica(); } });
+        es.addView(musicaEn, alto());
+        pintarMusica();
         es.addView(boton("Cambiar código", new Runnable() { @Override public void run() {
             Datos.p(Pantalla.this).edit().remove("codigo").apply();
             aviso("Código nuevo: " + Datos.codigo(Pantalla.this));
@@ -249,6 +254,43 @@ public final class Pantalla extends Activity {
         aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
 
         mostrarFalla();
+    }
+
+    // ---------- Donde suena la musica ----------
+    private Button musicaEn;
+    private void pintarMusica() { String n = Datos.p(this).getString("musica_en", ""); musicaEn.setText("La música suena: " + (n.isEmpty() ? "en este teléfono" : "en el estéreo (" + n + ")")); }
+
+    /** Boton que va pasando por sus opciones. */
+    private Button gira(final String clave, final String[] n) {
+        final Button b = boton("", null);
+        b.setText(n[Math.min(n.length - 1, Datos.p(this).getInt(clave, 0))]);
+        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int k = (Datos.p(Pantalla.this).getInt(clave, 0) + 1) % n.length;
+            Datos.p(Pantalla.this).edit().putInt(clave, k).apply();
+            b.setText(n[k]);
+        } });
+        return b;
+    }
+
+    private void elegirMusica() {
+        final SpotifyWeb w = Voz.web(getApplicationContext());
+        if (!w.conectado()) { aviso("Primero conecta Spotify"); return; }
+        aviso("Buscando aparatos con Spotify abierto…");
+        new Thread(new Runnable() { @Override public void run() {
+            List<String> l = null;
+            try { l = w.aparatos(); } catch (Exception e) { /* se avisa abajo */ }
+            final List<String> r = l;
+            h.post(new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                if (r == null) { aviso("Spotify no contestó. Intenta otra vez."); return; }
+                r.add(0, "En este teléfono");
+                if (r.size() < 3) aviso("Si no ves tu estéreo, abre Spotify ahí con la misma cuenta y vuelve a tocar aquí");
+                lista("¿Dónde suena la música?", r.toArray(new String[0]), new Elegido() { @Override public void es(int k) {
+                    Datos.p(Pantalla.this).edit().putString("musica_en", k == 0 ? "" : r.get(k)).apply();
+                    pintarMusica();
+                } });
+            } });
+        } }).start();
     }
 
     // ---------- Nombre ----------

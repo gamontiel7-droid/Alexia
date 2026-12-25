@@ -144,12 +144,15 @@ public final class Voz extends Service implements Control.Dueno {
 
     void controlEstereo() {
         boolean quiere = Datos.p(this).getBoolean("estereo", true);
-        if (!quiere) { if (control != null) { control.detener(); control = null; } return; }
+        if (!quiere) { if (control != null) { control.detener(); control = null; faro.apagar(); soltarRed(); } return; }
         if (control != null) return;
         try {
             Control c = new Control(this, leerArchivo("estereo.html"));
             c.iniciar(Datos.PUERTO);
             control = c;
+            faro = new Faro(Datos.id(this), Datos.nombre(this), Datos.PUERTO);
+            android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (w != null) { avisosRed = w.createMulticastLock("alexia"); avisosRed.setReferenceCounted(false); avisosRed.acquire(); }
         } catch (Exception e) { aviso = "No pude abrir el control del estéreo"; }
     }
 
@@ -171,12 +174,64 @@ public final class Voz extends Service implements Control.Dueno {
             h.post(new Runnable() { @Override public void run() {
                 if (cerrado) return;
                 if (rec != null) rec.cancel();
-                if (Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Te llegó una dirección. Tócala en el estéreo.", null, false); return; }
+                if (Datos.p(Voz.this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Te llegó una dirección. La mando al estéreo.", null, false); return; }
                 decir("Te llegó una dirección. Abro Waze.", new Runnable() { @Override public void run() {
                     if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(d)).setPackage(WAZE), "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
                 } }, false);
             } });
         } });
+    }
+
+    private Faro faro;
+    private android.net.wifi.WifiManager.MulticastLock avisosRed;
+    private void soltarRed() { if (avisosRed != null) { if (avisosRed.isHeld()) avisosRed.release(); avisosRed = null; } }
+
+    // ---------- Permiso para cada estereo ----------
+    volatile String pideId = "", pideNombre = "";
+    private volatile long pideHora = 0;
+    private volatile String permitido = "", llavePermitida = "", negado = "";
+
+    static String numero(String id) { return String.valueOf(100 + (int) (Long.parseLong(id.substring(0, 8), 16) % 900)); }
+
+    @Override public String hola() {
+        try { return new JSONObject().put("id", Datos.id(this)).put("nombre", Datos.nombre(this)).toString(); } catch (Exception e) { return "{}"; }
+    }
+    @Override public synchronized String emparejar(String id, String nombre) {
+        if (id.equals(permitido)) { String k = llavePermitida; permitido = ""; llavePermitida = ""; return k; }
+        if (id.equals(negado)) return "";
+        long ahora = SystemClock.elapsedRealtime();
+        if (id.equals(pideId)) { pideHora = ahora; return null; }
+        if (!pideId.isEmpty() && ahora - pideHora < 20000) return ""; // ya hay otro esperando
+        pideId = id; pideNombre = nombre; pideHora = ahora;
+        h.post(new Runnable() { @Override public void run() { notaPermiso(); } });
+        return null;
+    }
+    boolean pidiendo() { return !pideId.isEmpty() && SystemClock.elapsedRealtime() - pideHora < 20000; }
+
+    private void notaPermiso() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
+        nm.notify(3, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("¿Conectar " + pideNombre + "?")
+                .setContentText("Toca para permitirlo si ves el número " + numero(pideId)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(this, 4, new Intent(this, Pantalla.class), PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+    synchronized void responderPermiso(String id, boolean si) {
+        if (!id.equals(pideId)) return;
+        if (si) {
+            llavePermitida = Datos.azar();
+            permitido = id;
+            java.util.Set<String> s = new java.util.HashSet<String>(Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>()));
+            if (s.size() >= 8) s.clear();
+            s.add(llavePermitida);
+            Datos.p(this).edit().putStringSet("estereos", s).commit();
+        } else negado = id;
+        pideId = "";
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(3);
+    }
+    @Override public boolean llaveValida(String c) {
+        boolean ok = false;
+        for (String x : Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>())) ok |= java.security.MessageDigest.isEqual(x.getBytes(), c.getBytes());
+        return ok;
     }
 
     private byte[] leerArchivo(String n) throws Exception {
@@ -198,7 +253,8 @@ public final class Voz extends Service implements Control.Dueno {
             if (rec != null) rec.destroy();
             if (tts != null) { tts.stop(); tts.shutdown(); }
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
-            if (control != null) control.detener();
+            if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
+            soltarRed();
             if (enlace != null) enlace.cerrar();
             soltarFoco();
             red.shutdownNow();
@@ -594,7 +650,12 @@ public final class Voz extends Service implements Control.Dueno {
                 }
             } catch (InterruptedException e) { return; }
             catch (SpotifyWeb.Falla e) { mal = e.getMessage(); }
-            catch (Exception e) { mal = "No pude hablar con Spotify. Revisa tu internet."; }
+            catch (java.net.UnknownHostException e) { mal = "No hay internet para Spotify"; }
+            catch (java.net.SocketTimeoutException e) { mal = "Spotify tardó demasiado. Intenta otra vez."; }
+            catch (Exception e) {
+                mal = "Algo falló al poner la música. Mira el detalle en Conectar Spotify.";
+                Datos.p(Voz.this).edit().putString("sp_falla", "Interno: " + e.getClass().getSimpleName() + " " + (e.getMessage() == null ? "" : e.getMessage().length() > 120 ? e.getMessage().substring(0, 120) : e.getMessage())).commit();
+            }
             if (mal == null) web.sinFalla(); else avisar(mal);
         } });
     }
@@ -609,8 +670,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private String miAparato(boolean sonando) throws Exception {
-        return web.aparato(new String[]{Settings.Global.getString(getContentResolver(), "device_name"), Settings.Secure.getString(getContentResolver(), "bluetooth_name"),
-                Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL}, sonando);
+        return web.aparato(new String[]{Datos.nombre(this), Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL}, sonando);
     }
 
     /** En modo DJ revisa que suena, presenta canciones y prepara el siguiente bloque antes de que se acabe. */

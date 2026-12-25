@@ -76,7 +76,7 @@ public final class Recibir extends Activity {
             catch (RuntimeException e) { fin("No pude abrir Waze"); }
             return;
         }
-        if (a.equals("estereo")) { Voz v = Voz.actual; if (v != null) v.alEstereo(destino); fin("Lista en el estéreo. Toca Abrir en Waze ahí."); return; }
+        if (a.equals("estereo")) { Voz v = Voz.actual; if (v != null) v.alEstereo(destino); fin("Enviada al estéreo"); return; }
         Toast.makeText(this, "Enviando…", Toast.LENGTH_SHORT).show();
         final Context app = getApplicationContext();
         final String d = destino;

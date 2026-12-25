@@ -19,6 +19,11 @@ import java.util.concurrent.Executors;
 public final class Control {
     public interface Dueno {
         String codigo();
+        /** Llaves de los estereos que Axel ya permitio. */
+        boolean llaveValida(String c);
+        String hola();
+        /** null: esperando permiso; "": no; otro: llave nueva. */
+        String emparejar(String id, String nombre);
         String estadoJson();
         boolean orden(String o);
     }
@@ -64,6 +69,7 @@ public final class Control {
         long ahora = System.currentTimeMillis();
         if (ahora < bloqueadoHasta) return 429;
         String bueno = dueno.codigo();
+        if (c != null && c.length() == 32 && dueno.llaveValida(c)) return 200;
         if (c != null && bueno != null && bueno.length() > 0
                 && MessageDigest.isEqual(c.getBytes(), bueno.getBytes())) { fallos = 0; return 200; }
         if (c == null || c.isEmpty()) return 401;
@@ -94,6 +100,19 @@ public final class Control {
             int i = ruta.indexOf('?');
             if (i >= 0) { q = ruta.substring(i + 1); ruta = ruta.substring(0, i); }
             if (p[0].equals("GET") && ruta.equals("/")) { responder(out, 200, "text/html; charset=utf-8", pagina); return; }
+            if (p[0].equals("GET") && ruta.equals("/hola")) { responder(out, 200, "application/json; charset=utf-8", dueno.hola().getBytes("UTF-8")); return; }
+            if (p[0].equals("POST") && ruta.equals("/emparejar")) {
+                String id = "", nom = "Estéreo";
+                for (String x : q.split("&")) {
+                    if (x.startsWith("id=")) id = x.substring(3);
+                    if (x.startsWith("nombre=")) nom = URLDecoder.decode(x.substring(7), "UTF-8").replaceAll("[^\\p{L}\\p{N} ._-]", "");
+                }
+                String k = id.matches("[0-9a-f]{32}") ? dueno.emparejar(id, nom.length() > 30 ? nom.substring(0, 30) : nom) : "";
+                if (k == null) responder(out, 202, "application/json", "{}".getBytes());
+                else if (k.isEmpty()) responder(out, 403, "application/json", "{}".getBytes());
+                else responder(out, 200, "application/json", ("{\"llave\":\"" + k + "\"}").getBytes());
+                return;
+            }
             if (!ruta.equals("/estado") && !ruta.equals("/orden")) { responder(out, 404, "text/plain", "no".getBytes()); return; }
             int r = revisar(cab.get("x-codigo"));
             if (r != 200) { responder(out, r, "application/json", "{}".getBytes()); return; }

@@ -27,6 +27,24 @@ final class Datos {
         return s;
     }
 
+    static String azar() {
+        byte[] b = new byte[16];
+        new SecureRandom().nextBytes(b);
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(String.format("%02x", x & 255));
+        return s.toString();
+    }
+    /** Identificador de este telefono para el estereo; no sirve para entrar. */
+    static String id(Context c) {
+        String s = p(c).getString("id", "");
+        if (s.length() != 16) { s = azar().substring(0, 16); p(c).edit().putString("id", s).apply(); }
+        return s;
+    }
+    static String nombre(Context c) {
+        String n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");
+        return n == null || n.isEmpty() ? android.os.Build.MODEL : n;
+    }
+
     /** Direcciones de red local del telefono (WiFi o zona WiFi). */
     static List<String> direcciones() {
         List<String> r = new ArrayList<String>();

@@ -149,6 +149,10 @@ public final class Pantalla extends Activity {
             Datos.p(Pantalla.this).edit().remove("codigo").apply();
             aviso("Código nuevo: " + Datos.codigo(Pantalla.this));
         } }), alto());
+        es.addView(boton("Olvidar los estéreos conectados", new Runnable() { @Override public void run() {
+            Datos.p(Pantalla.this).edit().remove("estereos").apply();
+            aviso("Listo. Tendrán que pedir permiso otra vez.");
+        } }), alto());
 
         LinearLayout dj = tarjeta(l, "DJ que platica");
         dj.addView(texto("Pega aquí tu llave gratis de Gemini. Se guarda solo en este teléfono. Sin llave, las órdenes de música siguen funcionando.", 16, SUAVE));
@@ -234,6 +238,7 @@ public final class Pantalla extends Activity {
         } }).start();
     }
     private static ServerSocket espera;
+    private String preguntado = "";
 
     private void elegirTelefono() {
         if (!Enlace.permiso(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 8); return; }
@@ -293,6 +298,13 @@ public final class Pantalla extends Activity {
         estado.setText(v == null ? "Está apagada" : v.estadoTexto());
         String d = v == null ? "" : v.cancion().isEmpty() ? (v.dicho.isEmpty() ? "" : "Dijiste: " + v.dicho) : "Suena: " + v.cancion();
         detalle.setText(d);
+        if (v != null && v.pidiendo() && !v.pideId.equals(preguntado)) {
+            preguntado = v.pideId;
+            final String id = v.pideId;
+            new AlertDialog.Builder(Pantalla.this).setTitle("¿Conectar " + v.pideNombre + "?").setMessage("Permítelo solo si en el estéreo ves el número " + Voz.numero(id) + ".")
+                .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, true); } })
+                .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, false); } }).show();
+        }
         if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); }
         boolean sc = !Datos.p(Pantalla.this).getString("sp_renovar", "").isEmpty();
         String st = sc ? "Conectado. Ya le puede dar play solo." : "Falta conectar. Hasta entonces, solo abre la búsqueda.";
@@ -304,9 +316,9 @@ public final class Pantalla extends Activity {
         if (!mt.contentEquals(mandarA.getText())) mandarA.setText(mt);
         List<String> ds = Datos.direcciones();
         StringBuilder sb = new StringBuilder();
-        if (ds.isEmpty()) sb.append("Conecta el estéreo a la zona WiFi de este teléfono, o los dos al mismo WiFi.");
+        if (ds.isEmpty()) sb.append("Conecta el estéreo a la zona WiFi de este teléfono, o los dos al mismo WiFi. Luego abre Alexia Estéreo y toca Conectar al teléfono.");
         else {
-            sb.append("En Chrome del estéreo escribe:\n");
+            sb.append("Abre Alexia Estéreo y toca Conectar al teléfono. Con distinta red cambia la dirección, pero la app la encuentra sola.\n\nSin la app, en Chrome del estéreo escribe:\n");
             for (String x : ds) sb.append(x.replace("http://", "")).append('\n');
             sb.append("Código: ").append(Datos.codigo(Pantalla.this));
         }

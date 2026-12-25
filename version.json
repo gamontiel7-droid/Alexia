@@ -1,7 +1,7 @@
 {
- "codigo": 7,
- "nombre": "1.6",
- "archivo": "Alexia-1.6.apk",
- "sha256": "6665341909dd4840e021677826a198fa189a3e3818155ea349f3418ecea77653",
- "cambios": "Spotify ya no se desconecta solo, pone varias canciones y dice la causa si falla"
+ "codigo": 8,
+ "nombre": "1.7",
+ "archivo": "Alexia-1.7.apk",
+ "sha256": "df376a1f0d4f4b45df107943bb4303c91fb1f748279bcbf7fe17d241a54f3e93",
+ "cambios": "Arregla la falla de Spotify y se conecta con la app del estéreo"
 }

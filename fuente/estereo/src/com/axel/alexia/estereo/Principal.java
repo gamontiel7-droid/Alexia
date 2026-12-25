@@ -60,18 +60,18 @@ public final class Principal extends Activity {
         Enlazado e = Enlazado.actual;
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : e.fase == Enlazado.NADA ? "nada" : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
-        if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this);
+        if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
         if (v.startsWith("listo")) {
-            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.estado);
-            poner(abajo, e.cancion.isEmpty() ? "Conectado a " + e.nombre : "Suena: " + e.cancion);
+            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
+            poner(abajo, e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
-            if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : NORMAL)); }
-            if (rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : NORMAL)); }
+            if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO)); }
+            if (rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO)); }
             if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.aviso = ""; e.navegar(d); }
         }
-        if (actualizar != null) { poner(actualizar, Actualizador.textoBoton(Principal.this)); int c = Actualizador.hay(Principal.this) ? 1 : 0; if (c != acAntes) { acAntes = c; actualizar.setBackground(fondo(c == 1 ? 0xFFFFB703 : NORMAL)); actualizar.setTextColor(c == 1 ? OSCURO : SUAVE); } }
+        if (actualizar != null) { poner(actualizar, Actualizador.textoBoton(Principal.this)); int c = Actualizador.hay(Principal.this) ? 1 : 0; if (c != acAntes) { acAntes = c; if (vista.startsWith("listo")) actualizar.setVisibility(c == 1 ? View.VISIBLE : View.GONE); actualizar.setBackground(fondo(c == 1 ? 0xFFFFB703 : NORMAL)); actualizar.setTextColor(c == 1 ? OSCURO : SUAVE); } }
         h.postDelayed(this, 300);
     } };
 
@@ -110,47 +110,62 @@ public final class Principal extends Activity {
         raiz.addView(nuevoActualizar(), fila());
     }
 
-    /** Circulo al centro, musica abajo, botones chicos a la derecha y volumen pegado a la orilla. Mismas medidas que estereo.html. */
+    /** Aurora de fondo, circulo grande al centro, musica abajo y botones en la orilla derecha. Mismas medidas que estereo.html. */
     private void controles(final Enlazado e) {
         final int W = raiz.getWidth(), H = raiz.getHeight();
         raiz.setPadding(0, 0, 0, 0);
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
-        float u = Math.min(W / 1024f, H / 456f), B = H - 92 * u;
+        float u = Math.min(W / 1024f, H / 456f);
         orbe = new Orbe(this, true);
+        orbe.lugar(W / 2f, 198 * u, 128 * u, u);
         orbe.setContentDescription("Hablar con Alexia");
-        orbe.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { e.aviso = ""; e.orden("hablar"); } });
-        en(f, orbe, W / 2f - 168 * u, 2 * u, 336 * u, B - 6 * u);
-        arriba = texto("", 0, TEXTO); arriba.setTypeface(Typeface.DEFAULT_BOLD); arriba.setMaxLines(3); arriba.setEllipsize(TextUtils.TruncateAt.END); px(arriba, 28 * u);
-        en(f, arriba, 12 * u, 66 * u, 330 * u, 118 * u);
-        abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); px(abajo, 21 * u);
-        en(f, abajo, 12 * u, 190 * u, 330 * u, 90 * u);
-        Button tel = boton("Teléfono", NORMAL, SUAVE, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar("?"); } });
-        px(tel, 18 * u); en(f, tel, 8 * u, 8 * u, 130 * u, 48 * u);
-        Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); en(f, ac, 146 * u, 8 * u, 180 * u, 48 * u);
+        orbe.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, android.view.MotionEvent m) {
+            boolean si = orbe.toca(m.getX(), m.getY());
+            if (m.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) return si;
+            if (m.getActionMasked() == android.view.MotionEvent.ACTION_UP && si) { e.aviso = ""; e.orden("hablar"); }
+            return true;
+        } });
+        en(f, orbe, 0, 0, W, H);
+        // Arriba a la izquierda: el telefono conectado. Tocarlo es cambiar de telefono.
+        Button tel = boton(e.nombre.isEmpty() ? "Elegir teléfono" : e.nombre, VIDRIO, 0xFFDBE9FF, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar("?"); } });
+        px(tel, 20 * u); tel.setSingleLine(true); tel.setEllipsize(TextUtils.TruncateAt.END); tel.setPadding(Math.round(12 * u), 0, Math.round(12 * u), 0); en(f, tel, 10 * u, 8 * u, 220 * u, 48 * u);
+        arriba = texto("", 0, TEXTO); arriba.setTypeface(Typeface.DEFAULT_BOLD); arriba.setMaxLines(4); arriba.setEllipsize(TextUtils.TruncateAt.END); arriba.setShadowLayer(6 * u, 0, u, 0xFF000000); px(arriba, 25 * u);
+        en(f, arriba, 8 * u, 62 * u, 285 * u, 122 * u);
+        abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); abajo.setShadowLayer(6 * u, 0, u, 0xFF000000); px(abajo, 21 * u);
+        en(f, abajo, 8 * u, 284 * u, 285 * u, 88 * u);
+        // Solo aparece cuando hay version nueva.
+        Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); ac.setVisibility(View.GONE); en(f, ac, 10 * u, H - 66 * u, 200 * u, 56 * u);
         if (!Enlazado.puede(this)) {
             Button per = boton("Dar permiso para abrir mapas solos", 0xFFFFB703, OSCURO, 0, new Runnable() { @Override public void run() {
                 try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException x) { e.aviso = "Este estéreo no tiene esa opción"; }
             } });
-            px(per, 18 * u); per.setMaxLines(2); en(f, per, 8 * u, 290 * u, 270 * u, 62 * u);
+            px(per, 17 * u); per.setMaxLines(2); en(f, per, 10 * u, H - 130 * u, 270 * u, 58 * u);
         }
-        dj = orden(e, "DJ", "dj", NORMAL, TEXTO, 0);
-        remix = orden(e, "Remix", "remix", NORMAL, TEXTO, 0);
-        Button gastos = boton("Productividad", NORMAL, TEXTO, 0, new Runnable() { @Override public void run() {
+        remix = orden(e, "Remix", "remix", VIDRIO, TEXTO, 0);
+        dj = orden(e, "DJ", "dj", VIDRIO, TEXTO, 0);
+        Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { e.aviso = "No pude abrir Productividad"; } } });
-        Button[] c = {dj, remix, aqui(e, "Waze", "waze"), aqui(e, "Maps", "maps"), aqui(e, "Spotify", "spotify"), gastos};
-        for (int k = 0; k < 6; k++) { px(c[k], (k == 5 ? 15 : 21) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 340 * u + (k % 2) * 120 * u, 8 * u + (k / 2) * 86 * u, 112 * u, 78 * u); }
-        for (int k = 0; k < 2; k++) {
-            final boolean sube = k == 0;
-            Button b = boton(sube ? "Vol +" : "Vol −", NORMAL, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; if (e.musicaAqui) e.volumen(sube); else e.orden(sube ? "sube" : "baja"); } });
-            px(b, 27 * u); b.setPadding(0, 0, 0, 0); en(f, b, W - 100 * u, 8 * u + k * (H - 8 * u) / 2, 92 * u, (H - 8 * u) / 2 - 8 * u);
-        }
-        String[][] m = {{"Anterior", "anterior"}, {"Pausa", "pausa"}, {"Siguiente", "siguiente"}};
-        for (int k = 0; k < 3; k++) { Button b = orden(e, m[k][0], m[k][1], NORMAL, TEXTO, 0); px(b, 23 * u); b.setPadding(0, 0, 0, 0); en(f, b, W / 2f - 235 * u + k * 160 * u, B, 150 * u, 84 * u); }
-        Button x = orden(e, "Cancelar", "cancelar", 0xFFB3261E, TEXTO, 0); px(x, 22 * u); en(f, x, 8 * u, B, 150 * u, 84 * u);
+        Button[] c = {remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
+        float a = (H - 56 * u) / 6;
+        for (int k = 0; k < 6; k++) { px(c[k], (k == 5 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
+        float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
+        String[] n = {"Anterior", "Pausa", "Siguiente"};
+        for (int k = 0; k < 3; k++) en(f, simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 68 * u, 96 * u, 60 * u);
+        GradientDrawable r = new GradientDrawable();
+        r.setShape(GradientDrawable.OVAL); r.setColor(0xE0B3261E);
+        en(f, simbolo(e, Simbolo.CERRAR, "Cancelar", new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), r, null)), 10 * u, (H - 75 * u) / 2, 75 * u, 75 * u);
+    }
+    private static final int VIDRIO = 0xBD16284E;
+    private View simbolo(final Enlazado e, float[][] forma, final String nombre, android.graphics.drawable.Drawable fondo) {
+        Simbolo v = new Simbolo(this, forma);
+        v.setBackground(fondo);
+        v.setContentDescription(nombre);
+        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { e.aviso = ""; e.orden(nombre.toLowerCase(java.util.Locale.ROOT)); } });
+        return v;
     }
 
-    private Button aqui(final Enlazado e, String t, final String z) { return boton(t, NORMAL, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.hacer(z); } }); }
+    private Button aqui(final Enlazado e, String t, final String z) { return boton(t, VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.hacer(z); } }); }
     private void px(TextView t, float s) { t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); }
     private void en(android.widget.FrameLayout f, View v, float x, float y, float w, float h) {
         android.widget.FrameLayout.LayoutParams l = new android.widget.FrameLayout.LayoutParams(Math.round(w), Math.round(h), Gravity.TOP | Gravity.LEFT);
@@ -163,7 +178,7 @@ public final class Principal extends Activity {
     private LinearLayout.LayoutParams fila(int peso) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, peso); p.setMargins(dp(5), dp(5), dp(5), dp(5)); return p; }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView texto(String s, int t, int c) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(c); v.setPadding(dp(6), dp(2), dp(6), dp(2)); return v; }
-    private RippleDrawable fondo(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(14)); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }
+    private RippleDrawable fondo(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(14)); if (c == VIDRIO) g.setStroke(1, 0x33A0CDFF); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }
     private Button boton(String t, int f, int c, int s, final Runnable r) {
         Button b = new Button(this);
         b.setText(t); b.setAllCaps(false); b.setTextSize(s); b.setTextColor(c); b.setTypeface(Typeface.DEFAULT_BOLD); b.setBackground(fondo(f));

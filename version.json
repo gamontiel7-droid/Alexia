@@ -1,7 +1,7 @@
 {
- "codigo": 21,
- "nombre": "2.10",
- "archivo": "Alexia-2.10.apk",
- "sha256": "1d1dcb79f0f6bf7f352b2062788e37aaad79bee2ac6e087ecd978cd75e35f362",
- "cambios": "Voces propias sin tope y sin internet"
+ "codigo": 22,
+ "nombre": "2.11",
+ "archivo": "Alexia-2.11.apk",
+ "sha256": "11bd80ed8640a850491a095b5ab926ee01b2d3296639b1ee35761f917ec11500",
+ "cambios": "Círculo grande con aurora y direcciones de Google Maps"
 }

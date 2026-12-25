@@ -977,7 +977,7 @@ public final class Voz extends Service implements Control.Dueno {
             }
             aviso = "Buscando " + lugar + "…";
             buscador.execute(new Runnable() { @Override public void run() {
-                final android.location.Address d = google || lugar.length() < 3 ? null : ubicar(lugar);
+                final android.location.Address d = google || lugar.length() < 3 ? null : ubicar(Voz.this, lugar);
                 h.post(new Runnable() { @Override public void run() {
                     if (cerrado) return;
                     aviso = d == null ? "" : "Destino: " + (d.getAddressLine(0) == null ? lugar : d.getAddressLine(0));
@@ -989,10 +989,19 @@ public final class Voz extends Service implements Control.Dueno {
     private final ExecutorService buscador = Executors.newSingleThreadExecutor();
 
     /** Waze solo arranca la ruta con el punto exacto. Se busca primero en el Valle de Mexico y luego en todo el pais. */
-    private android.location.Address ubicar(String lugar) {
+    static String conPunto(Context c, String enlace) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^https://waze\\.com/ul\\?q=([^&]+)&navigate=yes$").matcher(enlace);
+        if (!m.matches()) return enlace;
+        try {
+            android.location.Address a = ubicar(c, java.net.URLDecoder.decode(m.group(1), "UTF-8"));
+            return a == null ? enlace : Mapas.enlace(false, "destino", new double[]{a.getLatitude(), a.getLongitude()});
+        } catch (Exception e) { return enlace; }
+    }
+
+    private static android.location.Address ubicar(Context c, String lugar) {
         if (Mapas.enlace(false, lugar, null).contains("favorite=") || !android.location.Geocoder.isPresent()) return null;
         try {
-            android.location.Geocoder g = new android.location.Geocoder(this, new Locale("es", "MX"));
+            android.location.Geocoder g = new android.location.Geocoder(c, new Locale("es", "MX"));
             List<android.location.Address> l = g.getFromLocationName(lugar, 1, 19.05, -99.45, 19.80, -98.85);
             if (l == null || l.isEmpty()) l = g.getFromLocationName(lugar + ", México", 1);
             if (l == null || l.isEmpty() || !l.get(0).hasLatitude() || !l.get(0).hasLongitude()) return null;
@@ -1442,7 +1451,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada())
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }

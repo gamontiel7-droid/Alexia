@@ -33,16 +33,21 @@ public final class Recibir extends Activity {
             finish();
             return;
         }
+        Toast.makeText(this, "Buscando el lugar…", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() { @Override public void run() {
-            String d = null;
-            try {
-                d = Destino.waze(texto(i));
-                if (d != null && d.startsWith("RESOLVER:")) d = resolver(d.substring(9));
-            } catch (Exception e) { /* se avisa abajo */ }
+            String d = null, x = null;
+            try { x = texto(i); d = Destino.waze(x); } catch (Exception e) { /* se avisa abajo */ }
+            if (d != null && d.startsWith("RESOLVER:")) {
+                String r = null;
+                for (int k = 0; k < 2 && r == null; k++) try { r = resolver(d.substring(9)); } catch (Exception e) { /* red lenta: otra vez */ }
+                d = r != null ? r : Destino.porNombre(x, i.getStringExtra(Intent.EXTRA_SUBJECT));
+            }
+            if (d != null) d = Voz.conPunto(Recibir.this, d); // asi Waze arranca la ruta sin que elijas
+            final String recibido = x;
             final String z = d;
             h.post(new Runnable() { @Override public void run() {
                 if (isFinishing()) return;
-                if (z == null) { fin("No encontré una dirección ahí"); return; }
+                if (z == null) { noEntendi(recibido); return; }
                 destino = z;
                 String a = Datos.p(Recibir.this).getString("mandar_a", "");
                 if (Intent.ACTION_VIEW.equals(i.getAction())) a = "aqui";
@@ -121,22 +126,45 @@ public final class Recibir extends Activity {
         return b.toString("UTF-8");
     }
 
-    /** Sigue el enlace corto de Google Maps, sin salir de Google. */
+    /** Sigue el enlace corto de Google Maps, sin salir de Google. Si no trae el lugar, lo busca en la pagina. */
     private static String resolver(String u) throws Exception {
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 6; k++) {
             URL x = new URL(u.replaceFirst("(?i)^http://", "https://"));
-            if (!x.getHost().toLowerCase().matches("(.+\\.)?(goo\\.gl|google\\.com|google\\.com\\.mx)")) return null;
+            if (!x.getHost().toLowerCase(java.util.Locale.ROOT).matches("(.+\\.)?(goo\\.gl|google\\.com|google\\.com\\.mx)|share\\.google|g\\.co")) return null;
             HttpURLConnection c = (HttpURLConnection) x.openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(8000);
-            String l = c.getHeaderField("Location");
-            c.disconnect();
-            if (l == null) return null;
-            u = new URL(x, l).toString();
-            String d = Destino.waze(u);
-            if (d != null && !d.startsWith("RESOLVER:")) return d;
+            try {
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+                c.setRequestProperty("Accept-Language", "es-MX,es;q=0.9");
+                String l = c.getHeaderField("Location");
+                if (l != null) {
+                    u = new URL(x, l).toString();
+                    String d = Destino.waze(u);
+                    if (d != null && !d.startsWith("RESOLVER:")) return d;
+                    continue;
+                }
+                if (c.getResponseCode() != 200) return null;
+                InputStream in = c.getInputStream();
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                byte[] y = new byte[8192];
+                int n;
+                while ((n = in.read(y)) > 0 && b.size() < 600000) b.write(y, 0, n);
+                return Destino.enPagina(b.toString("UTF-8"));
+            } finally { c.disconnect(); }
         }
         return null;
+    }
+
+    /** Si aun asi no se entiende, deja copiar lo que mando la otra app para poder arreglarlo. */
+    private void noEntendi(final String t) {
+        if (t == null || t.trim().isEmpty()) { fin("Esa app no mandó ningún texto"); return; }
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle("No encontré una dirección ahí").setMessage("Copia lo que llegó y pégalo en el chat para arreglarlo.")
+            .setPositiveButton("Copiar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("direccion", t.length() > 600 ? t.substring(0, 600) : t));
+                finish();
+            } }).setNegativeButton("Cerrar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { finish(); } })
+            .setOnCancelListener(new DialogInterface.OnCancelListener() { @Override public void onCancel(DialogInterface x) { finish(); } }).show();
     }
 }

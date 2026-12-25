@@ -13,16 +13,22 @@ import android.view.View;
 /** El circulo vivo de Alexia. Cambia de movimiento segun si espera, escucha, piensa o habla. Mismo dibujo que estereo.html. */
 public final class Orbe extends View {
     static final int ESPERA = 0, OYENDO = 1, PENSANDO = 2, HABLANDO = 3, SIN_SENAL = 4;
-    private static final float[] A = {.03f, .11f, .05f, .085f, .015f}, V = {1f, 2.2f, 3.6f, 2.6f, .35f}, L = {.75f, 1f, .85f, 1f, .3f};
-    private static final int[] ORILLA = {0xE678E6FF, 0x993CAAFF, 0x735A6EFF};
+    private static final float[] A = {.05f, .13f, .07f, .105f, .02f}, V = {1f, 2.2f, 3.6f, 2.6f, .35f}, L = {.88f, 1f, .92f, 1f, .35f};
+    private static final int[] ORILLA = {0xF2A5F0FF, 0xBF6EC8FF, 0x99A0A0FF};
     private final Paint relleno = new Paint(Paint.ANTI_ALIAS_FLAG), linea = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path camino = new Path();
     private final RectF caja = new RectF();
     private Shader halo, esfera;
-    private float base = 0, fase = 0, amp = .03f, vel = 1, bri = .75f;
+    private float base = 0, fase = 0, amp = .05f, vel = 1, bri = .88f;
     private long antes = 0;
     private int modo = ESPERA;
     private final boolean vivo;
+    private Aurora cielo;
+    private float cx, cy, cr, u = 1;
+
+    /** Donde va el circulo dentro de la pantalla completa. */
+    void lugar(float x, float y, float r, float unidad) { cx = x; cy = y; cr = r; u = unidad; cielo = new Aurora(); }
+    boolean toca(float x, float y) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) < cr * cr * 2.4f; }
 
     /** vivo: se mueve siempre. Si no, es un dibujo quieto (el boton flotante) para no gastar. */
     Orbe(Context c, boolean vivo) {
@@ -42,17 +48,19 @@ public final class Orbe extends View {
             amp += (A[modo] - amp) * s; vel += (V[modo] - vel) * s; bri += (L[modo] - bri) * s;
             fase += d * vel;
             postInvalidateDelayed(33);
+            if (cielo != null) cielo.dibujar(g, getWidth(), getHeight(), u, (t % 100000000L) / 1000f);
         }
-        dibujar(g, getWidth(), getHeight(), fase, amp, bri);
+        if (cr > 0) dibujar(g, cx, cy, cr, fase, amp, bri);
+        else dibujar(g, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .3f, fase, amp, bri);
     }
 
-    void dibujar(Canvas g, float w, float h, float f, float a, float b) {
-        float x = w / 2, y = h / 2, r0 = Math.min(w, h) * .3f, R = r0 * (1 + a * .35f * sen(f * 1.6f));
+    void dibujar(Canvas g, float x, float y, float r0, float f, float a, float b) {
+        float R = r0 * (1 + .018f * sen(f * .9f) + a * .3f * sen(f * 1.6f));
         if (r0 <= 0) return;
         if (halo == null || base != r0) {
             base = r0;
-            halo = new RadialGradient(0, 0, r0 * 1.65f, new int[]{0x8C148CFF, 0x381478FF, 0x000A3CC8}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP);
-            esfera = new RadialGradient(-r0 * .28f, -r0 * .32f, r0 * 1.45f, new int[]{0xFFDFF8FF, 0xFF6FD6FF, 0xFF1A86FF, 0xFF0B35C9, 0xFF050F4A}, new float[]{0, .18f, .45f, .75f, 1}, Shader.TileMode.CLAMP);
+            halo = new RadialGradient(0, 0, r0 * 1.65f, new int[]{0x9E3CAAFF, 0x47288CFF, 0x001450DC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP);
+            esfera = new RadialGradient(-r0 * .28f, -r0 * .32f, r0 * 1.45f, new int[]{0xFFEEFCFF, 0xFF8BE0FF, 0xFF2F97FF, 0xFF1547DC, 0xFF0A1A6A}, new float[]{0, .2f, .48f, .78f, 1}, Shader.TileMode.CLAMP);
         }
         int al = Math.round(255 * b);
         g.save();
@@ -60,20 +68,20 @@ public final class Orbe extends View {
         g.scale(R / r0, R / r0);
         R = r0;
         relleno.setShader(halo);
-        relleno.setAlpha(al);
+        relleno.setAlpha(Math.round(al * (.8f + .2f * sen(f * .9f))));
         g.drawCircle(0, 0, R * 1.65f, relleno);
         relleno.setShader(null);
-        for (int k = 0; k < 3; k++) {
+        for (int k = 2; k >= 0; k--) {
             camino.rewind();
             for (int n = 0; n < 72; n++) {
-                float o = n * 6.2831855f / 72, r = R * (1.12f + k * .1f) * (1 + a * (1.1f * sen(3 * o + f * 1.1f + k * 2) + .7f * sen(5 * o - f * 1.7f + k) + .5f * sen(2 * o + f * .7f)));
+                float o = n * 6.2831855f / 72, r = R * (1.15f + k * .13f) * (1 + a * (1.1f * sen(3 * o + f * 1.1f + k * 2) + .7f * sen(5 * o - f * 1.7f + k) + .5f * sen(2 * o + f * .7f)));
                 if (n == 0) camino.moveTo(r * cos(o), r * sen(o)); else camino.lineTo(r * cos(o), r * sen(o));
             }
             camino.close();
-            relleno.setColor(tenue(0x1A1E96FF, b));
+            relleno.setColor(tenue(0x2B46AAFF, b));
             g.drawPath(camino, relleno);
             linea.setColor(tenue(ORILLA[k], b));
-            linea.setStrokeWidth(R * .018f);
+            linea.setStrokeWidth(R * .02f);
             g.drawPath(camino, linea);
         }
         relleno.setColor(0xFF000000);
@@ -81,8 +89,8 @@ public final class Orbe extends View {
         relleno.setAlpha(al);
         g.drawCircle(0, 0, R, relleno);
         relleno.setShader(null);
-        linea.setColor(tenue(0x6BC8F5FF, b));
-        linea.setStrokeWidth(R * .022f);
+        linea.setColor(tenue(0x6BD7F8FF, b));
+        linea.setStrokeWidth(R * .02f);
         for (int k = 0; k < 4; k++) {
             float e = .28f + .12f * sen(f * .6f + k);
             g.save();
@@ -91,11 +99,11 @@ public final class Orbe extends View {
             g.drawArc(caja, (float) Math.toDegrees(f * .8f + k) % 360, 225, false, linea);
             g.restore();
         }
-        linea.setColor(tenue(0xBF78DCFF, b));
-        linea.setStrokeWidth(R * .03f);
-        caja.set(-R * 1.52f, -R * 1.52f, R * 1.52f, R * 1.52f);
+        linea.setColor(tenue(0xCC96E6FF, b));
+        linea.setStrokeWidth(R * .028f);
+        caja.set(-R * 1.5f, -R * 1.5f, R * 1.5f, R * 1.5f);
         for (int k = 0; k < 3; k++) g.drawArc(caja, (float) Math.toDegrees(-f * .45f) % 360 + k * 120, 43, false, linea);
-        relleno.setColor(tenue(0xE6BEF0FF, b));
+        relleno.setColor(tenue(0xF2CDF5FF, b));
         for (int k = 0; k < 16; k++) {
             float o = f * (.2f + .03f * (k % 5)) * (k % 2 == 1 ? 1 : -1) + k * 2.4f, r = R * (1.2f + .33f * ((k * 7 % 16) / 16f) + .05f * sen(f + k));
             g.drawCircle(r * cos(o), r * sen(o), R * (.012f + .006f * (k % 3)), relleno);

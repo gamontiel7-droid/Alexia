@@ -1,7 +1,7 @@
 {
- "codigo": 5,
- "nombre": "2.2",
- "archivo": "Estereo-2.2.apk",
- "sha256": "248e40e40795adf6a3b369985692f5fa3d620308f361e9b80746c089494560b7",
- "cambios": "Voces propias sin tope y sin internet"
+ "codigo": 6,
+ "nombre": "2.3",
+ "archivo": "Estereo-2.3.apk",
+ "sha256": "7e0374f2bb540cb1deca9c571d15a97255f5ec9405498646177ce5975187cbbe",
+ "cambios": "Círculo grande con aurora y direcciones de Google Maps"
 }

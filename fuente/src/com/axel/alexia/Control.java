@@ -26,6 +26,8 @@ public final class Control {
         String emparejar(String id, String nombre);
         String estadoJson();
         boolean orden(String o);
+        /** Pregunta y respuesta cifradas (contactos y mensajes). null: no se puede. */
+        default String privado(String k, String d, String llave) throws Exception { return null; }
     }
     private final Dueno dueno;
     private final byte[] pagina;
@@ -113,9 +115,17 @@ public final class Control {
                 else responder(out, 200, "application/json", ("{\"llave\":\"" + k + "\"}").getBytes());
                 return;
             }
-            if (!ruta.equals("/estado") && !ruta.equals("/orden")) { responder(out, 404, "text/plain", "no".getBytes()); return; }
+            if (!ruta.equals("/estado") && !ruta.equals("/orden") && !ruta.equals("/privado")) { responder(out, 404, "text/plain", "no".getBytes()); return; }
             int r = revisar(cab.get("x-codigo"));
             if (r != 200) { responder(out, r, "application/json", "{}".getBytes()); return; }
+            if (ruta.equals("/privado")) {
+                String k = "", d = "";
+                for (String x : q.split("&")) { if (x.startsWith("k=")) k = x.substring(2); if (x.startsWith("d=")) d = x.substring(2); }
+                String z = null;
+                try { if (p[0].equals("POST")) z = dueno.privado(k, d, cab.get("x-codigo")); } catch (Exception e) { /* no era de un estereo permitido, o llego dañado */ }
+                responder(out, z == null ? 400 : 200, "application/json", (z == null ? "{}" : "{\"d\":\"" + z + "\"}").getBytes());
+                return;
+            }
             if (ruta.equals("/orden")) {
                 if (!p[0].equals("POST")) { responder(out, 405, "text/plain", "no".getBytes()); return; }
                 String o = q.startsWith("o=") ? URLDecoder.decode(q.substring(2), "UTF-8") : "";

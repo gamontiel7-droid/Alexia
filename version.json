@@ -1,7 +1,7 @@
 {
- "codigo": 22,
- "nombre": "2.11",
- "archivo": "Alexia-2.11.apk",
- "sha256": "11bd80ed8640a850491a095b5ab926ee01b2d3296639b1ee35761f917ec11500",
- "cambios": "Estéreo sin teléfono, menú de conexión y señal de internet"
+ "codigo": 23,
+ "nombre": "2.12",
+ "archivo": "Alexia-2.12.apk",
+ "sha256": "b562e000aebed8ad3114ec2911303953ab6798a8a070ea0d476c371c224a0f58",
+ "cambios": "Llamadas con contactos y teclado, WhatsApp leído y dictado, círculo más grande que respira, modo noche y botón de salir que se acomoda"
 }

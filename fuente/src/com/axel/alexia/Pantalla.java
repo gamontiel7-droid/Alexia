@@ -180,6 +180,13 @@ public final class Pantalla extends Activity {
         mandarA = boton("", new Runnable() { @Override public void run() { elegirTelefono(); } });
         di.addView(mandarA, alto());
 
+        LinearLayout ll = tarjeta(l, "Llamadas y WhatsApp");
+        ll.addView(texto("Di: “Alexa, llama a…” y el nombre. En el estéreo, toca Llamadas para ver tus contactos y el teclado.", 16, SUAVE));
+        ll.addView(gira("llamada_por", new String[]{"Hablar con: el micrófono del teléfono", "Hablar con: el micrófono del estéreo"}), alto());
+        ll.addView(texto("Con el micrófono del teléfono, la voz de la otra persona sale por el altavoz del teléfono. Android no deja separar las dos cosas.", 16, SUAVE));
+        ll.addView(texto("Para leer tus WhatsApp hace falta el complemento Alexia Mensajes. Nada se envía solo: queda escrito y tú tocas enviar.", 16, SUAVE));
+        ll.addView(boton("Descargar Alexia Mensajes", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gamontiel7-droid/Alexia/raw/main/Mensajes.apk"))); } }), alto());
+
         LinearLayout pr = tarjeta(l, "Probar escribiendo");
         final EditText e = campo("Ejemplo: pon cumbia");
         pr.addView(e);
@@ -727,6 +734,7 @@ public final class Pantalla extends Activity {
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
+        if (c == 11) { if (!Telefono.listo(this)) aviso("Sin esos permisos no puedo llamar"); return; }
         if (c == 10) { if (Enlace.permisoAnuncio(this)) hacerCentral(); else aviso("Sin ese permiso no me pueden encontrar"); return; }
         if (c == 9) { if (!Enlace.permiso(this)) aviso("Sin ese permiso no puedo recibir direcciones"); return; }
         if (c == 8) { if (Enlace.permiso(this)) elegirTelefono(); else aviso("Sin ese permiso no puedo pasar direcciones"); return; }
@@ -804,7 +812,8 @@ public final class Pantalla extends Activity {
         boolean bat = ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
         boolean mic = tiene(Manifest.permission.RECORD_AUDIO);
         boolean bt = Enlace.permiso(this) || !Datos.p(this).getBoolean("recibir", true);
-        String clave = "" + encima + bat + mic + bt;
+        final boolean lla = Telefono.listo(this);
+        String clave = "" + encima + bat + mic + bt + lla;
         if (clave.equals(pendientesAntes)) return;
         pendientesAntes = clave;
         while (pendientes.getChildCount() > 1) pendientes.removeViewAt(1);
@@ -816,6 +825,10 @@ public final class Pantalla extends Activity {
         if (!encima) pendientes.addView(boton("Permitir abrir otras apps", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, yo)); } }), alto());
         if (!bat) pendientes.addView(boton("Mantener siempre activa", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, yo)); } }), alto());
         if (!bt) pendientes.addView(boton("Permitir Bluetooth para recibir direcciones", new Runnable() { @Override public void run() { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 9); } }), alto());
+        if (!lla) pendientes.addView(boton("Permitir llamadas y contactos", new Runnable() { @Override public void run() {
+            if (Datos.p(Pantalla.this).getBoolean("pidioLlamar", false) && !shouldShowRequestPermissionRationale(Manifest.permission.CALL_PHONE) && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) ir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, yo));
+            else { Datos.p(Pantalla.this).edit().putBoolean("pidioLlamar", true).apply(); requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.ANSWER_PHONE_CALLS}, 11); }
+        } }), alto());
         pendientes.setVisibility(pendientes.getChildCount() > 1 ? View.VISIBLE : View.GONE);
     }
 

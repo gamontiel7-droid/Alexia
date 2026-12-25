@@ -11,7 +11,8 @@ public final class Comandos {
             SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", MAPS = "MAPS", MENU = "MENU", ABRIR = "ABRIR",
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
-            GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA";
+            GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA",
+            LLAMAR = "LLAMAR", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -37,11 +38,40 @@ public final class Comandos {
         return g == null ? "" : g;
     }
 
+    /** Lo que sigue a "que diga", "diciendo" o "dile que", tal como se dijo. */
+    static String cuerpo(String dicho) {
+        Matcher m = Pattern.compile("(?iu)^.*?\\b(?:diciendo(?:le)?|que diga|y dile|dile|contesta(?:le)?|cont[eé]stale|responde(?:le)?|resp[oó]ndele)(?: que)?[,:]?\\s+(.+)$").matcher(dicho.trim());
+        return m.matches() ? m.group(1).trim() : "";
+    }
+
+    private static Orden telefono(String t) {
+        String llama = "(?:llama|llamale|llamar|marca|marcale|marcar|hablale|comunicame|quiero llamar|necesito llamar|puedes llamar|haz(?:me)? una llamada|has una llamada|telefonea)(?: por telefono)?";
+        if (es(t, "(?:" + llama + "|habla|pide|abre|es una)?(?: (?:a|al|con))?(?: (?:la|las|los|el|una|un))?(?: numero de)? ?(?:emergencias?|911|9 1 1|9 11|nueve once|nueve uno uno|policia|ambulancia|bomberos)(?: urgente| ya| rapido)?")) return new Orden(EMERGENCIA, "");
+        if (es(t, "(cuelga|cuelgale|colgar|cuelgalo|(cuelga|corta|termina|finaliza|rechaza) (la |esa |esta )?llamada|cuelga (el )?telefono)")) return new Orden(COLGAR, "");
+        if (es(t, "(contesta|responde|acepta|toma) (la |esa |esta )?llamada|contesta (el )?telefono")) return new Orden(CONTESTAR, "");
+        if (es(t, "(abre|abreme|muestra|muestrame|pon|ver|ve a)?( el| la| las| los| mi| mis)? ?(llamadas|telefono|contactos|agenda|teclado|marcador)|llama|marca")) return new Orden(LLAMADAS, "");
+        if (es(t, "(lee|leeme|leelo|leela|leemelo|leelos|leemelos)( .*(mensajes?|whatsapps?|whats|wasaps?|guasaps?).*)?|(que|quien) (me )?(dice|dicen|escribio|mando|mandaron|escribieron)( .*(mensaje|whatsapp|whats).*)?|(tengo|hay|abre|muestra|muestrame)( mis| los| el)?( mensajes?)( nuevos?| sin leer| de whatsapp)*")) return new Orden(LEER, "");
+        String v = saca(t, "(?:contesta|contestale|responde|respondele)(?: (?:el |ese |al |su )?(?:mensaje|whatsapp|whats))?(?: (?:que |diciendo |y dile )?(.*))?");
+        if (v != null) return new Orden(RESPONDER, v);
+        String msj = "(?:mensajes?|whatsapps?|whats|wasaps?|guasaps?)";
+        Matcher m = Pattern.compile("(?:manda|mandale|mandar|envia|enviale|enviar|escribe|escribele|escribir|redacta|redactale|redactar|haz|hazle|quiero mandar(?:le)?)(?: (?:un|el))? " + msj + "(?: de " + msj + ")?(?: por " + msj + ")?(?: (?:a la|a el|al|a|para))?(?: (.+?))?(?: (?:diciendo|diciendole|que diga|y dile|dile)(?: que)? (.+))?").matcher(t);
+        if (m.matches()) return new Orden(MENSAJE, m.group(1));
+        v = saca(t, "(?:escribele|mandale|enviale) (?:a la|al|a) (.+?)(?: (?:un )?" + msj + ")");
+        if (v != null) return new Orden(MENSAJE, v);
+        v = saca(t, llama + "(?: (?:a la|a el|al|a|con|para))?(?: (?:numero|telefono))? (.+)");
+        if (v == null) return null;
+        String n = v.replaceAll("[^0-9]", "");
+        return new Orden(LLAMAR, n.length() >= 3 && v.matches("[0-9 ]+") ? n : v);
+    }
+
     public static Orden entender(String dicho) {
         String t = limpiar(dicho);
         String v;
         if (t.isEmpty()) return new Orden(CANCELAR, "");
         if (es(t, "(cancela|cancelar|cancelalo|olvidalo|nada|ya nada|callate|silencio|dejalo|no gracias)( eso| todo)?")) return new Orden(CANCELAR, "");
+
+        Orden tel = telefono(t);
+        if (tel != null) return tel;
 
         if (es(t, "(olvida|borra) (todos )?mis gustos")) return new Orden(OLVIDA, "");
         if (es(t, "(que (musica )?me gusta|cuales son mis gustos|que sabes de mis gustos|dime mis gustos)")) return new Orden(QUE_GUSTA, "");

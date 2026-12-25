@@ -83,7 +83,7 @@ final class Red {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 byte[] x = new byte[4096];
                 int n;
-                while ((n = in.read(x)) > 0 && b.size() < 20000) b.write(x, 0, n);
+                while ((n = in.read(x)) > 0 && b.size() < 3000000) b.write(x, 0, n);
                 in.close();
                 r.cuerpo = b.toString("UTF-8");
             }

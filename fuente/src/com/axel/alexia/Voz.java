@@ -139,6 +139,7 @@ public final class Voz extends Service implements Control.Dueno {
         despierto.acquire();
         borrarCodigoViejo();
         prepararVoz(at);
+        tel = new Telefono(this, audio);
         web = web(this);
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
@@ -148,6 +149,7 @@ public final class Voz extends Service implements Control.Dueno {
         reclamar = false;
         h.post(avisarTurno);
         h.postDelayed(vigilar, 15000);
+        h.postDelayed(cuidarLlamada, 1000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -155,6 +157,22 @@ public final class Voz extends Service implements Control.Dueno {
         controlEstereo();
         arrancarOido();
     }
+
+    // ---------- Telefono ----------
+    Telefono tel;
+    private boolean enLlamada;
+    /** En llamada suelta el microfono y se calla; al colgar vuelve a esperar su nombre. */
+    private final Runnable cuidarLlamada = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        boolean si = tel.llamada() == 2;
+        if (si && !enLlamada) { enLlamada = true; if (estado != ESPERA) callado(); pararOido(); }
+        else if (!si && enLlamada) { enLlamada = false; if (estado == ESPERA) arrancarOido(); }
+        h.postDelayed(this, 700);
+    } };
+    void callado() { callar(); aviso = ""; contesto = ""; descansar(null); }
+    void luego(Runnable r, long ms) { if (!cerrado) h.postDelayed(r, ms); }
+    String dichoAhora() { return estado == OYENDO ? dicho : ""; }
+    @Override public String privado(String k, String d, String llave) throws Exception { return tel.atender(k, d, llave); }
 
     void controlEstereo() {
         boolean quiere = Datos.p(this).getBoolean("estereo", true);
@@ -428,7 +446,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Oido: espera el nombre ----------
 
     private void arrancarOido() {
-        if (cerrado || grabando || pausada() || hiloOido != null || estado == OYENDO) return;
+        if (cerrado || grabando || enLlamada || pausada() || hiloOido != null || estado == OYENDO) return;
         Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
         hiloOido = t;
         t.start();
@@ -509,7 +527,9 @@ public final class Voz extends Service implements Control.Dueno {
 
     void activar() {
         if (cerrado || estado == OYENDO) return;
+        if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
+        dicho = "";
         estado = OYENDO;
         intentos = 0;
         final int mio = ++turno;
@@ -600,6 +620,7 @@ public final class Voz extends Service implements Control.Dueno {
         estado = PENSANDO;
         if (pideDireccion() != null && Permiso.respuesta(texto) >= 0) { responderDireccion(Permiso.respuesta(texto) == 1); return; }
         final Comandos.Orden o = Comandos.entender(texto);
+        if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
         String t = o.tipo;
         final String v = o.valor;
@@ -1179,7 +1200,7 @@ public final class Voz extends Service implements Control.Dueno {
         decir("Abro " + nombre, new Runnable() { @Override public void run() { lanzar(i, nombre); } }, false);
     }
 
-    private boolean lanzar(Intent i, String nombre) {
+    boolean lanzar(Intent i, String nombre) {
         if (i == null) { aviso = "No tienes instalado " + nombre; tono(ToneGenerator.TONE_PROP_NACK); return false; }
         if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && !Pantalla.visible) {
             aviso = "Falta el permiso “Mostrar sobre otras apps”. Ábreme para darlo.";
@@ -1221,7 +1242,7 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
-    private void decir(String t, final Runnable despues, boolean oirDespues) {
+    void decir(String t, final Runnable despues, boolean oirDespues) {
         callar();
         turno++;
         contesto = t;
@@ -1428,7 +1449,7 @@ public final class Voz extends Service implements Control.Dueno {
     static boolean hayApp() { return hayEstereo() && appVista > 0 && SystemClock.elapsedRealtime() - appVista < 15000; }
     private volatile String haz = "";
     private volatile long hazHora = 0, hazn = 0;
-    private void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
+    void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
     private boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
 
@@ -1450,10 +1471,10 @@ public final class Voz extends Service implements Control.Dueno {
         estereoVisto = SystemClock.elapsedRealtime();
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
-            return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
+            return new JSONObject().put("pub", tel.publica()).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
-                    .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
+                    .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
@@ -1464,7 +1485,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
             if (o.equals("hablar")) activar();
-            else if (o.equals("cancelar")) cancelar();
+            else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
             else if (o.equals("sube")) volumen(1);
             else if (o.equals("baja")) volumen(-1);
             else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();

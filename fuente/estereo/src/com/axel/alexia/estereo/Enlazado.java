@@ -38,7 +38,8 @@ public final class Enlazado extends Service {
     volatile int fase = BUSCANDO;
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
     volatile boolean oyendo, dj, remix, sinSenal, musicaAqui;
-    volatile int modo = 0;
+    volatile int modo = 0, llamada = 0, mensajes = 0;
+    private volatile String publica = "";
     volatile boolean buscando;
     private Solo solo;
     private long hazn = 0;
@@ -80,7 +81,7 @@ public final class Enlazado extends Service {
     void usarSolo(boolean elegido) {
         if (elegido) { vuelta++; p(this).edit().putBoolean("solo", true).apply(); }
         if (fase == SOLO) return;
-        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true;
+        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; publica = "";
         fase = SOLO;
     }
 
@@ -215,6 +216,7 @@ public final class Enlazado extends Service {
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
         modo = j.optInt("modo", oyendo ? 1 : 0);
         musicaAqui = j.optBoolean("musica_aqui");
+        llamada = j.optInt("llamada"); mensajes = j.optInt("mensajes"); publica = j.optString("pub");
         // "haz" trae un numero: cada orden se cumple una sola vez.
         final String z = j.optString("haz");
         long n = j.optLong("hazn", 0);
@@ -232,7 +234,8 @@ public final class Enlazado extends Service {
         if (z.equals("waze")) abrir(Mapas.WAZE, "Waze");
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");
-        else if (z.equals("menu")) menu();
+        else if (z.equals("menu")) { Principal.panel = ""; menu(); }
+        else if (z.equals("llamadas") || z.equals("mensajes")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
         else if (z.equals("actualiza")) { menu(); h.postDelayed(new Runnable() { @Override public void run() { Actualizador.todo(Principal.visible && Principal.esta != null ? Principal.esta : Enlazado.this); } }, 1500); }
         else if (z.equals("sube") || z.equals("baja")) volumen(z.equals("sube"));
     }
@@ -317,12 +320,32 @@ public final class Enlazado extends Service {
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         bolita(!Principal.visible);
+        if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .5f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);
     } };
 
     void productividad() {
         try { lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { aviso = "No pude abrir Productividad"; }
+    }
+
+    interface Respuesta { void llego(JSONObject j); }
+    boolean puedePrivado() { return fase == LISTO && !sinSenal && !publica.isEmpty(); }
+    /** Contactos, llamadas y mensajes: van y vienen cifrados. r puede ser null; recibe null si no se pudo. */
+    void privado(final JSONObject j, final Respuesta r) {
+        final String d = direccion, k = llave, p = publica;
+        try { ordenes.execute(new Runnable() { @Override public void run() {
+            JSONObject x = null;
+            try {
+                if (p.isEmpty()) throw new java.io.IOException("version vieja");
+                java.security.KeyPair m = com.axel.alexia.Cifra.nueva();
+                byte[] c = com.axel.alexia.Cifra.comun(m, p, k);
+                Red.Resultado z = Red.pedir("POST", d, "/privado?k=" + com.axel.alexia.Cifra.publica(m) + "&d=" + com.axel.alexia.Cifra.cerrar(c, j.toString()), k);
+                if (z.codigo == 200) x = new JSONObject(com.axel.alexia.Cifra.abrir(c, new JSONObject(z.cuerpo).getString("d")));
+            } catch (Exception e) { /* x queda en null */ }
+            final JSONObject y = x;
+            if (r != null) h.post(new Runnable() { @Override public void run() { r.llego(y); } });
+        } }); } catch (RuntimeException e) { /* cerrando */ }
     }
 
     void orden(final String o) {

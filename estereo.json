@@ -1,7 +1,7 @@
 {
- "codigo": 7,
- "nombre": "2.4",
- "archivo": "Estereo-2.4.apk",
- "sha256": "a671fffe7a7fb5f2534bbefcd86927d27321d3be617ef7a1430045cefc56b6ec",
- "cambios": "Estéreo sin teléfono, menú de conexión y señal de internet"
+ "codigo": 8,
+ "nombre": "2.5",
+ "archivo": "Estereo-2.5.apk",
+ "sha256": "0675d07c0412d0dd4100e9af5f692f4a74f7949b42d47b94f4b1d449c5532200",
+ "cambios": "Llamadas con contactos y teclado, WhatsApp leído y dictado, círculo más grande que respira, modo noche y botón de salir que se acomoda"
 }

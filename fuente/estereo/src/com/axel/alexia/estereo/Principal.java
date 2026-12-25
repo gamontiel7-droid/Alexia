@@ -26,8 +26,10 @@ import java.util.List;
 public final class Principal extends Activity {
     static volatile boolean visible;
     static volatile Principal esta;
-    static volatile String pendiente = "";
-    private static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
+    static volatile String pendiente = "", panel = "";
+    private Llamadas abierto;
+    private Button verde, rojo, sobre;
+    static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout raiz;
     private TextView arriba, abajo;
@@ -45,6 +47,11 @@ public final class Principal extends Activity {
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         raiz.setBackgroundColor(0xFF0B1220);
         setContentView(raiz);
+        // Velo de noche: oscurece todo el menu y deja pasar los toques.
+        velo = new View(this);
+        velo.setBackgroundColor(0xFF000000);
+        velo.setAlpha(0);
+        addContentView(velo, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
     @Override protected void onResume() {
         super.onResume();
@@ -56,13 +63,33 @@ public final class Principal extends Activity {
     }
     @Override protected void onPause() { super.onPause(); visible = false; esta = null; h.removeCallbacks(refresco); }
 
+    private View velo;
+    private int nocheAntes = -1;
+    static final String[] LUZ = {"Pantalla: automática", "Pantalla: de día", "Pantalla: de noche"};
+    private void luz() {
+        int n = Noche.ahora(Enlazado.p(this).getInt("luz", 0)) ? 1 : 0;
+        if (n == nocheAntes) return;
+        velo.animate().alpha(n == 1 ? .55f : 0).setDuration(nocheAntes < 0 ? 0 : 1500);
+        nocheAntes = n;
+        WindowManager.LayoutParams l = getWindow().getAttributes();
+        l.screenBrightness = n == 1 ? .15f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; // si el estereo lo permite, baja tambien la luz
+        getWindow().setAttributes(l);
+    }
+
     private final Runnable refresco = new Runnable() { @Override public void run() {
+        luz();
         Enlazado e = Enlazado.actual;
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
+        if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel;
+        else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
+        if (abierto != null) abierto.vuelta();
         if (v.startsWith("listo")) {
+            ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
+            ver(sobre, e.mensajes > 0);
+            if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
             poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
             poner(abajo, e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
@@ -86,10 +113,12 @@ public final class Principal extends Activity {
 
     private void pintar(final Enlazado e, String v) {
         raiz.removeAllViews();
+        abierto = null;
         actualizar = null;
         punto = null;
         subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
+        if (v.startsWith("panel")) { abierto = new Llamadas(this, e, raiz, v.equals("panelmensajes")); return; }
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
         if (v.startsWith("elegir")) { menu(e); return; }
         if (v.startsWith("permiso")) {
@@ -127,6 +156,13 @@ public final class Principal extends Activity {
         }
         b.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
         b.addView(nuevoActualizar(), fila());
+        final Button[] lz = {null};
+        lz[0] = boton(LUZ[Enlazado.p(this).getInt("luz", 0)], NORMAL, TEXTO, 20, new Runnable() { @Override public void run() {
+            int k = (Enlazado.p(Principal.this).getInt("luz", 0) + 1) % 3;
+            Enlazado.p(Principal.this).edit().putInt("luz", k).apply();
+            lz[0].setText(LUZ[k]);
+        } });
+        b.addView(lz[0], fila());
         b.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { e.aviso = "Este estéreo no abrió el WiFi"; } } }), fila());
         b.addView(boton("Regresar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.regresar(); } }), fila());
         f.addView(a, new LinearLayout.LayoutParams(0, -1, 3)); f.addView(b, new LinearLayout.LayoutParams(0, -1, 2));
@@ -149,7 +185,7 @@ public final class Principal extends Activity {
         raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
         float u = Math.min(W / 1024f, H / 456f);
         orbe = new Orbe(this, true);
-        orbe.lugar(W / 2f, 198 * u, 128 * u, u);
+        orbe.lugar(W / 2f, (H - 60 * u) / 2, Math.min((H - 72 * u) / 2, W * .19f) / 1.24f, u); // todo el alto libre entre la orilla y los botones
         orbe.setContentDescription("Hablar con Alexia");
         orbe.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, android.view.MotionEvent m) {
             boolean si = orbe.toca(m.getX(), m.getY());
@@ -173,40 +209,85 @@ public final class Principal extends Activity {
         abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); abajo.setShadowLayer(6 * u, 0, u, 0xFF000000); px(abajo, 21 * u);
         en(f, abajo, 8 * u, 284 * u, 285 * u, 88 * u);
         // Solo aparece cuando hay version nueva.
-        Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); ac.setVisibility(View.GONE); en(f, ac, 10 * u, H - 66 * u, 200 * u, 56 * u);
+        Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); ac.setVisibility(View.GONE); en(f, ac, 76 * u, H - 60 * u, 118 * u, 52 * u); ac.setMaxLines(2); px(ac, 14 * u);
         if (!Enlazado.puede(this)) {
             Button per = boton("Dar permiso para abrir mapas solos", 0xFFFFB703, OSCURO, 0, new Runnable() { @Override public void run() {
                 try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException x) { e.aviso = "Este estéreo no tiene esa opción"; }
             } });
-            px(per, 17 * u); per.setMaxLines(2); en(f, per, 10 * u, H - 130 * u, 270 * u, 58 * u);
+            px(per, 17 * u); per.setMaxLines(2); en(f, per, 10 * u, H - 128 * u, 270 * u, 56 * u);
         }
         remix = orden(e, "Remix", "remix", VIDRIO, TEXTO, 0);
         dj = orden(e, "DJ", "dj", VIDRIO, TEXTO, 0);
         Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });
-        Button[] c = {remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
-        float a = (H - 56 * u) / 6;
-        for (int k = 0; k < 6; k++) { px(c[k], (k == 5 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
+        Button lla = boton("Llamadas", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
+            e.aviso = "";
+            if (e.fase != Enlazado.LISTO) e.aviso = "Las llamadas salen de tu teléfono. Toca arriba y elígelo.";
+            else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar llamadas";
+            else panel = "llamadas";
+        } });
+        Button[] c = {lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
+        float a = (H - 64 * u) / 7;
+        for (int k = 0; k < 7; k++) { px(c[k], (k == 6 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"};
-        for (int k = 0; k < 3; k++) en(f, simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 68 * u, 96 * u, 60 * u);
+        for (int k = 0; k < 3; k++) en(f, simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);
+        // Salir: chica y transparente; solo se ilumina al tocarla.
         GradientDrawable r = new GradientDrawable();
-        r.setShape(GradientDrawable.OVAL); r.setColor(0xE0B3261E);
-        en(f, simbolo(e, Simbolo.CERRAR, "Cancelar", new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), r, null)), 10 * u, (H - 75 * u) / 2, 75 * u, 75 * u);
+        r.setShape(GradientDrawable.OVAL); r.setColor(0xFFFFFFFF);
+        View salir = simbolo(e, Simbolo.CERRAR, "Cancelar", new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), null, r));
+        salir.setAlpha(.6f);
+        final float lado = 46 * u;
+        en(f, salir, dentro(Enlazado.p(this).getFloat("x_x", 14f / 1024), W, lado), dentro(Enlazado.p(this).getFloat("x_y", 402f / 456), H, lado), lado, lado);
+        moverla(salir, W, H, lado);
+        verde = boton("Contestar", 0xFF1B8A4B, TEXTO, 0, new Runnable() { @Override public void run() { privado(e, "contesta"); } });
+        rojo = boton("Colgar", 0xFFB3261E, TEXTO, 0, new Runnable() { @Override public void run() { privado(e, "colgar"); } });
+        sobre = boton("", 0xFF1B8A4B, TEXTO, 0, new Runnable() { @Override public void run() { panel = "mensajes"; } });
+        Button[] t = {verde, rojo, sobre};
+        for (Button x : t) { px(x, 20 * u); x.setPadding(0, 0, 0, 0); x.setVisibility(View.GONE); }
+        px(sobre, 16 * u);
+        en(f, verde, 10 * u, 192 * u, 140 * u, 80 * u); en(f, rojo, 158 * u, 192 * u, 140 * u, 80 * u); en(f, sobre, 202 * u, H - 60 * u, 142 * u, 52 * u);
+        salir.bringToFront();
     }
     private View punto;
     private int puntoAntes = -1;
-    private static final int VIDRIO = 0xBD16284E;
+    static final int VIDRIO = 0xBD16284E;
+    /** Posicion guardada como parte de la pantalla; nunca queda fuera de la orilla. */
+    static float dentro(float parte, float total, float lado) { return Math.max(0, Math.min(total - lado, parte * total)); }
+    /** Se arrastra con el dedo y ahi se queda; un toque normal sigue siendo salir. */
+    private void moverla(final View b, final int W, final int H, final float lado) {
+        b.setOnTouchListener(new View.OnTouchListener() {
+            float ax, ay; int ox, oy; boolean movio;
+            @Override public boolean onTouch(View v, android.view.MotionEvent m) {
+                android.widget.FrameLayout.LayoutParams l = (android.widget.FrameLayout.LayoutParams) v.getLayoutParams();
+                int a = m.getActionMasked();
+                if (a == android.view.MotionEvent.ACTION_DOWN) { ax = m.getRawX(); ay = m.getRawY(); ox = l.leftMargin; oy = l.topMargin; movio = false; v.setPressed(true); }
+                else if (a == android.view.MotionEvent.ACTION_MOVE) {
+                    float dx = m.getRawX() - ax, dy = m.getRawY() - ay;
+                    if (!movio && Math.abs(dx) + Math.abs(dy) > lado * .4f) { movio = true; v.setPressed(false); }
+                    if (movio) { l.leftMargin = Math.round(dentro((ox + dx) / W, W, lado)); l.topMargin = Math.round(dentro((oy + dy) / H, H, lado)); v.setLayoutParams(l); }
+                } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                    v.setPressed(false);
+                    if (movio) Enlazado.p(Principal.this).edit().putFloat("x_x", l.leftMargin / (float) W).putFloat("x_y", l.topMargin / (float) H).apply();
+                    else if (a == android.view.MotionEvent.ACTION_UP) v.performClick();
+                }
+                return true;
+            }
+        });
+    }
+    private static void ver(View v, boolean si) { int n = si ? View.VISIBLE : View.GONE; if (v != null && v.getVisibility() != n) v.setVisibility(n); }
+    static void privado(Enlazado e, String a) { try { e.privado(new org.json.JSONObject().put("a", a), null); } catch (org.json.JSONException x) { /* no pasa */ } }
+    @Override public void onBackPressed() { if (!panel.isEmpty()) panel = ""; else moveTaskToBack(true); }
     private View simbolo(final Enlazado e, float[][] forma, final String nombre, android.graphics.drawable.Drawable fondo) {
         Simbolo v = new Simbolo(this, forma);
         v.setBackground(fondo);
         v.setContentDescription(nombre);
-        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { e.aviso = ""; e.orden(nombre.toLowerCase(java.util.Locale.ROOT)); } });
+        v.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View x) { boolean quieta = e.modo == 0; e.aviso = ""; e.orden(nombre.toLowerCase(java.util.Locale.ROOT)); if (quieta && nombre.equals("Cancelar")) moveTaskToBack(true); } });
         return v;
     }
 
     private Button aqui(final Enlazado e, String t, final String z) { return boton(t, VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.hacer(z); } }); }
-    private void px(TextView t, float s) { t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); }
-    private void en(android.widget.FrameLayout f, View v, float x, float y, float w, float h) {
+    void px(TextView t, float s) { t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s); }
+    void en(android.widget.FrameLayout f, View v, float x, float y, float w, float h) {
         android.widget.FrameLayout.LayoutParams l = new android.widget.FrameLayout.LayoutParams(Math.round(w), Math.round(h), Gravity.TOP | Gravity.LEFT);
         l.leftMargin = Math.round(x); l.topMargin = Math.round(y);
         f.addView(v, l);
@@ -216,9 +297,9 @@ public final class Principal extends Activity {
     private LinearLayout.LayoutParams fila() { return fila(1); }
     private LinearLayout.LayoutParams fila(int peso) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, peso); p.setMargins(dp(5), dp(5), dp(5), dp(5)); return p; }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    private TextView texto(String s, int t, int c) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(c); v.setPadding(dp(6), dp(2), dp(6), dp(2)); return v; }
-    private RippleDrawable fondo(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(14)); if (c == VIDRIO) g.setStroke(1, 0x33A0CDFF); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }
-    private Button boton(String t, int f, int c, int s, final Runnable r) {
+    TextView texto(String s, int t, int c) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(c); v.setPadding(dp(6), dp(2), dp(6), dp(2)); return v; }
+    RippleDrawable fondo(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(14)); if (c == VIDRIO) g.setStroke(1, 0x33A0CDFF); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }
+    Button boton(String t, int f, int c, int s, final Runnable r) {
         Button b = new Button(this);
         b.setText(t); b.setAllCaps(false); b.setTextSize(s); b.setTextColor(c); b.setTypeface(Typeface.DEFAULT_BOLD); b.setBackground(fondo(f));
         b.setMinHeight(0); b.setMinimumHeight(0); b.setPadding(dp(12), 0, dp(12), 0);

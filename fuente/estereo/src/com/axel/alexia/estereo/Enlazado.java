@@ -285,12 +285,15 @@ public final class Enlazado extends Service {
 
     // ---------- Circulo flotante sobre Waze y las demas apps ----------
     private Orbe bolita;
+    private Quitar equis;
+    private boolean bolaQuitada; // hasta que se vuelva a abrir el menu
     private long otraBusqueda = 0;
 
     /** Con el menu tapado por otra app queda un circulo chico: un toque regresa al menu, dejarlo apretado es hablar. */
     void bolita(boolean si) {
         final android.view.WindowManager w = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
         if (!si || !puede(this)) {
+            if (equis != null) equis.ocultar();
             if (bolita != null) { try { w.removeView(bolita); } catch (RuntimeException e) { /* ya no estaba */ } bolita = null; }
             return;
         }
@@ -303,6 +306,7 @@ public final class Enlazado extends Service {
         l.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
         l.x = p(this).getInt("bolita_x", 0);
         l.y = p(this).getInt("bolita_y", Math.round(m.heightPixels * .4f));
+        if (equis == null) equis = new Quitar(this, w);
         final Orbe o = new Orbe(this, false);
         o.setContentDescription("Regresar a Alexia");
         o.setOnTouchListener(new android.view.View.OnTouchListener() {
@@ -313,15 +317,19 @@ public final class Enlazado extends Service {
                 if (a == android.view.MotionEvent.ACTION_DOWN) { ax = e.getRawX(); ay = e.getRawY(); ox = l.x; oy = l.y; movio = false; largo = false; h.postDelayed(hablar, 600); }
                 else if (a == android.view.MotionEvent.ACTION_MOVE) {
                     float dx = e.getRawX() - ax, dy = e.getRawY() - ay;
-                    if (!movio && !largo && Math.abs(dx) + Math.abs(dy) > lado * .25f) { movio = true; h.removeCallbacks(hablar); }
+                    if (!movio && !largo && Math.abs(dx) + Math.abs(dy) > lado * .25f) { movio = true; h.removeCallbacks(hablar); equis.mostrar(); }
                     if (movio) {
                         l.x = Math.max(0, Math.min(m.widthPixels - lado, ox + Math.round(dx)));
                         l.y = Math.max(0, Math.min(m.heightPixels - lado, oy + Math.round(dy)));
+                        equis.encima(e.getRawX(), e.getRawY());
                         try { w.updateViewLayout(o, l); } catch (RuntimeException x) { /* se quito */ }
                     }
                 } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                     h.removeCallbacks(hablar);
-                    if (movio) p(Enlazado.this).edit().putInt("bolita_x", l.x).putInt("bolita_y", l.y).apply();
+                    boolean fuera = movio && a == android.view.MotionEvent.ACTION_UP && equis.encima(e.getRawX(), e.getRawY());
+                    equis.ocultar();
+                    if (fuera) { bolaQuitada = true; bolita(false); }
+                    else if (movio) p(Enlazado.this).edit().putInt("bolita_x", l.x).putInt("bolita_y", l.y).apply();
                     else if (!largo && a == android.view.MotionEvent.ACTION_UP) mitad.preguntar();
                 }
                 return true;
@@ -331,7 +339,8 @@ public final class Enlazado extends Service {
     }
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
-        bolita(!Principal.visible && !mitad.abierta());
+        if (Principal.visible) bolaQuitada = false;
+        bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .5f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);

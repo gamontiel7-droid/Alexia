@@ -44,6 +44,7 @@ public final class Pantalla extends Piezas {
     static volatile boolean visible;
     private final Handler h = new Handler(Looper.getMainLooper());
     private Inicio inicio;
+    private long otroVecino = 0;
     private ScrollView hoja;
     private TextView estereo;
 
@@ -709,6 +710,7 @@ public final class Pantalla extends Piezas {
 
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Voz v = Voz.actual;
+        if (hoja.getVisibility() != View.VISIBLE && android.os.SystemClock.elapsedRealtime() > otroVecino) { otroVecino = android.os.SystemClock.elapsedRealtime() + 5000; Vecinos.buscar(Pantalla.this); }
         inicio.vuelta(v, pendientes.getVisibility() == View.VISIBLE);
         if (v != null && v.pidiendo() && !v.pideId.equals(preguntado)) {
             preguntado = v.pideId;

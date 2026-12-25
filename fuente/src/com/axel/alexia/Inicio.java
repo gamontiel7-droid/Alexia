@@ -57,9 +57,13 @@ final class Inicio extends FrameLayout {
             return true;
         } });
         en(this, orbe, 0, 0, W, H);
-        quien = boton("", 16, new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null || v.fingida || v.pausada()) p.tocarCirculo(); } });
+        quien = boton("", 16, new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null || v.fingida || v.pausada()) p.tocarCirculo();
+            else { v.desactivar(); android.widget.Toast.makeText(p, Datos.p(p).getBoolean("aux_si", false) ? "Desactivada aquí. Mientras, no oye tu frase de emergencia." : "Desactivada en este teléfono", android.widget.Toast.LENGTH_LONG).show(); }
+        } });
         quien.setOnTouchListener(new OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent m) { int a = m.getActionMasked(); if (a == MotionEvent.ACTION_DOWN) apretar(true); else if (a == MotionEvent.ACTION_CANCEL) apretar(false); else if (a == MotionEvent.ACTION_UP && apretar(false) >= 900) { v.setPressed(false); return true; } return false; } });
-        quien.setMaxLines(2); en(this, quien, 12 * u, y0 + 10 * u, W - 24 * u - 196 * u, 50 * u);
+        quien.setMaxLines(3);
+        if (android.os.Build.VERSION.SDK_INT >= 26) quien.setAutoSizeTextTypeUniformWithConfiguration(Math.round(10 * u), Math.max(Math.round(16 * u), Math.round(10 * u) + 1), 1, TypedValue.COMPLEX_UNIT_PX);
+        en(this, quien, 12 * u, y0 + 10 * u, W - 24 * u - 196 * u, 50 * u);
         donde = boton("", 25, new Runnable() { @Override public void run() { cajon.setVisibility(cajon.getVisibility() == VISIBLE ? GONE : VISIBLE); } });
         donde.setSingleLine(true); en(this, donde, W - 200 * u, y0 + 10 * u, 130 * u, 50 * u);
         engrane = new Simbolo(p, rueda()); engrane.setBackground(fondo(VIDRIO)); engrane.setContentDescription("Ajustes"); engrane.setOnClickListener(toque(new Runnable() { @Override public void run() { p.verAjustes(true); } }));
@@ -168,14 +172,16 @@ final class Inicio extends FrameLayout {
         if (estado == null) return;
         boolean apagada = v == null || v.fingida, enPausa = v != null && v.pausada();
         orbe.modo(apagada || enPausa ? Orbe.SIN_SENAL : v.modoOrbe());
-        poner(quien, Datos.nombre(p) + "\n" + (apagada ? "Apagada: toca para encender" : enPausa ? "Activa en " + v.pausadaPor : "Activa aquí"));
+        String lugar = Vecinos.donde(apagada ? 0 : enPausa ? 1 : 2, Voz.hayEstereo(), Vecinos.lista, enPausa ? v.antes() : "");
+        poner(quien, Datos.nombre(p) + "\n" + lugar);
+        boolean otra = lugar.startsWith("Activa en ");
         // La hora, como la tenga puesta el telefono. Tocarla abre el menu.
         java.util.Calendar c = java.util.Calendar.getInstance();
         boolean de24 = android.text.format.DateFormat.is24HourFormat(p);
         poner(donde, android.text.format.DateFormat.format(de24 ? "HH:mm" : "h:mm", c) + (de24 ? "" : c.get(java.util.Calendar.AM_PM) == 0 ? " am" : " pm"));
         donde.setContentDescription(donde.getText() + ". Abrir el menú");
         poner(suena, "Suena en " + (v != null && v.musicaEstereo() ? "el estéreo" : "el teléfono") + ": cambiar");
-        String t = apagada ? "Toca para encender" : enPausa ? "Toca para usarla aquí" : v.estadoTexto();
+        String t = apagada || enPausa ? (otra ? lugar + ". Toca para usarla aquí" : apagada ? "Toca para encender" : "Toca para activar") : v.estadoTexto();
         if (desde == 0 || android.os.SystemClock.uptimeMillis() - desde < 900) poner(estado, !apagada && !enPausa && v.modoOrbe() == 0 && t.startsWith("Di ") ? "" : t);
         ponerCancion(v == null || enPausa ? "" : v.pista(), v == null ? "" : v.artista());
         boolean vi = v != null && v.enVivo();

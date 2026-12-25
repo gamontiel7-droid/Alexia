@@ -309,6 +309,19 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Un solo telefono activo ----------
     static volatile boolean reclamar; // se toco Encender: este telefono pide el turno
     volatile String pausadaPor = "", desconocido = "", desconocidoNombre = "";
+    static final String NADIE = "-";
+    /** Se quita el turno sin pasarlo a otro telefono: deja de oir, pero el estereo y los ajustes siguen. */
+    void desactivar() {
+        dj = false; remix = false; ultimaDelBloque = "";
+        pausadaPor = NADIE;
+        Datos.p(this).edit().putString("pausada_por", NADIE).apply();
+        cancelar();
+        contesto = "";
+        pararOido();
+        avisoNota();
+    }
+    /** Nombre del telefono donde se supo que esta activa; vacio si en ninguno. */
+    String antes() { return pausadaPor.equals(NADIE) ? "" : pausadaPor; }
     boolean pausada() { return !pausadaPor.isEmpty(); }
 
     private void recordar(String clave, String x) {
@@ -354,6 +367,7 @@ public final class Voz extends Service implements Control.Dueno {
         }
         if (a.desde > System.currentTimeMillis() + 86400000L) return; // reloj descompuesto
         if (a.desde > Datos.p(this).getLong("turno_visto", 0)) Datos.p(this).edit().putLong("turno_visto", a.desde).apply();
+        if (pausada() && !a.nombre.equals(pausadaPor) && a.desde >= Datos.p(this).getLong("turno_visto", 0)) { pausadaPor = a.nombre; Datos.p(this).edit().putString("pausada_por", a.nombre).apply(); avisoNota(); }
         int r = Turno.decidir(!pausada(), Datos.id(this), Datos.p(this).getLong("turno_desde", 0), a);
         if (r == Turno.RESPONDER) gritar(Turno.texto(Datos.id(this), Datos.p(this).getLong("turno_desde", 0), Datos.nombre(this)));
         else if (r == Turno.PAUSAR) {
@@ -376,7 +390,7 @@ public final class Voz extends Service implements Control.Dueno {
     static String numero(String id) { return String.valueOf(100 + (int) (Long.parseLong(id.substring(0, 8), 16) % 900)); }
 
     @Override public String hola() {
-        try { return new JSONObject().put("id", Datos.id(this)).put("nombre", Datos.nombre(this)).toString(); } catch (Exception e) { return "{}"; }
+        try { return new JSONObject().put("id", Datos.id(this)).put("nombre", Datos.nombre(this)).put("activa", !pausada() && !fingida).put("estereo", !pausada() && !fingida && hayEstereo()).toString(); } catch (Exception e) { return "{}"; }
     }
     @Override public synchronized String emparejar(String id, String nombre) {
         if (id.equals(permitido)) { String k = llavePermitida; permitido = ""; llavePermitida = ""; return k; }
@@ -461,7 +475,7 @@ public final class Voz extends Service implements Control.Dueno {
         PendingIntent ha = PendingIntent.getService(this, 1, new Intent(this, Voz.class).setAction(HABLAR), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent de = PendingIntent.getService(this, 2, new Intent(this, Voz.class).setAction(DETENER), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "activa").setSmallIcon(R.drawable.ic_nota).setContentTitle(pausada() ? "Alexia en pausa" : "Alexia está escuchando su nombre")
-                .setContentText(pausada() ? "Está activa en " + pausadaPor : "Di “" + Datos.llamado(this) + "” y espera el tono").setContentIntent(abrir).setOngoing(true)
+                .setContentText(pausada() ? antes().isEmpty() ? "Desactivada en este teléfono" : "Está activa en " + pausadaPor : "Di “" + Datos.llamado(this) + "” y espera el tono").setContentIntent(abrir).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, pausada() ? "Usar aquí" : "Hablar", pausada() ? PendingIntent.getService(this, 4, new Intent(this, Voz.class).setAction(USAR), PendingIntent.FLAG_IMMUTABLE) : ha).build())
                 .addAction(new Notification.Action.Builder(null, "Apagar", de).build()).build();
     }
@@ -1705,7 +1719,7 @@ public final class Voz extends Service implements Control.Dueno {
     @Override public String codigo() { return Datos.codigo(this); }
 
     String estadoTexto() {
-        if (pausada()) return "En pausa. Alexia está activa en " + pausadaPor + ".";
+        if (pausada()) return antes().isEmpty() ? "Desactivada en el teléfono" : "En pausa. Alexia está activa en " + pausadaPor + ".";
         if (estado == OYENDO) return platica == 2 ? "En vivo: te escucho…" : "Te escucho…";
         if (estado == PENSANDO) return "Dame un momento…";
         if (estado == HABLANDO) return contesto;

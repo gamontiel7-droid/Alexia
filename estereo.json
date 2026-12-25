@@ -1,7 +1,7 @@
 {
- "codigo": 11,
- "nombre": "2.8",
- "archivo": "Estereo-2.8.apk",
- "sha256": "3a390b1a03687fd4bee097f25e881e64b8c3e8a27109c4ab6e6047e8d71bfbe6",
- "cambios": "Plática en vivo con música bajita de fondo, botón Platicar y barrita de volumen"
+ "codigo": 12,
+ "nombre": "2.9",
+ "archivo": "Estereo-2.9.apk",
+ "sha256": "dc83ec122f62c6b618054e3332f2872d791240217c12cdc6ddc0fbffdbea0df1",
+ "cambios": "X para quitar el círculo flotante, activar y desactivar por teléfono y ver en cuál está activa"
 }

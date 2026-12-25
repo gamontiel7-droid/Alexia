@@ -1,7 +1,7 @@
 {
- "codigo": 27,
- "nombre": "2.16",
- "archivo": "Alexia-2.16.apk",
- "sha256": "3ead66e7874f7ab019c89c25234a5743ca7b424291cae5d33ea5017b294e5a8c",
- "cambios": "Plática en vivo con música bajita de fondo, botón Platicar y barrita de volumen"
+ "codigo": 28,
+ "nombre": "2.17",
+ "archivo": "Alexia-2.17.apk",
+ "sha256": "af9098257eccd679384511ee332b6d29e4dcd6e2044267c3a64853fdc21f1c09",
+ "cambios": "X para quitar el círculo flotante, activar y desactivar por teléfono y ver en cuál está activa"
 }

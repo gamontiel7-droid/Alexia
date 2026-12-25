@@ -1,7 +1,7 @@
 {
- "codigo": 26,
- "nombre": "2.15",
- "archivo": "Alexia-2.15.apk",
- "sha256": "cfc34012c00da85f477a4fe7ce15bb67d204b2c8b0dc07b3856d50375e91dfbc",
- "cambios": "Alexia contesta de todo, modo trabajo solo cuando lo pidas y menos errores 503"
+ "codigo": 27,
+ "nombre": "2.16",
+ "archivo": "Alexia-2.16.apk",
+ "sha256": "3ead66e7874f7ab019c89c25234a5743ca7b424291cae5d33ea5017b294e5a8c",
+ "cambios": "Plática en vivo con música bajita de fondo, botón Platicar y barrita de volumen"
 }

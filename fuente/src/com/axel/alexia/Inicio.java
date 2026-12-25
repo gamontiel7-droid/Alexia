@@ -24,9 +24,12 @@ final class Inicio extends FrameLayout {
     private float u;
     private Orbe orbe;
     private TextView estado, cancion;
-    private Button quien, donde, suena, dj, remix;
+    private Button quien, donde, suena, vivo, dj, remix;
     private Simbolo engrane, pausa;
     private FrameLayout cajon;
+    private FrameLayout fondoCaja;
+    private android.widget.SeekBar barra;
+    private boolean moviendo;
     private View velo;
     private String antes = "";
     private float noche = 0;
@@ -70,6 +73,17 @@ final class Inicio extends FrameLayout {
         en(this, estado, 16 * u, ty, W - 32 * u, Math.max(40 * u, fila - 70 * u - ty));
         cancion = letra(18, TEXTO); cancion.setMaxLines(2);
         en(this, cancion, 16 * u, fila - 66 * u, W - 32 * u, 58 * u);
+        // Solo durante "en vivo": la musica de fondo, en el lugar de la cancion.
+        fondoCaja = new FrameLayout(p); fondoCaja.setBackground(fondo(VIDRIO)); fondoCaja.setClickable(true); fondoCaja.setVisibility(GONE);
+        en(this, fondoCaja, 14 * u, fila - 62 * u, W - 28 * u, 52 * u);
+        TextView fl = letra(15, TEXTO); fl.setText("Música\nde fondo"); en(fondoCaja, fl, 8 * u, 0, 84 * u, 52 * u);
+        barra = new android.widget.SeekBar(p); barra.setMax(100); barra.setContentDescription("Volumen de la música de fondo");
+        barra.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int n, boolean si) { }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { moviendo = true; }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { moviendo = false; p.orden("fondo" + b.getProgress()); }
+        });
+        en(fondoCaja, barra, 94 * u, 0, W - 28 * u - 100 * u, 52 * u);
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"}, o = {"anterior", "pausa", "siguiente"};
         float an = 110 * u, x0 = mx - (3 * an + 2 * 12 * u) / 2;
@@ -79,13 +93,15 @@ final class Inicio extends FrameLayout {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(20 * u); g.setStroke(1, 0x33A0CDFF); cajon.setBackground(g);
         float cw = 372 * u, b = (cw - 32 * u) / 2;
-        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 330 * u);
+        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 392 * u);
+        vivo = boton("Platicar en vivo", 19, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.orden("platicar"); } });
+        en(cajon, vivo, 12 * u, 12 * u, cw - 24 * u, 54 * u);
         dj = de("DJ", "dj"); remix = de("Remix", "remix");
         Button[] l = {dj, remix, boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
                 boton("Spotify", 18, new Runnable() { @Override public void run() { p.abrirApp(Voz.SPOTIFY, "Spotify"); } }), de("Waze", "waze"), de("Maps", "maps"), de("Productividad", "productividad")};
-        for (int i = 0; i < 8; i++) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 12 * u + i / 2 * 62 * u, b, 54 * u);
+        for (int i = 0; i < 8; i++) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, b, 54 * u);
         suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
-        en(cajon, suena, 12 * u, 12 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
+        en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         cajon.setVisibility(GONE);
         velo = new View(p); velo.setBackgroundColor(0xFF000000); velo.setAlpha(noche); en(this, velo, 0, 0, W, H);
         salir();
@@ -162,11 +178,15 @@ final class Inicio extends FrameLayout {
         String t = apagada ? "Toca para encender" : enPausa ? "Toca para usarla aquí" : v.estadoTexto();
         if (desde == 0 || android.os.SystemClock.uptimeMillis() - desde < 900) poner(estado, !apagada && !enPausa && v.modoOrbe() == 0 && t.startsWith("Di ") ? "" : t);
         ponerCancion(v == null || enPausa ? "" : v.pista(), v == null ? "" : v.artista());
+        boolean vi = v != null && v.enVivo();
+        if (fondoCaja.getVisibility() == VISIBLE != vi) { fondoCaja.setVisibility(vi ? VISIBLE : GONE); cancion.setVisibility(vi ? INVISIBLE : VISIBLE); }
+        if (vi && !moviendo && barra.getProgress() != v.fondo()) barra.setProgress(v.fondo());
         pausa.musica(v != null && v.sonando());
         boolean ac = Actualizador.hay(p);
-        String clave = (v != null && v.enDj()) + "" + (v != null && v.enRemix()) + falta + ac;
+        String clave = (v != null && v.enVivo()) + "" + (v != null && v.enDj()) + (v != null && v.enRemix()) + falta + ac;
         if (!clave.equals(antes)) {
             antes = clave;
+            vivo.setBackground(fondo(v != null && v.enVivo() ? MORADO : 0xFF1F5FA8)); vivo.setText(v != null && v.enVivo() ? "En vivo: tocar para terminar" : "Platicar en vivo");
             dj.setBackground(fondo(v != null && v.enDj() ? MORADO : VIDRIO)); remix.setBackground(fondo(v != null && v.enRemix() ? MORADO : VIDRIO));
             marca.setVisibility(ac || falta ? VISIBLE : GONE); engrane.setContentDescription(ac ? "Ajustes: hay versión nueva" : falta ? "Ajustes: falta un permiso" : "Ajustes");
         }

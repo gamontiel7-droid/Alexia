@@ -30,6 +30,11 @@ public final class Principal extends Activity {
     private Llamadas abierto;
     private Codigo codigo;
     private Simbolo pausa;
+    private Button vivo;
+    private android.widget.FrameLayout fondoCaja;
+    private android.widget.SeekBar barra;
+    private boolean moviendo;
+    private int vvAntes = -1;
     private Button verde, rojo, sobre;
     static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -91,7 +96,10 @@ public final class Principal extends Activity {
         if (abierto != null) abierto.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
+            ver(fondoCaja, e.platica); abajo.setVisibility(e.platica ? View.INVISIBLE : View.VISIBLE);
+            if (e.platica && !moviendo && barra.getProgress() != e.fondo) barra.setProgress(e.fondo);
             pausa.musica(e.sonando());
+            if (vvAntes != (e.platica ? 1 : 0)) { vvAntes = e.platica ? 1 : 0; vivo.setBackground(fondo(e.platica ? 0xFF6C3BD1 : VIDRIO)); vivo.setText(e.platica ? "En vivo" : "Platicar"); }
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
@@ -223,6 +231,19 @@ public final class Principal extends Activity {
             } });
             px(per, 17 * u); per.setMaxLines(2); en(f, per, 10 * u, H - 128 * u, 270 * u, 56 * u);
         }
+        vivo = boton("Platicar", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige arriba tu teléfono"; } });
+        px(vivo, 18 * u); vivo.setPadding(0, 0, 0, 0); en(f, vivo, 274 * u, 8 * u, 104 * u, 48 * u); vvAntes = -1;
+        // Musica de fondo: solo se ve mientras se platica en vivo.
+        fondoCaja = new android.widget.FrameLayout(this); fondoCaja.setBackground(fondo(VIDRIO)); fondoCaja.setClickable(true); fondoCaja.setVisibility(View.GONE);
+        en(f, fondoCaja, 10 * u, 284 * u, 284 * u, 76 * u);
+        TextView fl = texto("Música de fondo", 0, TEXTO); px(fl, 17 * u); fl.setGravity(Gravity.CENTER); en(fondoCaja, fl, 0, 4 * u, 284 * u, 26 * u);
+        barra = new android.widget.SeekBar(this); barra.setMax(100);
+        barra.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int n, boolean si) { }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { moviendo = true; }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { moviendo = false; e.fondo(b.getProgress()); }
+        });
+        en(fondoCaja, barra, 6 * u, 30 * u, 272 * u, 42 * u);
         remix = orden(e, "Remix", "remix", VIDRIO, TEXTO, 0);
         dj = orden(e, "DJ", "dj", VIDRIO, TEXTO, 0);
         Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });

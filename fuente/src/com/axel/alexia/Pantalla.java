@@ -238,6 +238,7 @@ public final class Pantalla extends Piezas {
             aviso("Llave borrada");
         } }), alto());
 
+        dj.addView(interruptor("Seguir oyendo después de contestar", "seguir_platica", true));
         LinearLayout me = tarjeta(l, "Remix: canciones entrelazadas");
         me.addView(texto("La mezcla la hace Spotify. Actívala una sola vez en este teléfono, con el auto detenido:\n1. Abre Spotify y toca tu foto.\n2. Ajustes y privacidad > Reproducción.\n3. Sube Crossfade a 12 segundos.\n4. Prende Automix, si aparece.\nLuego di: “pon un remix de cumbias”.", 16, SUAVE));
         me.addView(boton("Abrir Spotify", new Runnable() { @Override public void run() {

@@ -146,6 +146,7 @@ public final class Voz extends Service implements Control.Dueno {
         borrarCodigoViejo();
         prepararVoz(at);
         tel = new Telefono(this, audio);
+        if (Datos.p(this).getInt("vol_normal", -1) >= 0) normalizar(); // se apago a media platica
         aux = new Auxilio(this, h);
         flota = new Flotante(this, h);
         web = web(this);
@@ -199,7 +200,7 @@ public final class Voz extends Service implements Control.Dueno {
         else if (!si && enLlamada) { enLlamada = false; if (estado == ESPERA) arrancarOido(); }
         h.postDelayed(this, 700);
     } };
-    void callado() { callar(); aviso = ""; contesto = ""; descansar(null); }
+    void callado() { seguirVivo = false; callar(); aviso = ""; contesto = ""; descansar(null); }
     void luego(Runnable r, long ms) { if (!cerrado) h.postDelayed(r, ms); }
     String dichoAhora() { return estado == OYENDO ? dicho : ""; }
     @Override public String privado(String k, String d, String llave) throws Exception { return tel.atender(k, d, llave); }
@@ -429,6 +430,7 @@ public final class Voz extends Service implements Control.Dueno {
         cerrado = true;
         if (actual == this) {
             actual = null;
+            if (platica == 2) acabarPlatica();
             h.removeCallbacksAndMessages(null);
             pararOido();
             if (rec != null) rec.destroy();
@@ -446,7 +448,7 @@ public final class Voz extends Service implements Control.Dueno {
             red.shutdownNow();
             buscador.shutdownNow();
             avisos.shutdownNow();
-            musica.shutdownNow();
+            musica.shutdown(); // alcanza a regresar el volumen del estereo
             if (despierto != null && despierto.isHeld()) despierto.release();
         }
         super.onDestroy();
@@ -562,8 +564,100 @@ public final class Voz extends Service implements Control.Dueno {
 
     // ---------- Escuchar la orden ----------
 
+    // ---------- Platica seguida ----------
+    /** 0 no; 1 sigue oyendo una vez tras contestar; 2 la pidio Axel: aguanta silencios hasta que se despida. */
+    private volatile int platica = 0;
+    private int silencios = 0;
+    private boolean seguirVivo;
+    boolean enVivo() { return platica == 2; }
+    private void acabarPlatica() { boolean v = platica == 2; platica = 0; silencios = 0; if (v) { subirAlla(); normalizar(); } }
+    private volatile int volAntes = -1;
+    /** En vivo el Spotify del estereo sigue sonando, muy bajito. Si no deja bajarle, se queda en pausa. */
+    private void bajarAlla() {
+        if (!musicaEstereo() || !web.conectado() || !pausadaAlla) return;
+        musica.execute(new Runnable() { @Override public void run() {
+            try {
+                int v = web.volumen();
+                if (v < 0) return;
+                web.volumen(v * fondo() / 100);
+                volAntes = v;
+                pausadaAlla = false;
+                web.boton("play");
+            } catch (Exception e) { /* se queda en pausa hasta terminar */ }
+        } });
+    }
+    // ---------- Barrita: que tan fuerte suena la musica detras de la platica ----------
+    int fondo() { return Datos.p(this).getInt("fondo", 20); }
+    void fondo(int n) { Datos.p(this).edit().putInt("fondo", Math.max(0, Math.min(100, n))).apply(); aplicarFondo(); }
+    private int sesionVoz = 0;
+    private android.media.audiofx.LoudnessEnhancer fuerza;
+    private int volPuesto = -1;
+    /** Musica en el estereo: se cambia solo su volumen. En el telefono comparten volumen: se baja todo y a la voz se le sube lo mismo. */
+    private void aplicarFondo() {
+        if (platica != 2 || cerrado) return;
+        final int n = fondo();
+        if (musicaEstereo()) {
+            musica.execute(new Runnable() { @Override public void run() { try { if (volAntes >= 0 && platica == 2) web.volumen(volAntes * n / 100); } catch (Exception e) { /* se queda como estaba */ } } });
+            return;
+        }
+        android.content.SharedPreferences p = Datos.p(this);
+        int normal = p.getInt("vol_normal", -1), ahora = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (normal < 0 || volPuesto >= 0 && ahora != volPuesto) { normal = ahora; p.edit().putInt("vol_normal", normal).commit(); } // si movio el volumen a mano, ese es el nuevo
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), i = normal;
+        float baja = 0, tope = (100 - n) * .12f; // hasta 12 decibeles menos
+        while (i > 1 && decibeles(normal, max) - decibeles(i - 1, max) <= tope) { i--; baja = decibeles(normal, max) - decibeles(i, max); }
+        try {
+            if (fuerza == null) fuerza = new android.media.audiofx.LoudnessEnhancer(sesion());
+            fuerza.setTargetGain(Math.round(baja * 100));
+            fuerza.setEnabled(baja > 0);
+        } catch (RuntimeException e) { fuerza = null; i = normal; } // sin poder subir la voz, no se baja nada
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, i, 0);
+        volPuesto = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+    }
+    private int sesion() { if (sesionVoz == 0) sesionVoz = audio.generateAudioSessionId(); return sesionVoz; }
+    private float decibeles(int i, int max) {
+        if (Build.VERSION.SDK_INT >= 28) try {
+            float d = audio.getStreamVolumeDb(AudioManager.STREAM_MUSIC, i, audio.isBluetoothA2dpOn() ? android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP : android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER);
+            if (d > -200 && d <= 0) return d;
+        } catch (RuntimeException e) { /* se calcula */ }
+        return (i - max) * 2.5f;
+    }
+    /** Regresa el volumen que tenia. */
+    private void normalizar() {
+        int n = Datos.p(this).getInt("vol_normal", -1);
+        if (n >= 0 && (volPuesto < 0 || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == volPuesto)) audio.setStreamVolume(AudioManager.STREAM_MUSIC, n, 0);
+        Datos.p(this).edit().remove("vol_normal").commit();
+        volPuesto = -1;
+        if (fuerza != null) { try { fuerza.release(); } catch (RuntimeException e) { /* ya no */ } fuerza = null; }
+    }
+    private Bundle conSesion() { Bundle b = new Bundle(); b.putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, sesion()); return b; }
+
+    private void subirAlla() {
+        musica.execute(new Runnable() { @Override public void run() {
+            int v = volAntes;
+            volAntes = -1;
+            if (v >= 0) for (int i = 0; i < 3; i++) try { web.volumen(v); return; } catch (Exception e) { try { Thread.sleep(1500); } catch (InterruptedException x) { return; } }
+        } });
+    }
+    private volatile boolean pausadaAlla;
+    /** El audio del telefono se pausa solo; el Spotify del estereo hay que pedirselo. */
+    private void pausarAlla() {
+        if (platica == 2 || pausadaAlla || !musicaEstereo() || !suenaAlla || !web.conectado()) return;
+        pausadaAlla = true;
+        musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* sigue sonando */ } } });
+    }
+    private void seguirAlla() {
+        if (!pausadaAlla) return;
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (cerrado || !pausadaAlla || estado != ESPERA) return; // ya se pidio otra cosa, o sigue la platica
+            pausadaAlla = false;
+            musica.execute(new Runnable() { @Override public void run() { try { web.boton("play"); } catch (Exception e) { /* se puede dar play a mano */ } } });
+        } }, 1300);
+    }
+
     void activar() {
         if (cerrado || fingida || estado == OYENDO) return;
+        seguirVivo = false;
         if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
         dicho = "";
@@ -575,8 +669,9 @@ public final class Voz extends Service implements Control.Dueno {
         callar();
         pararOido();
         pedirFoco();
-        tono(ToneGenerator.TONE_PROP_BEEP);
-        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, 350);
+        pausarAlla();
+        if (platica == 0) tono(ToneGenerator.TONE_PROP_BEEP); // en la platica no hay tono: contesta y te toca
+        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, platica == 0 ? 350 : 120);
         h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) nadaOido("No te escuché"); } }, 15000);
     }
 
@@ -626,6 +721,14 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private void nadaOido(String a) {
+        if (platica > 0 && a.equals("No te escuché")) {
+            if (platica == 2 && ++silencios < 8) { turno++; estado = ESPERA; activar(); return; }
+            acabarPlatica();
+            aviso = "";
+            descansar(null);
+            return;
+        }
+        acabarPlatica();
         aviso = a;
         tono(ToneGenerator.TONE_PROP_NACK);
         descansar(null);
@@ -636,12 +739,23 @@ public final class Voz extends Service implements Control.Dueno {
         turno++;
         if (rec != null) { rec.cancel(); }
         estado = ESPERA;
+        // En vivo, pedir musica o un mapa no corta la platica: lo hace y sigue oyendo.
+        if (platica == 2 && seguirVivo && !cerrado) {
+            seguirVivo = false;
+            if (accion != null) h.postDelayed(accion, 300);
+            final int mio = turno;
+            h.postDelayed(new Runnable() { @Override public void run() { if (platica == 2 && estado == ESPERA && mio == turno) activar(); } }, accion != null ? 3500 : 700);
+            return;
+        }
+        acabarPlatica();
         soltarFoco();
+        seguirAlla();
         if (accion != null) h.postDelayed(accion, 600);
         h.postDelayed(new Runnable() { @Override public void run() { if (estado == ESPERA) arrancarOido(); } }, 300);
     }
 
     void cancelar() {
+        seguirVivo = false;
         callar();
         contesto = "Cancelado";
         aviso = "";
@@ -658,6 +772,17 @@ public final class Voz extends Service implements Control.Dueno {
         estado = PENSANDO;
         if (pideDireccion() != null && Permiso.respuesta(texto) >= 0) { responderDireccion(Permiso.respuesta(texto) == 1); return; }
         final Comandos.Orden o = Comandos.entender(texto);
+        silencios = 0;
+        if (platica > 0 && Comandos.despide(texto)) { acabarPlatica(); decir("Aquí estoy.", null, false); return; }
+        if (o.tipo.equals(Comandos.PLATICA)) {
+            if (!conGemini()) { decir("Para platicar, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+            platica = 2;
+            bajarAlla();
+            aplicarFondo();
+            decir("Va, te escucho. Cuando acabes, di: eso es todo.", null, true);
+            return;
+        }
+        seguirVivo = platica == 2 && !o.tipo.equals(Comandos.CANCELAR);
         if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
         String t = o.tipo;
@@ -850,38 +975,43 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
             Dalevoz dv = voz.isEmpty() ? null : dalevoz();
             File g = dv == null ? null : dv.guardado("Dame un momento", voz);
             if (g != null) sonar(g, "", -1);
-            else if (dv == null && ttsListo) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno"); }
+            else if (dv == null && ttsListo) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, conSesion(), "relleno"); }
         } }, 2500);
         red.execute(new Runnable() { @Override public void run() {
             final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
             h.post(new Runnable() { @Override public void run() {
                 if (mio != turno) return;
                 if (r.error != null) {
+                    if (platica < 2) acabarPlatica();
                     anotarFalla(r.error);
                     // Si pedia musica, no hace falta la platica: se pone directo.
                     Comandos.Orden q = Comandos.entender(texto);
                     if (q.tipo.equals(Comandos.PONER) && web.conectado()) { decir("Va " + q.valor, poner(q.valor, true), false); return; }
-                    aviso = r.error; decir(r.error, null, false); return;
+                    aviso = r.error; decir(r.error, null, platica == 2); return;
                 }
                 Runnable a = null;
                 if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
                 else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
                 else if (r.accion.equals("pausa")) callarMusica();
                 else if (r.accion.equals("seguir")) a = tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
-                decir(r.decir, a, r.esperar && a == null);
+                boolean seguir = a == null && r.accion.equals("nada");
+                if (seguir && r.decir.isEmpty() && platica == 2) { estado = ESPERA; activar(); return; } // hablaba con alguien mas
+                if (seguir && platica == 0 && Datos.p(Voz.this).getBoolean("seguir_platica", true)) platica = 1;
+                decir(r.decir, a, !r.decir.isEmpty() && (r.esperar && a == null || seguir && platica > 0));
             } });
         } });
     }
 
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
+            pausadaAlla = false;
             if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) suenaAlla = !suenaAlla; else suenaAlla = k != KeyEvent.KEYCODE_MEDIA_PAUSE;
             if (musicaEstereo() && web.conectado()) {
                 final String b = k == KeyEvent.KEYCODE_MEDIA_NEXT ? "next" : k == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "previous" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "pause" : k == KeyEvent.KEYCODE_MEDIA_PLAY ? "play" : "cambiar";
@@ -896,6 +1026,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     /** Quita la musica sin que Spotify la regrese sola al terminar de hablar. */
     private void callarMusica() {
+        pausadaAlla = false;
         AudioFocusRequest f = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(foco.getAudioAttributes())
                 .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { } }, h).build();
         audio.requestAudioFocus(f);
@@ -967,6 +1098,7 @@ public final class Voz extends Service implements Control.Dueno {
                             throw new SpotifyWeb.Falla(404, "Spotify perdió este teléfono. Repite la canción, por favor.");
                         }
                         suenaAlla = true;
+                        pausadaAlla = false;
                         if (e.cuerpo.has("uris")) ultimaDelBloque = ultimo(e);
                         contesto = "Va " + e.nombre;
                     }
@@ -1385,7 +1517,7 @@ public final class Voz extends Service implements Control.Dueno {
             vozPropia();
             tts.setPitch(tonoVoz());
             tts.setSpeechRate(1.05f * ritmo());
-            if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "f" + f) == TextToSpeech.SUCCESS) return;
+            if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, conSesion(), "f" + f) == TextToSpeech.SUCCESS) return;
         }
         fin("f" + f);
     }
@@ -1430,6 +1562,7 @@ public final class Voz extends Service implements Control.Dueno {
         suena = m;
         try {
             m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            m.setAudioSessionId(sesion());
             m.setDataSource(a.getPath());
             m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer x) { if (suena == m) { callar(); fin("f" + f); } } });
             m.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer x, int w, int e) { if (suena == m) { callar(); if (f == frase && estado == HABLANDO) delTelefono(t, f); } return true; } });
@@ -1484,8 +1617,27 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
-    private void pedirFoco() { if (!conFoco) conFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; }
-    private void soltarFoco() { if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; } }
+    private AudioFocusRequest bajo;
+    private boolean conBajo;
+    private void pedirFoco() {
+        if (conBajo) { if (bajo != null) audio.requestAudioFocus(bajo); return; } // si empezo otra cancion, se le vuelve a pedir que baje
+        if (platica == 2) {
+            // Primero se suelta la pausa para que la musica regrese, y luego se le pide que baje.
+            if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; }
+            conBajo = true;
+            h.postDelayed(new Runnable() { @Override public void run() {
+                if (cerrado || !conBajo) return;
+                if (bajo == null) bajo = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(foco.getAudioAttributes())
+                        .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { } }, h).build();
+                audio.requestAudioFocus(bajo);
+            } }, 350);
+            return;
+        }
+        if (!conFoco) conFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+    private void soltarFoco() {
+        if (conBajo) { conBajo = false; if (bajo != null) audio.abandonAudioFocusRequest(bajo); }
+        if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; } }
 
     private void tono(int cual) {
         try {
@@ -1554,7 +1706,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     String estadoTexto() {
         if (pausada()) return "En pausa. Alexia está activa en " + pausadaPor + ".";
-        if (estado == OYENDO) return "Te escucho…";
+        if (estado == OYENDO) return platica == 2 ? "En vivo: te escucho…" : "Te escucho…";
         if (estado == PENSANDO) return "Dame un momento…";
         if (estado == HABLANDO) return contesto;
         return aviso.isEmpty() ? "Di “" + Datos.llamado(this) + "” o toca Hablar" : aviso;
@@ -1567,20 +1719,22 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("pub", tel.publica()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("suena", sonando()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
     @Override public boolean orden(final String o) {
-        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app")) return false;
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app|platicar|fondo\\d{1,3}")) return false;
         if (o.equals("app")) { appVista = SystemClock.elapsedRealtime(); return true; }
         if (o.equals("visto")) { destinoEstereo = ""; return true; }
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
             if (o.equals("hablar")) activar();
             else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
+            else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));
+            else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }
             else if (o.equals("sube")) volumen(1);
             else if (o.equals("baja")) volumen(-1);
             else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();

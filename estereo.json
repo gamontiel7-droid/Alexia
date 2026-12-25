@@ -1,7 +1,7 @@
 {
- "codigo": 10,
- "nombre": "2.7",
- "archivo": "Estereo-2.7.apk",
- "sha256": "6bdc1a31e94a552fa9d21b529b63f815f8bdb46d27888a26df2ec68b927fc3ea",
- "cambios": "Alexia contesta de todo, modo trabajo solo cuando lo pidas y menos errores 503"
+ "codigo": 11,
+ "nombre": "2.8",
+ "archivo": "Estereo-2.8.apk",
+ "sha256": "3a390b1a03687fd4bee097f25e881e64b8c3e8a27109c4ab6e6047e8d71bfbe6",
+ "cambios": "Plática en vivo con música bajita de fondo, botón Platicar y barrita de volumen"
 }

@@ -12,7 +12,7 @@ public final class Comandos {
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA",
-            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
+            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", PLATICA = "PLATICA", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -44,6 +44,9 @@ public final class Comandos {
         return m.matches() ? m.group(1).trim() : "";
     }
 
+    /** Cierra una platica seguida. */
+    static boolean despide(String dicho) { return es(limpiar(dicho), "(ok |okay |bueno |no |ya |si |va |listo |sale )*(gracias|muchas gracias|eso es todo|seria todo|es todo|adios|bye|hasta luego|nos vemos|luego platicamos|luego hablamos|ya no|ya estuvo|terminamos|fin de la platica|termina la platica|ya terminamos|pon la musica|regresa la musica|que siga la musica)( gracias| alexa| alexia| por hoy)*"); }
+
     private static Orden telefono(String t) {
         String llama = "(?:llama|llamale|llamar|marca|marcale|marcar|hablale|comunicame|quiero llamar|necesito llamar|puedes llamar|haz(?:me)? una llamada|has una llamada|telefonea)(?: por telefono)?";
         if (es(t, "(?:" + llama + "|habla|pide|abre|es una)?(?: (?:a|al|con))?(?: (?:la|las|los|el|una|un))?(?: numero de)? ?(?:emergencias?|911|9 1 1|9 11|nueve once|nueve uno uno|policia|ambulancia|bomberos)(?: urgente| ya| rapido)?")) return new Orden(EMERGENCIA, "");
@@ -74,6 +77,7 @@ public final class Comandos {
         if (es(t, "(ya )?(termine|acabe|terminamos|acabamos)( de)? (trabajar|manejar|chambear|dar vueltas|el trabajo|la chamba|mi turno)( .*)?|(quita|apaga|desactiva|sal del?|termina)( el)? modo (trabajo|manejo|auto|carro|chamba)|(ya )?no (estoy|voy) (manejando|trabajando|en el carro|en el auto)|ya (llegue|estoy en|llegamos)( a)?( mi| la)? casa")) return new Orden(TRABAJO_NO, "");
         if (es(t, "(que|cual)( es| fue| significa| paso con| quiere decir)? (ese|este|el|la|esa)? ?(error|falla)( .*)?|(que|por que) (fallo|fallaste|dio error|salio error|no (la )?(pusiste|puso|contestaste|funciono))( .*)?|que paso( ahi| con (eso|la musica|la cancion|spotify|gemini))?|que (error|falla) (es|fue|salio|dio)( .*)?")) return new Orden(QUE_FALLO, "");
 
+        if (es(t, "(vamos a|quiero|ponte a|hay que|podemos|puedes|activa( el)?|pon( el)?)? ?(modo platica|modo conversacion|platicar|platiquemos|platica|conversar|hablar|hablemos)( un rato| tantito| un poco)?( conmigo| contigo)?( un rato| tantito)?")) return new Orden(PLATICA, "");
         Orden tel = telefono(t);
         if (tel != null) return tel;
 

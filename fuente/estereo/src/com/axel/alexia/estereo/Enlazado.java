@@ -39,6 +39,10 @@ public final class Enlazado extends Service {
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
     volatile boolean oyendo, dj, remix, sinSenal, musicaAqui;
     private volatile boolean suenaAlla, sonaba;
+    volatile boolean platica;
+    volatile int fondo = 20;
+    private long fondoHasta = 0;
+    void fondo(int n) { fondo = n; fondoHasta = android.os.SystemClock.elapsedRealtime() + 2500; orden("fondo" + n); }
     /** Aqui mismo se le pregunta al audio del estereo; si suena en el telefono, lo dice el telefono. */
     boolean sonando() { if (fase == LISTO && !musicaAqui) return suenaAlla; if (modo == 0) sonaba = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive(); return sonaba; }
     volatile int modo = 0, llamada = 0, mensajes = 0, auxilio = 0;
@@ -85,7 +89,7 @@ public final class Enlazado extends Service {
     void usarSolo(boolean elegido) {
         if (elegido) { vuelta++; p(this).edit().putBoolean("solo", true).apply(); }
         if (fase == SOLO) return;
-        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; auxilio = 0; publica = "";
+        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; auxilio = 0; platica = false; publica = "";
         fase = SOLO;
     }
 
@@ -223,6 +227,7 @@ public final class Enlazado extends Service {
         int ax = auxilio;
         auxilio = j.optInt("auxilio");
         if (ax == 0 && auxilio > 0) h.post(new Runnable() { @Override public void run() { menu(); } });
+        platica = j.optBoolean("platica"); if (android.os.SystemClock.elapsedRealtime() > fondoHasta) fondo = j.optInt("fondo", 20);
         llamada = j.optInt("llamada"); mensajes = j.optInt("mensajes"); publica = j.optString("pub");
         // "haz" trae un numero: cada orden se cumple una sola vez.
         final String z = j.optString("haz");

@@ -281,6 +281,14 @@ class SpotifyWeb {
     }
 
     /** id, cancion y artista de lo que suena; null si nada. */
+    /** Volumen del aparato que suena; -1 si no se sabe o no deja cambiarlo. */
+    int volumen() throws Exception {
+        String s = pedir("GET", "/me/player", null);
+        JSONObject d = s.trim().isEmpty() ? null : new JSONObject(s).optJSONObject("device");
+        return d == null || !d.optBoolean("supports_volume", true) || d.isNull("volume_percent") ? -1 : d.optInt("volume_percent", -1);
+    }
+    void volumen(int v) throws Exception { pedir("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, v)), ""); }
+
     String[] suena() throws Exception {
         String s = pedir("GET", "/me/player/currently-playing", null);
         if (s.trim().isEmpty()) return null;

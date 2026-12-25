@@ -3,5 +3,5 @@
  "nombre": "1.7",
  "archivo": "Alexia-1.7.apk",
  "sha256": "df376a1f0d4f4b45df107943bb4303c91fb1f748279bcbf7fe17d241a54f3e93",
- "cambios": "Arregla la falla de Spotify y se conecta con la app del estéreo"
+ "cambios": "Agrega la app del estéreo"
 }

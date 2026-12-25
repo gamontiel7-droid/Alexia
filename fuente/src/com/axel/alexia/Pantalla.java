@@ -119,6 +119,11 @@ public final class Pantalla extends Activity {
             Actualizador.instalar(Pantalla.this);
         } });
         ac.addView(actualizar, alto());
+        ac.addView(boton("Actualizar el estéreo", new Runnable() { @Override public void run() {
+            if (!Voz.hayApp()) { aviso("El estéreo no está conectado, o le falta la versión 2.1"); return; }
+            Voz.actual.actualizarEstereo();
+            aviso("Mira el estéreo. Si hay versión nueva, toca Instalar ahí.");
+        } }), alto());
 
         LinearLayout no = tarjeta(l, "Nombre al que responde");
         nombreTexto = texto("", 18, TEXTO);

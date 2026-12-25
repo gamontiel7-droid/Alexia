@@ -25,6 +25,7 @@ import java.util.List;
 /** Pantalla del estereo: conectar con un boton y controles grandes. */
 public final class Principal extends Activity {
     static volatile boolean visible;
+    static volatile Principal esta;
     static volatile String pendiente = "";
     private static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -33,7 +34,8 @@ public final class Principal extends Activity {
     private Button dj, remix;
     private Orbe orbe;
     private String vista = "";
-    private int djAntes = -1, rxAntes = -1;
+    private Button actualizar;
+    private int acAntes = -1, djAntes = -1, rxAntes = -1;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -47,11 +49,12 @@ public final class Principal extends Activity {
     @Override protected void onResume() {
         super.onResume();
         visible = true;
+        esta = this;
         vista = "";
         try { Enlazado.encender(this); } catch (RuntimeException e) { /* se intenta en la vuelta */ }
         h.post(refresco);
     }
-    @Override protected void onPause() { super.onPause(); visible = false; h.removeCallbacks(refresco); }
+    @Override protected void onPause() { super.onPause(); visible = false; esta = null; h.removeCallbacks(refresco); }
 
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Enlazado e = Enlazado.actual;
@@ -62,18 +65,23 @@ public final class Principal extends Activity {
         if (v.startsWith("listo")) {
             poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.estado);
             poner(abajo, e.cancion.isEmpty() ? "Conectado a " + e.nombre : "Suena: " + e.cancion);
+            if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
             if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : NORMAL)); }
             if (rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : NORMAL)); }
             if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.aviso = ""; e.navegar(d); }
         }
+        if (actualizar != null) { poner(actualizar, Actualizador.textoBoton(Principal.this)); int c = Actualizador.hay(Principal.this) ? 1 : 0; if (c != acAntes) { acAntes = c; actualizar.setBackground(fondo(c == 1 ? 0xFFFFB703 : NORMAL)); actualizar.setTextColor(c == 1 ? OSCURO : SUAVE); } }
         h.postDelayed(this, 300);
     } };
 
     private void poner(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
+    private Button nuevoActualizar() { acAntes = -1; actualizar = boton("", NORMAL, SUAVE, 18, new Runnable() { @Override public void run() { Actualizador.todo(Principal.this); } }); return actualizar; }
+
     private void pintar(final Enlazado e, String v) {
         raiz.removeAllViews();
+        actualizar = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
         if (v.startsWith("elegir")) {
@@ -99,6 +107,7 @@ public final class Principal extends Activity {
         raiz.addView(texto(nada ? "Revisa que los dos estén en la misma red WiFi y que Alexia esté encendida." : "Los dos deben estar en la misma red WiFi.", 22, SUAVE));
         raiz.addView(boton("Conectar al teléfono", AZUL, OSCURO, 34, new Runnable() { @Override public void run() { if (e == null) Enlazado.encender(Principal.this); else e.conectar(Enlazado.p(Principal.this).getString("siempre", "")); } }), new LinearLayout.LayoutParams(-1, 0, 2));
         raiz.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { /* sin esa pantalla */ } } }), fila());
+        raiz.addView(nuevoActualizar(), fila());
     }
 
     /** Circulo al centro, musica abajo, botones chicos a la derecha y volumen pegado a la orilla. Mismas medidas que estereo.html. */
@@ -118,6 +127,7 @@ public final class Principal extends Activity {
         en(f, abajo, 12 * u, 190 * u, 330 * u, 90 * u);
         Button tel = boton("Teléfono", NORMAL, SUAVE, 0, new Runnable() { @Override public void run() { Enlazado.p(Principal.this).edit().remove("siempre").apply(); e.conectar(""); } });
         px(tel, 18 * u); en(f, tel, 8 * u, 8 * u, 130 * u, 48 * u);
+        Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); en(f, ac, 146 * u, 8 * u, 180 * u, 48 * u);
         if (!Enlazado.puede(this)) {
             Button per = boton("Dar permiso para abrir mapas solos", 0xFFFFB703, OSCURO, 0, new Runnable() { @Override public void run() {
                 try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException x) { e.aviso = "Este estéreo no tiene esa opción"; }

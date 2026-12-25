@@ -170,6 +170,7 @@ public final class Enlazado extends Service {
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");
         else if (z.equals("menu")) menu();
+        else if (z.equals("actualiza")) { menu(); h.postDelayed(new Runnable() { @Override public void run() { Actualizador.todo(Principal.visible && Principal.esta != null ? Principal.esta : Enlazado.this); } }, 1500); }
         else if (z.equals("sube") || z.equals("baja")) volumen(z.equals("sube"));
     }
 
@@ -206,6 +207,7 @@ public final class Enlazado extends Service {
 
     // ---------- Circulo flotante sobre Waze y las demas apps ----------
     private Orbe bolita;
+    private long otraBusqueda = 0;
 
     /** Con el menu tapado por otra app queda un circulo chico: un toque regresa al menu, dejarlo apretado es hablar. */
     void bolita(boolean si) {
@@ -250,6 +252,7 @@ public final class Enlazado extends Service {
         try { w.addView(o, l); bolita = o; } catch (RuntimeException e) { /* sin permiso */ }
     }
     private final Runnable cuidar = new Runnable() { @Override public void run() {
+        if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         bolita(!Principal.visible);
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);

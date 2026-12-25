@@ -1246,6 +1246,7 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile String haz = "";
     private volatile long hazHora = 0, hazn = 0;
     private void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
+    void actualizarEstereo() { hazEnEstereo("actualiza"); }
     private boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
 
     void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }

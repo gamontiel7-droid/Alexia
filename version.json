@@ -1,7 +1,7 @@
 {
- "codigo": 17,
- "nombre": "2.6",
- "archivo": "Alexia-2.6.apk",
- "sha256": "b689f29c6b9c7496296b22134930163e54ed887b272f51cded89adf838d2c1ab",
- "cambios": "Waze, Google Maps y Spotify se abren en el estéreo, y ruta directa"
+ "codigo": 18,
+ "nombre": "2.7",
+ "archivo": "Alexia-2.7.apk",
+ "sha256": "ebaa0fc6ae2b095c1964b29fa34a1054e48f7d7cdb7a2f4288bbe93738cc53ec",
+ "cambios": "Actualización automática del estéreo"
 }

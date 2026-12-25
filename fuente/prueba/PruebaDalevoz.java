@@ -11,6 +11,8 @@ public class PruebaDalevoz {
         ver("rechaza basura", falla("hola").startsWith("Ese no es"));
         String otro = "MM1." + Base64.getUrlEncoder().withoutPadding().encodeToString("{\"url\":\"https://mala.example/api\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaa\"}".getBytes());
         ver("rechaza otra direccion", falla(otro).equals("Ese código no es de tu Dalevoz"));
+        ver("reconoce el tope", Dalevoz.sinSaldo("Se acabaron las voces gratis de hoy. Vuelven") && !Dalevoz.sinSaldo("No hay conexión") && !Dalevoz.sinSaldo(null));
+        ver("renueva a las 6 pm de Mexico", Dalevoz.renueva(1798225680000L) == 1798243200000L);
         File c = new File(a[2]);
         Dalevoz d = new Dalevoz(c, k, a[0]);
         List<Dalevoz.Una> l = d.voces();

@@ -1,7 +1,7 @@
 {
- "codigo": 20,
- "nombre": "2.9",
- "archivo": "Alexia-2.9.apk",
- "sha256": "5f087c36c555959c2005ca0cb6c301350e6ac17f5d405a11b1536b3d77dfb29d",
- "cambios": "Direcciones por Bluetooth: permiso las primeras 2 veces"
+ "codigo": 21,
+ "nombre": "2.10",
+ "archivo": "Alexia-2.10.apk",
+ "sha256": "1d1dcb79f0f6bf7f352b2062788e37aaad79bee2ac6e087ecd978cd75e35f362",
+ "cambios": "Voces propias sin tope y sin internet"
 }

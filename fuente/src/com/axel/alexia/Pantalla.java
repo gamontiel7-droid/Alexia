@@ -398,7 +398,7 @@ public final class Pantalla extends Activity {
     private void pintarVoz() {
         android.content.SharedPreferences p = Datos.p(this);
         boolean con = !p.getString("dalevoz", "").isEmpty();
-        vozTexto.setText("Ahora: " + (p.getString("voz_id", "").isEmpty() ? "voz del teléfono" : p.getString("voz_nombre", "")) + "\n" + (con ? "Dalevoz conectada. Dalevoz hace la voz; si no hay internet, contesto con la del teléfono." : "Conecta Dalevoz para tener más voces."));
+        vozTexto.setText("Ahora: " + (p.getString("voz_id", "").isEmpty() ? "propia" + (p.getString("voz_tel_nombre", "").isEmpty() ? "" : " (" + p.getString("voz_tel_nombre", "") + ")") : p.getString("voz_nombre", "")) + "\n" + (con ? "Las propias no tienen tope. Si Dalevoz se queda sin las gratis del día, contesto con la propia." : "Las propias no usan internet ni tienen tope."));
     }
 
     private void probarVoz() {
@@ -450,12 +450,50 @@ public final class Pantalla extends Activity {
             try {
                 Datos.p(Pantalla.this).edit().putString("dalevoz", Dalevoz.clave(e.getText().toString())).apply();
                 d.dismiss();
-                elegirVoz();
+                elegirDeDalevoz();
             } catch (Dalevoz.Falla x) { aviso(x.getMessage()); }
         } });
     }
 
     private void elegirVoz() {
+        lista("¿Cuáles voces quieres ver?", new String[]{"Propias de Alexia\nSin internet y sin tope", "De Dalevoz\nCon tope gratis por día"}, new Elegido() { @Override public void es(int w) { if (w == 0) elegirPropia(); else elegirDeDalevoz(); } });
+    }
+
+    private void elegirPropia() {
+        if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
+        final List<android.speech.tts.Voice> l = Voz.actual.vocesPropias();
+        final java.util.LinkedHashMap<String, List<android.speech.tts.Voice>> g = new java.util.LinkedHashMap<String, List<android.speech.tts.Voice>>();
+        for (android.speech.tts.Voice v : l) {
+            String c = v.getLocale().getCountry().equals("US") ? "Latino (Estados Unidos)" : v.getLocale().getCountry().isEmpty() ? "Español" : Dalevoz.lugar("es-" + v.getLocale().getCountry());
+            if (!g.containsKey(c)) g.put(c, new ArrayList<android.speech.tts.Voice>());
+            g.get(c).add(v);
+        }
+        final String[] n = g.keySet().toArray(new String[0]), t = new String[n.length + 1];
+        for (int i = 0; i < n.length; i++) t[i] = n[i] + " (" + g.get(n[i]).size() + ")";
+        t[n.length] = "Bajar más voces";
+        lista("Voces propias", t, new Elegido() { @Override public void es(int w) {
+            if (w == n.length) {
+                aviso("Entra a Español e instala las voces que quieras. Luego regresa aquí.");
+                try { startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+                catch (RuntimeException e) { ir(new Intent("com.android.settings.TTS_SETTINGS")); }
+                return;
+            }
+            probarPropias(n[w], g.get(n[w]));
+        } });
+    }
+
+    /** Al tocar una se escucha y queda puesta; la lista sigue abierta para comparar. */
+    private void probarPropias(final String lugar, final List<android.speech.tts.Voice> l) {
+        String[] n = new String[l.size()];
+        int ya = -1;
+        for (int i = 0; i < n.length; i++) { n[i] = "Voz " + (i + 1); if (l.get(i).getName().equals(Datos.p(this).getString("voz_tel", "")) && Datos.p(this).getString("voz_id", "").isEmpty()) ya = i; }
+        new AlertDialog.Builder(this).setTitle(lugar + ": toca para escuchar").setSingleChoiceItems(n, ya, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+            Datos.p(Pantalla.this).edit().putString("voz_tel", l.get(w).getName()).putString("voz_tel_nombre", "Voz " + (w + 1) + ", " + lugar).apply();
+            ponerVoz(null);
+        } }).setPositiveButton("Listo", null).show();
+    }
+
+    private void elegirDeDalevoz() {
         final String k = Datos.p(this).getString("dalevoz", "");
         if (k.isEmpty()) { conectarDalevoz(""); return; }
         aviso("Buscando tus voces…");
@@ -474,8 +512,8 @@ public final class Pantalla extends Activity {
 
     private void elegirSexo(final List<Dalevoz.Una> l) {
         final String[] s = {"F", "M", "", "tel"};
-        lista("¿Qué voz quieres?", new String[]{"Mujer", "Hombre", "Ver todas", "Voz del teléfono"}, new Elegido() { @Override public void es(int w) {
-            if (s[w].equals("tel")) { ponerVoz(null); return; }
+        lista("¿Qué voz quieres?", new String[]{"Mujer", "Hombre", "Ver todas", "Mejor una voz propia"}, new Elegido() { @Override public void es(int w) {
+            if (s[w].equals("tel")) { elegirPropia(); return; }
             List<Dalevoz.Una> r = new java.util.ArrayList<Dalevoz.Una>();
             for (Dalevoz.Una u : l) if (s[w].isEmpty() || u.sexo.equals(s[w])) r.add(u);
             elegirPais(r);

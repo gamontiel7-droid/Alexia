@@ -128,6 +128,10 @@ final class Dalevoz {
         return r;
     }
 
+    static boolean sinSaldo(String mensaje) { return mensaje != null && mensaje.contains("voces gratis de hoy"); }
+    /** El tope gratis de Cloudflare se renueva a las 0:00 UTC, las 6 de la tarde en Mexico. */
+    static long renueva(long ahora) { return (ahora / 86400000L + 1) * 86400000L; }
+
     /** "es-MX" se lee "México". */
     static String lugar(String loc) {
         if (loc.equals("es-419")) return "Latinoamérica";

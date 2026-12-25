@@ -781,7 +781,7 @@ public final class Voz extends Service implements Control.Dueno {
             Dalevoz dv = voz.isEmpty() ? null : dalevoz();
             File g = dv == null ? null : dv.guardado("Dame un momento", voz);
             if (g != null) sonar(g, "", -1);
-            else if (dv == null && ttsListo) { tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno"); }
+            else if (dv == null && ttsListo) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno"); }
         } }, 2500);
         red.execute(new Runnable() { @Override public void run() {
             final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
@@ -1217,7 +1217,7 @@ public final class Voz extends Service implements Control.Dueno {
         turno++;
         contesto = t;
         final String voz = Datos.p(this).getString("voz_id", "");
-        final Dalevoz dv = voz.isEmpty() || SystemClock.elapsedRealtime() < sinDalevoz ? null : dalevoz();
+        final Dalevoz dv = voz.isEmpty() ? null : dalevoz();
         if (t.isEmpty() || (!ttsListo && dv == null)) { descansar(despues); return; }
         estado = HABLANDO;
         alTerminar = despues;
@@ -1234,8 +1234,30 @@ public final class Voz extends Service implements Control.Dueno {
     private float tonoVoz() { return (float) Math.pow(2, Datos.p(this).getInt("voz_tono", 0) / 12.0); }
     private float ritmo() { return Datos.p(this).getInt("voz_ritmo", 100) / 100f; }
 
+    /** Voces en español guardadas en el telefono: no usan internet ni tienen tope. */
+    java.util.List<android.speech.tts.Voice> vocesPropias() {
+        java.util.List<android.speech.tts.Voice> r = new ArrayList<android.speech.tts.Voice>();
+        if (!ttsListo) return r;
+        try {
+            java.util.Set<android.speech.tts.Voice> l = tts.getVoices();
+            if (l != null) for (android.speech.tts.Voice v : l)
+                if (v != null && v.getLocale() != null && v.getLocale().getLanguage().equals("es") && !v.isNetworkConnectionRequired()
+                        && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) r.add(v);
+        } catch (RuntimeException e) { /* este motor no da lista */ }
+        java.util.Collections.sort(r, new java.util.Comparator<android.speech.tts.Voice>() { @Override public int compare(android.speech.tts.Voice a, android.speech.tts.Voice b) { return a.getName().compareTo(b.getName()); } });
+        return r;
+    }
+    private String vozPuesta = "";
+    private void vozPropia() {
+        String n = Datos.p(this).getString("voz_tel", "");
+        if (n.equals(vozPuesta)) return;
+        if (n.isEmpty()) { android.speech.tts.Voice d = tts.getDefaultVoice(); if (tts.setLanguage(new Locale("es", "MX")) < 0 && tts.setLanguage(new Locale("es", "US")) < 0 && d != null) tts.setVoice(d); vozPuesta = n; return; }
+        for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(n)) { tts.setVoice(v); vozPuesta = n; return; }
+    }
+
     private void delTelefono(String t, int f) {
         if (ttsListo) {
+            vozPropia();
             tts.setPitch(tonoVoz());
             tts.setSpeechRate(1.05f * ritmo());
             if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "f" + f) == TextToSpeech.SUCCESS) return;
@@ -1252,6 +1274,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void deDalevoz(final Dalevoz dv, final String t, final String voz, final int f) {
         File g = dv.guardado(t, voz);
         if (g != null) { sonar(g, t, f); return; }
+        if (SystemClock.elapsedRealtime() < sinDalevoz || System.currentTimeMillis() < Datos.p(this).getLong("dv_sin_saldo", 0)) { delTelefono(t, f); return; }
         final boolean mia = Datos.p(this).getBoolean("voz_mia", false);
         final boolean[] ya = {false};
         voces.execute(new Runnable() { @Override public void run() {
@@ -1262,7 +1285,8 @@ public final class Voz extends Service implements Control.Dueno {
             final String mal = m;
             h.post(new Runnable() { @Override public void run() {
                 if (cerrado) return;
-                if (mal != null) { aviso = mal.replaceAll("\\.$", "") + ". Uso la voz del teléfono."; sinDalevoz = SystemClock.elapsedRealtime() + 120000; }
+                if (Dalevoz.sinSaldo(mal)) Datos.p(Voz.this).edit().putLong("dv_sin_saldo", Dalevoz.renueva(System.currentTimeMillis())).apply(); // hasta entonces habla con la propia, sin avisar cada vez
+                else if (mal != null) { aviso = mal.replaceAll("\\.$", "") + ". Uso la voz del teléfono."; sinDalevoz = SystemClock.elapsedRealtime() + 120000; }
                 if (ya[0] || f != frase || estado != HABLANDO) return;
                 ya[0] = true;
                 if (audio != null) sonar(audio, t, f); else delTelefono(t, f);
@@ -1325,6 +1349,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (estado == OYENDO) return;
         sinDalevoz = 0;
         aviso = "";
+        if (!Datos.p(this).getString("voz_id", "").isEmpty() && System.currentTimeMillis() < Datos.p(this).getLong("dv_sin_saldo", 0)) aviso = "Dalevoz vuelve a las 6 de la tarde. Mientras, uso mi voz propia.";
         decir("Hola, soy tu asistente. Así se escucha mi voz.", null, false);
         final Dalevoz dv = dalevoz();
         final String voz = Datos.p(this).getString("voz_id", "");

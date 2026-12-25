@@ -41,6 +41,23 @@ final class Enlace {
         return a == null ? new ArrayList<BluetoothDevice>() : new ArrayList<BluetoothDevice>(a.getBondedDevices());
     }
 
+    static final String NOMBRE = "Alexia Bluetooth";
+
+    static boolean permisoAnuncio(Context c) {
+        return permiso(c) && (Build.VERSION.SDK_INT < 31 || c.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED);
+    }
+    static boolean encendido(Context c) { return radio(c) != null; }
+    /** Nombre con el que los demas ven este telefono por Bluetooth. */
+    static String miNombre(Context c) { BluetoothAdapter a = radio(c); String n = a == null ? null : a.getName(); return n == null ? "" : n; }
+    static boolean ponerNombre(Context c, String n) { BluetoothAdapter a = radio(c); return a != null && a.setName(n); }
+
+    /** El telefono que se llama Alexia Bluetooth, si hay uno solo emparejado. */
+    static String central(Context c) {
+        String r = "";
+        for (BluetoothDevice d : telefonos(c)) if (NOMBRE.equals(d.getName())) { if (!r.isEmpty()) return ""; r = d.getAddress(); }
+        return r;
+    }
+
     /** Solo telefonos emparejados: ni el estereo ni audifonos. */
     static List<BluetoothDevice> telefonos(Context c) {
         List<BluetoothDevice> r = new ArrayList<BluetoothDevice>();

@@ -40,6 +40,7 @@ public final class Recibir extends Activity {
                 destino = z;
                 String a = Datos.p(Recibir.this).getString("mandar_a", "");
                 if (Intent.ACTION_VIEW.equals(i.getAction())) a = "aqui";
+                if (a.isEmpty() && !Voz.hayEstereo()) a = Enlace.central(Recibir.this);
                 if (a.isEmpty() || (a.equals("estereo") && !Voz.hayEstereo())) preguntar(); else enviar(a);
             } });
         } }).start();
@@ -59,7 +60,7 @@ public final class Recibir extends Activity {
                 if (c.equals("permiso")) requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, 8);
                 else if (c.equals("bluetooth")) {
                     try { startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (RuntimeException e) { /* sin esa pantalla */ }
-                    fin("Empareja los dos teléfonos y comparte otra vez");
+                    fin("Empareja con “Alexia Bluetooth” y comparte otra vez");
                 } else enviar(c);
             } }).setOnCancelListener(new DialogInterface.OnCancelListener() { @Override public void onCancel(DialogInterface x) { finish(); } }).show();
     }

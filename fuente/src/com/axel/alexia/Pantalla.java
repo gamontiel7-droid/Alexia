@@ -49,7 +49,7 @@ public final class Pantalla extends Activity {
     private LinearLayout pendientes;
     private Button actualizar;
     private TextView version, spotify;
-    private Button mandarA;
+    private Button mandarA, central;
     private String pendientesAntes = null;
     private boolean encenderAlVolver;
 
@@ -128,6 +128,9 @@ public final class Pantalla extends Activity {
         di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y elige a dónde mandarla. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
         di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));
         di.addView(interruptor("Las que lleguen, abrirlas en el estéreo", "llegan_estereo", false));
+        central = boton("", new Runnable() { @Override public void run() { hacerCentral(); } });
+        di.addView(central, alto());
+        di.addView(boton("Emparejar con otro teléfono", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); } }), alto());
         mandarA = boton("", new Runnable() { @Override public void run() { elegirTelefono(); } });
         di.addView(mandarA, alto());
 
@@ -240,11 +243,33 @@ public final class Pantalla extends Activity {
     private static ServerSocket espera;
     private String preguntado = "";
 
+    /** Este telefono recibe las direcciones: se anuncia como Alexia Bluetooth por 5 minutos. */
+    private void hacerCentral() {
+        if (!Enlace.permisoAnuncio(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}, 10); return; }
+        if (!Enlace.encendido(this)) { aviso("Primero enciende el Bluetooth"); return; }
+        final boolean ya = Enlace.NOMBRE.equals(Enlace.miNombre(this));
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("Recibir como Alexia Bluetooth")
+            .setMessage("Este teléfono se verá con ese nombre por Bluetooth, también en tu estéreo. Durante 5 minutos otros podrán encontrarlo; acepta solo tus teléfonos.")
+            .setPositiveButton(ya ? "Que me encuentren" : "Activar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface x, int w) {
+                if (!ya) {
+                    Datos.p(Pantalla.this).edit().putString("bt_antes", Enlace.miNombre(Pantalla.this)).apply();
+                    if (!Enlace.ponerNombre(Pantalla.this, Enlace.NOMBRE)) { aviso("Tu teléfono no dejó cambiar el nombre. Cámbialo en Ajustes > Bluetooth."); return; }
+                }
+                Datos.p(Pantalla.this).edit().putBoolean("recibir", true).apply();
+                ir(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(android.bluetooth.BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300));
+            } }).setNeutralButton("Cerrar", null);
+        if (ya) d.setNegativeButton("Volver a mi nombre", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface x, int w) {
+            String n = Datos.p(Pantalla.this).getString("bt_antes", "");
+            Enlace.ponerNombre(Pantalla.this, n.isEmpty() ? Build.MODEL : n);
+        } });
+        d.show();
+    }
+
     private void elegirTelefono() {
         if (!Enlace.permiso(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 8); return; }
         final List<android.bluetooth.BluetoothDevice> l = Enlace.telefonos(this);
         final String[] n = new String[l.size() + 3], k = new String[n.length];
-        n[0] = "Preguntar cada vez"; k[0] = "";
+        n[0] = "A Alexia Bluetooth; si no está, preguntar"; k[0] = "";
         n[1] = "Siempre en este teléfono"; k[1] = "aqui";
         n[2] = "Siempre al estéreo"; k[2] = "estereo";
         for (int i = 0; i < l.size(); i++) { n[i + 3] = "Siempre a " + Enlace.nombre(l.get(i)); k[i + 3] = l.get(i).getAddress(); }
@@ -278,6 +303,7 @@ public final class Pantalla extends Activity {
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
+        if (c == 10) { if (Enlace.permisoAnuncio(this)) hacerCentral(); else aviso("Sin ese permiso no me pueden encontrar"); return; }
         if (c == 9) { if (!Enlace.permiso(this)) aviso("Sin ese permiso no puedo recibir direcciones"); return; }
         if (c == 8) { if (Enlace.permiso(this)) elegirTelefono(); else aviso("Sin ese permiso no puedo pasar direcciones"); return; }
         if (tiene(Manifest.permission.RECORD_AUDIO)) { if (visible) encender(); else encenderAlVolver = true; }
@@ -311,8 +337,10 @@ public final class Pantalla extends Activity {
         String sf = Datos.p(Pantalla.this).getString("sp_falla", "");
         if (!sf.isEmpty()) st += "\nÚltimo problema: " + sf;
         if (!st.contentEquals(spotify.getText())) spotify.setText(st);
+        String ct = Enlace.NOMBRE.equals(Enlace.miNombre(Pantalla.this)) ? "Este recibe como “Alexia Bluetooth”" : "Hacer que este reciba las direcciones";
+        if (!ct.contentEquals(central.getText())) central.setText(ct);
         String mn = Datos.p(Pantalla.this).getString("mandar_nombre", "");
-        String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Preguntar cada vez" : mn;
+        String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Mandar: a Alexia Bluetooth, o preguntar" : mn;
         if (!mt.contentEquals(mandarA.getText())) mandarA.setText(mt);
         List<String> ds = Datos.direcciones();
         StringBuilder sb = new StringBuilder();

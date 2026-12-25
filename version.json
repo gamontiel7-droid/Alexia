@@ -1,7 +1,7 @@
 {
- "codigo": 8,
- "nombre": "1.7",
- "archivo": "Alexia-1.7.apk",
- "sha256": "df376a1f0d4f4b45df107943bb4303c91fb1f748279bcbf7fe17d241a54f3e93",
- "cambios": "Agrega la app del estéreo"
+ "codigo": 9,
+ "nombre": "1.8",
+ "archivo": "Alexia-1.8.apk",
+ "sha256": "410f7ea7354f086bd3526646b8054bbdb7b747fe4396179c66f6ef733ebcf9ef",
+ "cambios": "Un teléfono puede recibir direcciones como Alexia Bluetooth"
 }

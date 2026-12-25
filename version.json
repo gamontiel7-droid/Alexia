@@ -1,7 +1,7 @@
 {
- "codigo": 28,
- "nombre": "2.17",
- "archivo": "Alexia-2.17.apk",
- "sha256": "af9098257eccd679384511ee332b6d29e4dcd6e2044267c3a64853fdc21f1c09",
- "cambios": "X para quitar el círculo flotante, activar y desactivar por teléfono y ver en cuál está activa"
+ "codigo": 29,
+ "nombre": "2.18",
+ "archivo": "Alexia-2.18.apk",
+ "sha256": "a9ba9a10f7a595e7728120c07d00845d98ae14b1a596b43400a89382178f1941",
+ "cambios": "Botón de teclado para escribirle a Alexia y que conteste solo con letras"
 }

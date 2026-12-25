@@ -3,5 +3,5 @@
  "nombre": "2.9",
  "archivo": "Estereo-2.9.apk",
  "sha256": "dc83ec122f62c6b618054e3332f2872d791240217c12cdc6ddc0fbffdbea0df1",
- "cambios": "X para quitar el círculo flotante, activar y desactivar por teléfono y ver en cuál está activa"
+ "cambios": "Botón de teclado para escribirle a Alexia y que conteste solo con letras"
 }

@@ -674,6 +674,7 @@ public final class Voz extends Service implements Control.Dueno {
         seguirVivo = false;
         if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
+        mudo = false; // le hablo: ya puede contestar con voz
         dicho = "";
         estado = OYENDO;
         intentos = 0;
@@ -776,10 +777,35 @@ public final class Voz extends Service implements Control.Dueno {
         descansar(null);
     }
 
+    // ---------- Por escrito: contesta con letras, sin voz ni tonos ----------
+    /** Queda en silencio desde que se escribe hasta que se le vuelve a hablar. */
+    volatile boolean mudo;
+    private final List<String[]> charla = new ArrayList<String[]>(); // solo en memoria
+    volatile int charlaVez = 0;
+    List<String[]> charla() { synchronized (charla) { return new ArrayList<String[]>(charla); } }
+    private void apuntar(boolean mio, String t) {
+        if (t == null || t.trim().isEmpty()) return;
+        synchronized (charla) { charla.add(new String[]{mio ? "yo" : "ella", t.trim()}); while (charla.size() > 40) charla.remove(0); }
+        charlaVez++;
+    }
+    void escribir(String texto) {
+        if (cerrado) return;
+        if (estado != ESPERA) cancelar();
+        mudo = true;
+        aviso = "";
+        procesar(texto);
+        final int n = charlaVez;
+        h.postDelayed(new Runnable() { @Override public void run() {
+            // Lo que se hace sin decir nada, como pausa o siguiente, tambien se confirma.
+            if (!cerrado && mudo && charlaVez == n && estado == ESPERA && !aux.pidiendo()) apuntar(false, aviso.isEmpty() ? "De acuerdo." : aviso);
+        } }, 1100);
+    }
+
     // ---------- Hacer la orden ----------
 
     void procesar(String texto) {
         if (aux.oye(texto)) { dicho = ""; callado(); return; }
+        if (mudo) apuntar(true, texto); // despues de revisar la frase de emergencia, que nunca se apunta
         turno++;
         dicho = texto;
         aviso = "";
@@ -790,6 +816,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (platica > 0 && Comandos.despide(texto)) { acabarPlatica(); decir("Aquí estoy.", null, false); return; }
         if (o.tipo.equals(Comandos.PLATICA)) {
             if (!conGemini()) { decir("Para platicar, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+            if (mudo) { decir("Aquí te leo. Escríbeme lo que quieras.", null, false); return; }
             platica = 2;
             bajarAlla();
             aplicarFondo();
@@ -989,9 +1016,9 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
-            if (mio != turno || estado != PENSANDO) return;
+            if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
             Dalevoz dv = voz.isEmpty() ? null : dalevoz();
             File g = dv == null ? null : dv.guardado("Dame un momento", voz);
@@ -1017,7 +1044,7 @@ public final class Voz extends Service implements Control.Dueno {
                 else if (r.accion.equals("seguir")) a = tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
                 boolean seguir = a == null && r.accion.equals("nada");
                 if (seguir && r.decir.isEmpty() && platica == 2) { estado = ESPERA; activar(); return; } // hablaba con alguien mas
-                if (seguir && platica == 0 && Datos.p(Voz.this).getBoolean("seguir_platica", true)) platica = 1;
+                if (seguir && !mudo && platica == 0 && Datos.p(Voz.this).getBoolean("seguir_platica", true)) platica = 1;
                 decir(r.decir, a, !r.decir.isEmpty() && (r.esperar && a == null || seguir && platica > 0));
             } });
         } });
@@ -1487,6 +1514,15 @@ public final class Voz extends Service implements Control.Dueno {
         callar();
         turno++;
         contesto = t;
+        if (mudo) {
+            apuntar(false, t);
+            if (!oirDespues) { descansar(despues); return; }
+            // Hizo una pregunta: se espera la respuesta por escrito, sin abrir el microfono.
+            estado = ESPERA;
+            soltarFoco();
+            arrancarOido();
+            return;
+        }
         final String voz = Datos.p(this).getString("voz_id", "");
         final Dalevoz dv = voz.isEmpty() ? null : dalevoz();
         if (t.isEmpty() || (!ttsListo && dv == null)) { descansar(despues); return; }
@@ -1654,6 +1690,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; } }
 
     private void tono(int cual) {
+        if (mudo) return;
         try {
             final ToneGenerator g = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
             g.startTone(cual, 180);
@@ -1748,7 +1785,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (o.equals("hablar")) activar();
             else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
             else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));
-            else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }
+            else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); mudo = false; if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }
             else if (o.equals("sube")) volumen(1);
             else if (o.equals("baja")) volumen(-1);
             else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();

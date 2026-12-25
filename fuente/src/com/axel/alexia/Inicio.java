@@ -19,6 +19,9 @@ import android.widget.TextView;
 /** La pantalla del telefono: el mismo circulo y fondo del estereo, con lo minimo a la vista. */
 final class Inicio extends FrameLayout {
     private static final int VIDRIO = 0xBD16284E, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, MORADO = 0xFF6C3BD1, AMBAR = 0xFFFFB703;
+    /** Teclado: las teclas van al reves para que queden vacias. */
+    private static final float[][] TECLADO = {{3, 11, 45, 11, 45, 38, 3, 38}, {8, 16, 8, 21, 13, 21, 13, 16}, {17, 16, 17, 21, 22, 21, 22, 16}, {26, 16, 26, 21, 31, 21, 31, 16}, {35, 16, 35, 21, 40, 21, 40, 16},
+            {8, 24, 8, 29, 13, 29, 13, 24}, {17, 24, 17, 29, 22, 29, 22, 24}, {26, 24, 26, 29, 31, 29, 31, 24}, {35, 24, 35, 29, 40, 29, 40, 24}, {14, 32, 14, 35, 34, 35, 34, 32}};
     private final Pantalla p;
     private int W, H;
     private float u;
@@ -68,6 +71,8 @@ final class Inicio extends FrameLayout {
         donde.setSingleLine(true); en(this, donde, W - 200 * u, y0 + 10 * u, 130 * u, 50 * u);
         engrane = new Simbolo(p, rueda()); engrane.setBackground(fondo(VIDRIO)); engrane.setContentDescription("Ajustes"); engrane.setOnClickListener(toque(new Runnable() { @Override public void run() { p.verAjustes(true); } }));
         en(this, engrane, W - 62 * u, y0 + 10 * u, 50 * u, 50 * u);
+        Simbolo te = new Simbolo(p, TECLADO); te.setBackground(fondo(VIDRIO)); te.setContentDescription("Escribirle a Alexia"); te.setOnClickListener(toque(new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.escribir(true); } }));
+        en(this, te, W - 62 * u, y0 + 68 * u, 50 * u, 50 * u);
         marca = new View(p); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(AMBAR); marca.setBackground(mg); marca.setVisibility(GONE);
         en(this, marca, W - 20 * u, y0 + 8 * u, 13 * u, 13 * u);
         float bajo = H - abajo();

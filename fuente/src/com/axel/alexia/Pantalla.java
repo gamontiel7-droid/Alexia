@@ -44,6 +44,9 @@ public final class Pantalla extends Piezas {
     static volatile boolean visible;
     private final Handler h = new Handler(Looper.getMainLooper());
     private Inicio inicio;
+    private Escribir escribir;
+    void escribir(boolean si) { escribir.setVisibility(si ? View.VISIBLE : View.GONE); inicio.setVisibility(si ? View.GONE : View.VISIBLE); if (si) escribir.abrir(); else escribir.cerrar(); }
+    void avisar(String s) { aviso(s); }
     private long otroVecino = 0;
     private ScrollView hoja;
     private TextView estereo;
@@ -57,7 +60,7 @@ public final class Pantalla extends Piezas {
     private boolean encenderAlVolver;
 
     void verAjustes(boolean si) { hoja.setVisibility(si ? View.VISIBLE : View.GONE); inicio.setVisibility(si ? View.GONE : View.VISIBLE); if (si) hoja.scrollTo(0, 0); }
-    @Override public void onBackPressed() { if (hoja.getVisibility() == View.VISIBLE) verAjustes(false); else if (!inicio.cerrarMenu()) moveTaskToBack(true); }
+    @Override public void onBackPressed() { if (escribir.getVisibility() == View.VISIBLE) escribir(false); else if (hoja.getVisibility() == View.VISIBLE) verAjustes(false); else if (!inicio.cerrarMenu()) moveTaskToBack(true); }
     void apagar() {
         Datos.p(this).edit().putBoolean("encendida", false).apply();
         // Con una emergencia activa solo parece apagada: el mapa sigue hasta desactivarla en Seguridad.
@@ -87,6 +90,9 @@ public final class Pantalla extends Piezas {
         todo.addView(inicio, new android.widget.FrameLayout.LayoutParams(-1, -1));
         todo.addView(sc, new android.widget.FrameLayout.LayoutParams(-1, -1));
         sc.setVisibility(View.GONE);
+        escribir = new Escribir(this);
+        escribir.setVisibility(View.GONE);
+        todo.addView(escribir, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(todo);
 
         TextView t = texto("Ajustes de Alexia", 28, TEXTO);
@@ -711,6 +717,7 @@ public final class Pantalla extends Piezas {
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Voz v = Voz.actual;
         if (hoja.getVisibility() != View.VISIBLE && android.os.SystemClock.elapsedRealtime() > otroVecino) { otroVecino = android.os.SystemClock.elapsedRealtime() + 5000; Vecinos.buscar(Pantalla.this); }
+        if (escribir.getVisibility() == View.VISIBLE) escribir.vuelta(v);
         inicio.vuelta(v, pendientes.getVisibility() == View.VISIBLE);
         if (v != null && v.pidiendo() && !v.pideId.equals(preguntado)) {
             preguntado = v.pideId;

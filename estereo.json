@@ -1,7 +1,7 @@
 {
- "codigo": 8,
- "nombre": "2.5",
- "archivo": "Estereo-2.5.apk",
- "sha256": "0675d07c0412d0dd4100e9af5f692f4a74f7949b42d47b94f4b1d449c5532200",
- "cambios": "Llamadas con contactos y teclado, WhatsApp leído y dictado, círculo más grande que respira, modo noche y botón de salir que se acomoda"
+ "codigo": 9,
+ "nombre": "2.6",
+ "archivo": "Estereo-2.6.apk",
+ "sha256": "c8190492842a90427b6afb5f785124550a90c17df25927007994a8cc596047e2",
+ "cambios": "Pantalla nueva con el círculo en el teléfono, pantalla dividida con Waze y sistema de emergencia"
 }

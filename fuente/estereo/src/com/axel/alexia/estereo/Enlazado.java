@@ -38,10 +38,11 @@ public final class Enlazado extends Service {
     volatile int fase = BUSCANDO;
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
     volatile boolean oyendo, dj, remix, sinSenal, musicaAqui;
-    volatile int modo = 0, llamada = 0, mensajes = 0;
+    volatile int modo = 0, llamada = 0, mensajes = 0, auxilio = 0;
     private volatile String publica = "";
     volatile boolean buscando;
     private Solo solo;
+    private Mitad mitad;
     private long hazn = 0;
     volatile List<Red.Telefono> telefonos = new ArrayList<Red.Telefono>();
     private volatile String direccion = "", llave = "", id = "";
@@ -59,10 +60,10 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); regresar(); h.post(cuidar); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
-    @Override public void onDestroy() { vuelta++; actual = null; h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -81,7 +82,7 @@ public final class Enlazado extends Service {
     void usarSolo(boolean elegido) {
         if (elegido) { vuelta++; p(this).edit().putBoolean("solo", true).apply(); }
         if (fase == SOLO) return;
-        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; publica = "";
+        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; auxilio = 0; publica = "";
         fase = SOLO;
     }
 
@@ -180,7 +181,7 @@ public final class Enlazado extends Service {
                     if (mia != vuelta) return;
                     if (x != null && !x.id.equals(t.id)) { t = x; nombre = t.nombre; direccion = t.direccion; id = t.id; llave = p(this).getString("llave_" + t.id, ""); hazn = 0; abierto = ""; continue; }
                 }
-                Thread.sleep(oyendo || modo != 0 ? 600 : 1000);
+                Thread.sleep(oyendo || modo != 0 || auxilio > 0 ? 500 : 1000);
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
                 sinSenal = true;
@@ -216,6 +217,9 @@ public final class Enlazado extends Service {
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
         modo = j.optInt("modo", oyendo ? 1 : 0);
         musicaAqui = j.optBoolean("musica_aqui");
+        int ax = auxilio;
+        auxilio = j.optInt("auxilio");
+        if (ax == 0 && auxilio > 0) h.post(new Runnable() { @Override public void run() { menu(); } });
         llamada = j.optInt("llamada"); mensajes = j.optInt("mensajes"); publica = j.optString("pub");
         // "haz" trae un numero: cada orden se cumple una sola vez.
         final String z = j.optString("haz");
@@ -310,7 +314,7 @@ public final class Enlazado extends Service {
                 } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                     h.removeCallbacks(hablar);
                     if (movio) p(Enlazado.this).edit().putInt("bolita_x", l.x).putInt("bolita_y", l.y).apply();
-                    else if (!largo && a == android.view.MotionEvent.ACTION_UP) menu();
+                    else if (!largo && a == android.view.MotionEvent.ACTION_UP) mitad.preguntar();
                 }
                 return true;
             }
@@ -319,7 +323,7 @@ public final class Enlazado extends Service {
     }
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
-        bolita(!Principal.visible);
+        bolita(!Principal.visible && !mitad.abierta());
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .5f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);

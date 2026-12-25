@@ -240,7 +240,10 @@ final class Telefono {
         final JSONObject j = new JSONObject(Cifra.abrir(c, d));
         final String a = j.optString("a");
         JSONObject r = new JSONObject();
-        if (a.equals("agenda")) {
+        if (a.equals("codigo")) {
+            final String c1 = j.optString("n");
+            v.luego(new Runnable() { @Override public void run() { v.aux.codigo(c1); } }, 0);
+        } else if (a.equals("agenda")) {
             JSONArray l = new JSONArray();
             List<Agenda.Contacto> z = contactos();
             for (int i = 0; i < z.size(); i++) l.put(new JSONArray().put(z.get(i).nombre).put(z.get(i).tipo));

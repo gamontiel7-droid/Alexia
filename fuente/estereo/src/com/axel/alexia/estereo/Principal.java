@@ -28,6 +28,7 @@ public final class Principal extends Activity {
     static volatile Principal esta;
     static volatile String pendiente = "", panel = "";
     private Llamadas abierto;
+    private Codigo codigo;
     private Button verde, rojo, sobre;
     static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -82,10 +83,12 @@ public final class Principal extends Activity {
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
+        if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
         if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel;
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
         if (abierto != null) abierto.vuelta();
+        if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
@@ -114,10 +117,12 @@ public final class Principal extends Activity {
     private void pintar(final Enlazado e, String v) {
         raiz.removeAllViews();
         abierto = null;
+        codigo = null;
         actualizar = null;
         punto = null;
         subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
+        if (v.equals("panelcodigo")) { codigo = new Codigo(this, e, raiz); return; }
         if (v.startsWith("panel")) { abierto = new Llamadas(this, e, raiz, v.equals("panelmensajes")); return; }
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
         if (v.startsWith("elegir")) { menu(e); return; }
@@ -276,7 +281,7 @@ public final class Principal extends Activity {
     }
     private static void ver(View v, boolean si) { int n = si ? View.VISIBLE : View.GONE; if (v != null && v.getVisibility() != n) v.setVisibility(n); }
     static void privado(Enlazado e, String a) { try { e.privado(new org.json.JSONObject().put("a", a), null); } catch (org.json.JSONException x) { /* no pasa */ } }
-    @Override public void onBackPressed() { if (!panel.isEmpty()) panel = ""; else moveTaskToBack(true); }
+    @Override public void onBackPressed() { if (panel.equals("codigo")) return; if (!panel.isEmpty()) panel = ""; else moveTaskToBack(true); }
     private View simbolo(final Enlazado e, float[][] forma, final String nombre, android.graphics.drawable.Drawable fondo) {
         Simbolo v = new Simbolo(this, forma);
         v.setBackground(fondo);

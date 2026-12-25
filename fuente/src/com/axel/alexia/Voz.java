@@ -112,7 +112,12 @@ public final class Voz extends Service implements Control.Dueno {
             return START_NOT_STICKY;
         }
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            if (Build.VERSION.SDK_INT >= 30) {
+                // Con permiso de ubicacion, el GPS sirve aunque se vea otra app. Solo se prende en una emergencia.
+                boolean gps = Telefono.tiene(this, Manifest.permission.ACCESS_FINE_LOCATION);
+                try { startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | (gps ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0)); }
+                catch (RuntimeException e) { if (!gps) throw e; startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
+            }
             else startForeground(1, nota());
         } catch (RuntimeException e) { if (actual == null) stopSelf(); return START_NOT_STICKY; }
         if (actual == null) {
@@ -140,6 +145,7 @@ public final class Voz extends Service implements Control.Dueno {
         borrarCodigoViejo();
         prepararVoz(at);
         tel = new Telefono(this, audio);
+        aux = new Auxilio(this, h);
         web = web(this);
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
@@ -160,6 +166,11 @@ public final class Voz extends Service implements Control.Dueno {
 
     // ---------- Telefono ----------
     Telefono tel;
+    Auxilio aux;
+    boolean ocupada() { return estado != ESPERA; }
+    int modoOrbe() { return estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0; }
+    boolean enDj() { return dj && !remix; }
+    boolean enRemix() { return remix; }
     private boolean enLlamada;
     /** En llamada suelta el microfono y se calla; al colgar vuelve a esperar su nombre. */
     private final Runnable cuidarLlamada = new Runnable() { @Override public void run() {
@@ -410,6 +421,7 @@ public final class Voz extends Service implements Control.Dueno {
             soltarRed();
             if (enlace != null) enlace.cerrar();
             if (recibo != null) recibo.cerrar();
+            if (aux != null) aux.cerrar();
             soltarFoco();
             red.shutdownNow();
             buscador.shutdownNow();
@@ -614,6 +626,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Hacer la orden ----------
 
     void procesar(String texto) {
+        if (aux.oye(texto)) { dicho = ""; callado(); return; }
         turno++;
         dicho = texto;
         aviso = "";
@@ -1451,7 +1464,7 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile long hazHora = 0, hazn = 0;
     void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
-    private boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
+    boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
 
     void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }
 
@@ -1471,7 +1484,7 @@ public final class Voz extends Service implements Control.Dueno {
         estereoVisto = SystemClock.elapsedRealtime();
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
-            return new JSONObject().put("pub", tel.publica()).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
+            return new JSONObject().put("pub", tel.publica()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();

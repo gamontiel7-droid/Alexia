@@ -45,6 +45,9 @@ public final class Comandos {
         if (es(t, "(quita|apaga|desactiva|termina|sal|salte|salir|cierra)( ya)?( del?| el)?( modo)? (dj|dije|diyei|di jey|disyoquei)( .*)?")) return new Orden(DJ_NO, "");
         if (es(t, ".*\\b(dj|diyei|di jey) de spotify\\b.*")) return new Orden(DJ_SPOTIFY, "");
         v = saca(t, "(activa|pon|ponte|prende|enciende|inicia|abre|se|quiero|entra)?( ?en| ?el| ?al| ?mi| ?un)*( ?modo)? ?(dj|diyei|di jey|disyoquei)( de| con| y pon)?( musica)?( de)?( .*)?");
+        if (v != null) v = v.trim().replaceAll("^(en vivo|vivo)( de| con)?", "").trim();
+        String actua = saca(t, "(?:actua|comportate|se|haz|hazla|funciona|trabaja|quiero que seas|quiero que actues|ahora eres)(?: como| de)?(?: un| mi| el)? (?:dj|dije|diyei|di jey|disyoquei)(?: en vivo)?(?: de| con| y pon)?(?: musica)?(?: de)?( .*)?");
+        if (actua != null) return new Orden(DJ_SI, actua);
         if (v != null || es(t, "(modo )?(dj|diyei|di jey)") || es(t, ".*\\bmodo (dj|diyei|di jey)")) return new Orden(DJ_SI, v);
 
         if (es(t, "(.* )?(quita|quite|quitale|cambia|cambiale|salta|saltate|pasa|pasale)( a)? ?(eso|esa|ese|esta|este|la|cancion|esa cancion|esta cancion|la cancion|la siguiente|la que sigue)?")

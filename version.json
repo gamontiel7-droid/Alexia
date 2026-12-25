@@ -1,7 +1,7 @@
 {
- "codigo": 2,
- "nombre": "1.1",
+ "codigo": 3,
+ "nombre": "1.2",
  "archivo": "Alexia.apk",
- "sha256": "6a93645ae3233db0e1bcf76e93b5af35786ce80d77d9283d84dc3b3e47274f3f",
- "cambios": "Botón Actualizar"
+ "sha256": "9aa3db7e3d98fc36a6eac09d714bb36e3bc7fe298ed9828c3b8524890714b9a1",
+ "cambios": "Spotify le da play solo, el DJ arma bloques de canciones, arreglos de voz y direcciones entre teléfonos por Bluetooth"
 }

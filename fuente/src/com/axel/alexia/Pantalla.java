@@ -45,7 +45,8 @@ public final class Pantalla extends Activity {
     private TextView estado, detalle, estereo;
     private LinearLayout pendientes;
     private Button actualizar;
-    private TextView version;
+    private TextView version, spotify;
+    private Button mandarA;
     private String pendientesAntes = null;
     private boolean encenderAlVolver;
 
@@ -115,6 +116,30 @@ public final class Pantalla extends Activity {
         } });
         ac.addView(actualizar, alto());
 
+        LinearLayout sp = tarjeta(l, "Conectar Spotify");
+        spotify = texto("", 17, SUAVE);
+        sp.addView(spotify);
+        final EditText ci = campo("Client ID de tu app de Spotify");
+        ci.setText(Datos.p(this).getString("sp_id", ""));
+        sp.addView(ci);
+        sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() {
+            String x = ci.getText().toString().trim();
+            if (!x.matches("[0-9a-fA-F]{32}")) { aviso("El Client ID tiene 32 letras y números"); return; }
+            try { ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Voz.web(Pantalla.this).direccionEntrar(x)))); }
+            catch (Exception e) { aviso("No pude abrir Spotify"); }
+        } }), alto());
+        sp.addView(boton("Copiar la dirección de regreso", new Runnable() { @Override public void run() {
+            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("regreso", SpotifyWeb.REGRESO));
+            aviso("Copiada: " + SpotifyWeb.REGRESO);
+        } }), alto());
+        sp.addView(boton("Abrir mi panel de Spotify", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } }), alto());
+
+        LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
+        di.addView(texto("Comparte una dirección de Waze o Maps con “Dirección con Alexia” y se abre en el teléfono que elijas.", 16, SUAVE));
+        di.addView(interruptor("Recibir direcciones en este teléfono", "recibir", true));
+        mandarA = boton("", new Runnable() { @Override public void run() { elegirTelefono(); } });
+        di.addView(mandarA, alto());
+
         LinearLayout pr = tarjeta(l, "Probar escribiendo");
         final EditText e = campo("Ejemplo: pon cumbia");
         pr.addView(e);
@@ -168,6 +193,36 @@ public final class Pantalla extends Activity {
         aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
 
         mostrarFalla();
+        regresoSpotify(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); regresoSpotify(i); }
+
+    private void regresoSpotify(Intent i) {
+        final Uri u = i == null ? null : i.getData();
+        if (u == null || !"alexia-axel".equals(u.getScheme())) return;
+        i.setData(null);
+        if (u.getQueryParameter("code") == null) { aviso("No se conectó Spotify"); return; }
+        new Thread(new Runnable() { @Override public void run() {
+            String m;
+            try { Voz.web(getApplicationContext()).terminarEntrada(u.getQueryParameter("code"), u.getQueryParameter("state")); m = "Spotify conectado"; }
+            catch (SpotifyWeb.Falla e) { m = e.getMessage(); }
+            catch (Exception e) { m = "No pude terminar de conectar Spotify"; }
+            final String f = m;
+            h.post(new Runnable() { @Override public void run() { aviso(f); } });
+        } }).start();
+    }
+
+    private void elegirTelefono() {
+        if (!Enlace.permiso(this)) { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 8); return; }
+        final List<android.bluetooth.BluetoothDevice> l = Enlace.emparejados(this);
+        if (l.isEmpty()) { aviso("Enciende el Bluetooth y empareja los dos teléfonos primero"); return; }
+        final String[] n = new String[l.size() + 1];
+        n[0] = "Ninguno: abrir aquí";
+        for (int i = 0; i < l.size(); i++) { String x = l.get(i).getName(); n[i + 1] = x == null ? l.get(i).getAddress() : x; }
+        new AlertDialog.Builder(this).setTitle("Mandar las direcciones a").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+            Datos.p(Pantalla.this).edit().putString("mandar_a", w == 0 ? "" : l.get(w - 1).getAddress()).putString("mandar_nombre", w == 0 ? "" : n[w]).apply();
+        } }).show();
     }
 
     @Override protected void onResume() {
@@ -194,6 +249,7 @@ public final class Pantalla extends Activity {
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
+        if (c == 8) { if (Enlace.permiso(this)) elegirTelefono(); else aviso("Sin ese permiso no puedo pasar direcciones"); return; }
         if (tiene(Manifest.permission.RECORD_AUDIO)) { if (visible) encender(); else encenderAlVolver = true; }
         else aviso("Sin el micrófono no puedo escucharte");
     }
@@ -212,7 +268,13 @@ public final class Pantalla extends Activity {
         estado.setText(v == null ? "Está apagada" : v.estadoTexto());
         String d = v == null ? "" : v.cancion().isEmpty() ? (v.dicho.isEmpty() ? "" : "Dijiste: " + v.dicho) : "Suena: " + v.cancion();
         detalle.setText(d);
-        if (v != null) v.controlEstereo();
+        if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); }
+        boolean sc = !Datos.p(Pantalla.this).getString("sp_renovar", "").isEmpty();
+        String st = sc ? "Conectado. Ya le puede dar play solo." : "Falta conectar. Hasta entonces, solo abre la búsqueda.";
+        if (!st.contentEquals(spotify.getText())) spotify.setText(st);
+        String mn = Datos.p(Pantalla.this).getString("mandar_nombre", "");
+        String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Se abren aquí. Tocar para mandar a otro" : "Se mandan a: " + mn;
+        if (!mt.contentEquals(mandarA.getText())) mandarA.setText(mt);
         List<String> ds = Datos.direcciones();
         StringBuilder sb = new StringBuilder();
         if (ds.isEmpty()) sb.append("Conecta el estéreo a la zona WiFi de este teléfono, o los dos al mismo WiFi.");

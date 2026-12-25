@@ -59,6 +59,12 @@ public final class Voz extends Service implements Control.Dueno {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService red = Executors.newSingleThreadExecutor();
     private final Gemini gemini = new Gemini();
+    private final ExecutorService musica = Executors.newSingleThreadExecutor();
+    SpotifyWeb web;
+    private Enlace enlace;
+    private int intentos = 0;
+    private volatile String ultimaDelBloque = "";
+    private volatile boolean pidiendoBloque;
     private AudioManager audio;
     private AudioFocusRequest foco;
     private boolean conFoco;
@@ -123,6 +129,9 @@ public final class Voz extends Service implements Control.Dueno {
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alexia:oido");
         despierto.acquire();
         prepararVoz(at);
+        web = web(this);
+        enlaceTelefonos();
+        h.postDelayed(vigilar, 15000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -140,6 +149,27 @@ public final class Voz extends Service implements Control.Dueno {
             c.iniciar(Datos.PUERTO);
             control = c;
         } catch (Exception e) { aviso = "No pude abrir el control del estéreo"; }
+    }
+
+    static SpotifyWeb web(final Context c) {
+        return new SpotifyWeb(new SpotifyWeb.Almacen() {
+            @Override public String leer(String k) { return Datos.p(c).getString(k, ""); }
+            @Override public void guardar(String k, String v) { Datos.p(c).edit().putString(k, v).commit(); }
+        });
+    }
+
+    void enlaceTelefonos() {
+        boolean quiere = Datos.p(this).getBoolean("recibir", true) && Enlace.permiso(this);
+        if (!quiere) { if (enlace != null) { enlace.cerrar(); enlace = null; } return; }
+        if (enlace == null) enlace = new Enlace(this, new Enlace.Oyente() { @Override public void llego(final String d) {
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado) return;
+                if (rec != null) rec.cancel();
+                decir("Te llegó una dirección. Abro Waze.", new Runnable() { @Override public void run() {
+                    if (lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(d)).setPackage(WAZE), "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
+                } }, false);
+            } });
+        } });
     }
 
     private byte[] leerArchivo(String n) throws Exception {
@@ -162,8 +192,10 @@ public final class Voz extends Service implements Control.Dueno {
             if (tts != null) { tts.stop(); tts.shutdown(); }
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
             if (control != null) control.detener();
+            if (enlace != null) enlace.cerrar();
             soltarFoco();
             red.shutdownNow();
+            musica.shutdownNow();
             if (despierto != null && despierto.isHeld()) despierto.release();
         }
         super.onDestroy();
@@ -248,6 +280,7 @@ public final class Voz extends Service implements Control.Dueno {
     void activar() {
         if (cerrado || estado == OYENDO) return;
         estado = OYENDO;
+        intentos = 0;
         final int mio = ++turno;
         alTerminar = null;
         aviso = "";
@@ -288,7 +321,11 @@ public final class Voz extends Service implements Control.Dueno {
                 if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) nadaOido("No hay internet para entenderte");
                 else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) nadaOido("La app Google necesita permiso de micrófono");
                 else if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) nadaOido("No te escuché");
-                else nadaOido("Falló el reconocimiento de voz (" + e + ")");
+                else if ((e == 11 || e == 10 || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_SERVER) && intentos++ < 3) {
+                    // El servicio de voz se desconecto: se abre otra vez sin molestar.
+                    h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) reconocer(mio); } }, 500L * intentos);
+                }
+                else nadaOido("El servicio de voz de Google no respondió (" + e + "). Intenta otra vez.");
             }
         });
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -336,10 +373,10 @@ public final class Voz extends Service implements Control.Dueno {
         if (t.equals(Comandos.CANCELAR)) cancelar();
         else if (t.equals(Comandos.PONER)) {
             if (dj && v.length() > 0) djTema = v;
-            decir("Va " + v, poner(v), false);
+            decir("Va " + v, poner(v, texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*")), false);
         }
         else if (t.equals(Comandos.SIGUIENTE)) {
-            if (dj && conGemini()) platicar("Quita esta canción y pon otra distinta.");
+            if (dj && conGemini() && ultimaDelBloque.isEmpty()) platicar("Quita esta canción y pon otra distinta.");
             else descansar(tecla(KeyEvent.KEYCODE_MEDIA_NEXT));
         }
         else if (t.equals(Comandos.ANTERIOR)) descansar(new Runnable() { @Override public void run() {
@@ -359,6 +396,17 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.VIDEO)) decir(v.isEmpty() ? "Abro YouTube" : "Busco videos de " + v, video(v), false);
         else if (t.equals(Comandos.DOCUMENTOS)) decir(v.isEmpty() ? "Abro tus documentos" : "Busco " + v + " en tu Drive", documentos(v), false);
         else if (t.equals(Comandos.ABRIR)) abrir(v);
+        else if (t.equals(Comandos.QUE_SUENA) && web.conectado()) {
+            final int mio = turno;
+            musica.execute(new Runnable() { @Override public void run() {
+                String[] s = null;
+                try { s = web.suena(); } catch (Exception e) { /* se dice lo que se sepa */ }
+                final String[] z = s;
+                h.post(new Runnable() { @Override public void run() {
+                    if (mio == turno) decir(z != null ? "Suena " + z[1] + ", de " + z[2] : "Ahorita no veo nada sonando", null, false);
+                } });
+            } });
+        }
         else if (t.equals(Comandos.QUE_SUENA)) decir(pista.isEmpty() ? "Todavía no me llega el dato de Spotify. Activa el estado de transmisión en sus ajustes."
                 : "Suena " + pista + ", de " + artista, null, false);
         else if (t.equals(Comandos.HORA)) {
@@ -374,7 +422,7 @@ public final class Voz extends Service implements Control.Dueno {
             lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:playlist:37i9dQZF1EYkqdzj48dyYq")).setPackage(SPOTIFY), "Spotify");
         } }, false);
         else if (t.equals(Comandos.DJ_SI)) ponerDj(v);
-        else if (t.equals(Comandos.DJ_NO)) { dj = false; gemini.olvidar(); decir("Listo, quité el modo DJ. La música sigue.", null, false); }
+        else if (t.equals(Comandos.DJ_NO)) { dj = false; ultimaDelBloque = ""; gemini.olvidar(); decir("Listo, quité el modo DJ. La música sigue.", null, false); }
         else if (conGemini()) platicar(texto);
         else decir("Eso todavía no lo sé hacer. Para platicar, guarda tu llave de Gemini en los ajustes.", null, false);
     }
@@ -383,8 +431,9 @@ public final class Voz extends Service implements Control.Dueno {
         dj = true;
         djTema = tema;
         djCuenta = 0;
+        ultimaDelBloque = "";
         gemini.olvidar();
-        if (conGemini()) platicar(tema.isEmpty() ? "Empieza el modo DJ. Salúdame y pregúntame qué se me antoja escuchar." : "Empieza el modo DJ con " + tema + ". Preséntalo y pon la primera.");
+        if (conGemini()) platicar(tema.isEmpty() ? "Empieza el modo DJ. Salúdame y pregúntame qué se me antoja escuchar." : "Empieza el modo DJ con " + tema + ". Preséntalo y pon el primer bloque de canciones.");
         else if (tema.isEmpty()) decir("Modo DJ. ¿Qué género o artista quieres?", null, true);
         else decir("Modo DJ activado. ¡Arrancamos con " + tema + "!", poner(tema), false);
     }
@@ -406,7 +455,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (mio != turno) return;
                 if (r.error != null) { aviso = r.error; decir(r.error, null, false); return; }
                 Runnable a = null;
-                if (r.accion.equals("poner") && !r.valor.isEmpty()) a = poner(r.valor);
+                if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
                 else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
                 else if (r.accion.equals("pausa")) callarMusica();
                 else if (r.accion.equals("seguir")) a = tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
@@ -437,15 +486,111 @@ public final class Voz extends Service implements Control.Dueno {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, d > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
     }
 
-    private Runnable poner(final String que) {
+    private Runnable poner(String que) { return poner(que, false); }
+
+    private Runnable poner(final String que, final boolean varias) {
+        return new Runnable() { @Override public void run() {
+            ultimaDelBloque = "";
+            if (!web.conectado()) { buscarEnApp(que).run(); aviso = "Para que Spotify le dé play solo, toca Conectar Spotify en Alexia."; return; }
+            tocar(null, que, varias);
+        } };
+    }
+
+    private Runnable ponerBloque(final List<String> cs, final String que) {
+        return new Runnable() { @Override public void run() {
+            ultimaDelBloque = "";
+            if (!web.conectado()) { poner(que, true).run(); return; }
+            tocar(cs, que, true);
+        } };
+    }
+
+    /** Busca y toca con la conexion oficial. Si Spotify esta cerrado, lo abre y reintenta. */
+    private void tocar(final List<String> cs, final String que, final boolean varias) {
+        musica.execute(new Runnable() { @Override public void run() {
+            String mal = null;
+            try {
+                SpotifyWeb.Eleccion e = cs == null || cs.isEmpty() ? null : web.bloque(cs);
+                if (e == null) e = web.elegir(que, varias);
+                if (e == null) mal = "No encontré " + que + " en Spotify";
+                else {
+                    String ap = miAparato();
+                    for (int i = 0; ap == null && i < 5; i++) {
+                        if (i == 0) h.post(new Runnable() { @Override public void run() {
+                            if (lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify")) volverAWaze();
+                        } });
+                        Thread.sleep(2000);
+                        ap = miAparato();
+                    }
+                    if (ap == null) mal = "Spotify no aparece en este teléfono. Ábrelo una vez e intenta otra vez.";
+                    else {
+                        web.tocar(e, ap);
+                        if (e.cuerpo.has("uris")) ultimaDelBloque = ultimo(e);
+                        contesto = "Va " + e.nombre;
+                    }
+                }
+            } catch (InterruptedException e) { return; }
+            catch (SpotifyWeb.Falla e) { mal = e.getMessage(); }
+            catch (Exception e) { mal = "No pude hablar con Spotify. Revisa tu internet."; }
+            if (mal != null) avisar(mal);
+        } });
+    }
+
+    private static String ultimo(SpotifyWeb.Eleccion e) throws Exception {
+        org.json.JSONArray l = e.cuerpo.getJSONArray("uris");
+        return l.getString(l.length() - 1).replace("spotify:track:", "");
+    }
+
+    private void avisar(final String m) {
+        h.post(new Runnable() { @Override public void run() { aviso = m; if (estado == ESPERA) decir(m, null, false); } });
+    }
+
+    private String miAparato() throws Exception {
+        String n = Settings.Global.getString(getContentResolver(), "device_name");
+        return web.aparato(n == null ? Build.MODEL : n, Build.MODEL);
+    }
+
+    /** En modo DJ revisa que suena, presenta canciones y prepara el siguiente bloque antes de que se acabe. */
+    private final Runnable vigilar = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        if (dj && web.conectado() && estado == ESPERA) musica.execute(new Runnable() { @Override public void run() {
+            try {
+                final String[] s = web.suena();
+                if (s == null) return;
+                h.post(new Runnable() { @Override public void run() { nuevaPista(s[0], s[1], s[2]); } });
+                if (s[0].equals(ultimaDelBloque) && conGemini() && !pidiendoBloque) otroBloque();
+            } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
+        } });
+        h.postDelayed(this, 15000);
+    } };
+
+    private void otroBloque() {
+        pidiendoBloque = true;
+        final String llave = Datos.p(this).getString("gemini", "");
+        red.execute(new Runnable() { @Override public void run() {
+            final Gemini.Respuesta r = gemini.preguntar(llave, "Se acaba el bloque. Arma otro de 8 canciones distintas del mismo estilo, con accion poner.", "modo DJ activo" + (djTema.isEmpty() ? "" : ", tema " + djTema));
+            if (r.error != null || r.canciones.isEmpty() || !dj) { pidiendoBloque = false; return; }
+            musica.execute(new Runnable() { @Override public void run() {
+                try {
+                    SpotifyWeb.Eleccion e = web.bloque(r.canciones);
+                    String ap = miAparato();
+                    if (e != null && ap != null && dj) { web.formar(e, ap); ultimaDelBloque = ultimo(e); }
+                } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
+                pidiendoBloque = false;
+            } });
+        } });
+    }
+
+    private void volverAWaze() {
+        if (Datos.p(this).getBoolean("volver", true) && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 2 * 3600000L)
+            h.postDelayed(waze(""), 6000);
+    }
+
+    private Runnable buscarEnApp(final String que) {
         return new Runnable() { @Override public void run() {
             Intent i = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(SPOTIFY);
             i.putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
             i.putExtra(SearchManager.QUERY, que);
-            boolean ok = lanzar(i, "Spotify");
-            // Si ibas con Waze abierto desde aqui, regresa el mapa a la pantalla.
-            if (ok && Datos.p(Voz.this).getBoolean("volver", true) && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 2 * 3600000L)
-                h.postDelayed(waze(""), 6000);
+            if (lanzar(i, "Spotify")) volverAWaze();
         } };
     }
 
@@ -571,6 +716,12 @@ public final class Voz extends Service implements Control.Dueno {
     private final BroadcastReceiver spotify = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String id = i.getStringExtra("id"), p = i.getStringExtra("track"), a = i.getStringExtra("artist");
+            if (id != null) id = id.replace("spotify:track:", "");
+            nuevaPista(id, p, a);
+        }
+    };
+
+    private void nuevaPista(String id, String p, String a) {
             if (p == null || p.isEmpty()) return;
             final String antes = pista;
             pista = p;
@@ -582,8 +733,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (++djCuenta % 2 != 0) return;
             final String esta = id;
             h.postDelayed(new Runnable() { @Override public void run() { if (dj && estado == ESPERA && esta.equals(pistaId)) presentar(); } }, 1200);
-        }
-    };
+    }
 
     private void presentar() {
         final String p = pista, a = artista;

@@ -1,7 +1,7 @@
 {
- "codigo": 6,
- "nombre": "1.5",
- "archivo": "Alexia.apk",
- "sha256": "e89eec27db4a3b95a623c28bc10b175ea881f513b67b61ebc73a243296b9d972",
- "cambios": "Reconoce mejor este teléfono en Spotify cuando usas la misma cuenta en dos"
+ "codigo": 7,
+ "nombre": "1.6",
+ "archivo": "Alexia-1.6.apk",
+ "sha256": "6665341909dd4840e021677826a198fa189a3e3818155ea349f3418ecea77653",
+ "cambios": "Spotify ya no se desconecta solo, pone varias canciones y dice la causa si falla"
 }

@@ -296,6 +296,8 @@ public final class Pantalla extends Activity {
         if (v != null) { v.controlEstereo(); v.enlaceTelefonos(); }
         boolean sc = !Datos.p(Pantalla.this).getString("sp_renovar", "").isEmpty();
         String st = sc ? "Conectado. Ya le puede dar play solo." : "Falta conectar. Hasta entonces, solo abre la búsqueda.";
+        String sf = Datos.p(Pantalla.this).getString("sp_falla", "");
+        if (!sf.isEmpty()) st += "\nÚltimo problema: " + sf;
         if (!st.contentEquals(spotify.getText())) spotify.setText(st);
         String mn = Datos.p(Pantalla.this).getString("mandar_nombre", "");
         String mt = !Enlace.permiso(Pantalla.this) ? "Permitir Bluetooth" : mn.isEmpty() ? "Preguntar cada vez" : mn;

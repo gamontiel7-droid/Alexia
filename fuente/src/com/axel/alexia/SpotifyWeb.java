@@ -21,7 +21,9 @@ class SpotifyWeb {
     interface Almacen { String leer(String k); void guardar(String k, String v); }
     static final class Falla extends IOException {
         final int codigo;
-        Falla(int c, String m) { super(m); codigo = c; }
+        final String detalle;
+        Falla(int c, String m) { this(c, m, ""); }
+        Falla(int c, String m, String d) { super(m); codigo = c; detalle = d; }
     }
     static final String CLIENTE = "143c9046292a4ea3a1b093b5bc2b5373"; // identificador publico de la app "Spoty Axel"; no es la clave secreta
     static final int PUERTO = 8888;
@@ -33,6 +35,7 @@ class SpotifyWeb {
 
     SpotifyWeb(Almacen a) { this.a = a; }
 
+    void sinFalla() { a.guardar("sp_falla", ""); }
     boolean conectado() { return !a.leer("sp_renovar").isEmpty(); }
     void desconectar() { for (String k : new String[]{"sp_renovar", "sp_acceso", "sp_vence", "sp_verif", "sp_estado", "sp_aparato"}) a.guardar(k, ""); }
 
@@ -54,6 +57,7 @@ class SpotifyWeb {
         a.guardar("sp_estado", "");
         pedirLlave("grant_type=authorization_code&code=" + u(codigo) + "&redirect_uri=" + u(a.leer("sp_regreso")) + "&client_id=" + u(a.leer("sp_id")) + "&code_verifier=" + a.leer("sp_verif"));
         a.guardar("sp_verif", "");
+        a.guardar("sp_falla", "");
     }
 
     private void pedirLlave(String forma) throws Exception {
@@ -64,12 +68,15 @@ class SpotifyWeb {
         if (!r.isEmpty()) a.guardar("sp_renovar", r);
     }
 
-    private synchronized String llave(boolean forzar) throws Exception {
-        String v = a.leer("sp_vence");
-        if (forzar || v.isEmpty() || System.currentTimeMillis() > Long.parseLong(v)) {
+    /** Da una llave vigente. "mala" es la que Spotify acaba de rechazar; si otra busqueda ya la cambio, no la renueva dos veces. */
+    private synchronized String llave(String mala) throws Exception {
+        String v = a.leer("sp_vence"), hoy = a.leer("sp_acceso");
+        boolean vencida = hoy.isEmpty() || v.isEmpty() || System.currentTimeMillis() > Long.parseLong(v);
+        if (vencida || hoy.equals(mala)) {
             try { pedirLlave("grant_type=refresh_token&refresh_token=" + u(a.leer("sp_renovar")) + "&client_id=" + u(a.leer("sp_id"))); }
             catch (Falla f) {
-                if (f.codigo == 400 || f.codigo == 401) { a.guardar("sp_renovar", ""); throw new Falla(401, "Hay que conectar Spotify otra vez en Alexia"); }
+                // Solo se olvida la conexion si Spotify dice que ya no vale. Otras fallas se reintentan despues.
+                if (f.detalle.contains("invalid_grant") && vencida) { a.guardar("sp_renovar", ""); throw new Falla(401, "La conexión con Spotify venció. Toca Conectar Spotify otra vez.", f.detalle); }
                 throw f;
             }
         }
@@ -77,8 +84,14 @@ class SpotifyWeb {
     }
 
     private String pedir(String m, String ruta, String cuerpo) throws Exception {
-        try { return llamar(m, api + ruta, cuerpo, llave(false)); }
-        catch (Falla f) { if (f.codigo != 401) throw f; return llamar(m, api + ruta, cuerpo, llave(true)); }
+        String k = llave(null);
+        try {
+            try { return llamar(m, api + ruta, cuerpo, k); }
+            catch (Falla f) { if (f.codigo != 401 || f.detalle.toLowerCase(Locale.ROOT).contains("permission")) throw f; return llamar(m, api + ruta, cuerpo, llave(k)); }
+        } catch (Falla f) {
+            a.guardar("sp_falla", f.codigo + " en " + m + " " + ruta.replaceAll("\\?.*", "") + (f.detalle.isEmpty() ? "" : ": " + f.detalle));
+            throw f;
+        }
     }
 
     /** Lo que se va a tocar: cuerpo para Spotify y nombre para decirlo. */
@@ -90,7 +103,7 @@ class SpotifyWeb {
     Eleccion bloque(java.util.List<String> cs, Gustos g) throws Exception {
         java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(4);
         java.util.List<java.util.concurrent.Future<JSONObject>> fs = new java.util.ArrayList<java.util.concurrent.Future<JSONObject>>();
-        llave(false);
+        llave(null);
         for (final String c : cs) fs.add(ex.submit(new java.util.concurrent.Callable<JSONObject>() { @Override public JSONObject call() throws Exception {
             String[] p = c.split(" - ", 2);
             JSONArray l = lista(new JSONObject(pedir("GET", "/search?type=track&limit=5&q=" + u(c.replace(" - ", " ")), null)), "tracks");
@@ -162,7 +175,11 @@ class SpotifyWeb {
                 JSONObject x = mas.optJSONObject(i);
                 if (x != null && !n(x.optString("name")).equals(n(mejor.optString("name"))) && ya.add(x.optString("uri"))) us.put(x.optString("uri"));
             }
-        } catch (Falla f) { /* con la primera basta */ }
+        } catch (Falla f) { /* se completa con lo que ya se encontro */ }
+        for (int i = 0; i < pistas.length() && us.length() < 8; i++) {
+            JSONObject x = pistas.optJSONObject(i);
+            if (x != null && !n(x.optString("name")).equals(n(mejor.optString("name"))) && ya.add(x.optString("uri"))) us.put(x.optString("uri"));
+        }
         e.cuerpo = new JSONObject().put("uris", us);
         e.nombre = mejor.optString("name") + ", de " + artista(mejor);
         return e;
@@ -259,6 +276,15 @@ class SpotifyWeb {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
+    private static String motivo(String s) {
+        try {
+            JSONObject j = new JSONObject(s), e = j.optJSONObject("error");
+            String m = e != null ? e.optString("message") + " " + e.optString("reason") : j.optString("error") + " " + j.optString("error_description");
+            m = m.trim();
+            return m.length() > 140 ? m.substring(0, 140) : m;
+        } catch (Exception e) { return ""; }
+    }
+
     private static String llamar(String m, String url, String cuerpo, String llave) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
@@ -283,7 +309,7 @@ class SpotifyWeb {
                 s = b.toString("UTF-8");
             }
             if (k >= 400) throw new Falla(k, k == 403 ? "Spotify no lo permitió. Revisa que la cuenta sea Premium y esté dada de alta en tu app de Spotify."
-                    : k == 429 ? "Spotify pide esperar un momento" : "Spotify respondió " + k);
+                    : k == 429 ? "Spotify pide esperar un momento" : "Spotify respondió " + k + ". Intenta otra vez.", motivo(s));
             return s;
         } finally { c.disconnect(); }
     }

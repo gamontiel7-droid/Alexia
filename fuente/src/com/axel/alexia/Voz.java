@@ -595,7 +595,7 @@ public final class Voz extends Service implements Control.Dueno {
             } catch (InterruptedException e) { return; }
             catch (SpotifyWeb.Falla e) { mal = e.getMessage(); }
             catch (Exception e) { mal = "No pude hablar con Spotify. Revisa tu internet."; }
-            if (mal != null) avisar(mal);
+            if (mal == null) web.sinFalla(); else avisar(mal);
         } });
     }
 

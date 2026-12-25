@@ -2,7 +2,12 @@ package com.axel.alexia;
 
 /** Junta el sonido de una palabra: empieza cuando sube la voz y termina con un silencio corto. Bloques de 320 (20 ms). */
 public final class Escucha {
-    private static final int ANTES = 15, TOPE = 130, SILENCIO = 18;
+    private static final int ANTES = 15;
+    private final int TOPE, SILENCIO;
+    public Escucha() { this(130, 18); }
+    /** Para una frase: aguanta mas tiempo y pausas entre palabras. */
+    public static Escucha frase() { return new Escucha(225, 32); }
+    private Escucha(int tope, int silencio) { TOPE = tope; SILENCIO = silencio; }
     private final java.util.ArrayDeque<short[]> cola = new java.util.ArrayDeque<short[]>();
     private float fondo = -1;
     private int fuertes = 0, callados = 0, vistos = 0;

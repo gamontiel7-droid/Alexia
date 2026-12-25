@@ -21,6 +21,7 @@ public final class Clave extends Activity {
     private TextView arriba, puntos;
     private LinearLayout teclas;
     private boolean fin;
+    static volatile boolean visible;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -73,8 +74,8 @@ public final class Clave extends Activity {
         arriba.setText("Ingresa tu código: " + v.aux.segundos());
         h.postDelayed(this, 200);
     } };
-    @Override protected void onResume() { super.onResume(); h.post(vuelta); }
-    @Override protected void onPause() { super.onPause(); h.removeCallbacks(vuelta); }
+    @Override protected void onResume() { super.onResume(); visible = true; h.post(vuelta); }
+    @Override protected void onPause() { super.onPause(); visible = false; h.removeCallbacks(vuelta); }
     @Override public void onBackPressed() { /* hay que contestar */ }
     private int dp(int x) { return Math.round(x * getResources().getDisplayMetrics().density); }
     private TextView texto(String s, int t) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(0xFFEEF4FF); v.setGravity(Gravity.CENTER); return v; }

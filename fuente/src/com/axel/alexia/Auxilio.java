@@ -39,12 +39,14 @@ final class Auxilio {
     Auxilio(Voz v, Handler h) {
         this.v = v; this.h = h;
         a = Alarma.leer(p().getString("aux_estado", ""));
+        cargarFrase();
         IntentFilter f = new IntentFilter(SMS);
         if (Build.VERSION.SDK_INT >= 33) v.registerReceiver(recibo, f, Context.RECEIVER_NOT_EXPORTED); else v.registerReceiver(recibo, f);
-        if (a.estado == Alarma.ACTIVA) buscarLugar(true);
+        if (a.estado == Alarma.ACTIVA) { vivo = Vivo.leer(p().getString("aux_vivo", "")); buscarLugar(true); }
+        terminarViejos();
         h.postDelayed(vuelta, 500);
     }
-    void cerrar() { h.removeCallbacks(vuelta); buscarLugar(false); try { v.unregisterReceiver(recibo); } catch (RuntimeException e) { /* no estaba */ } }
+    void cerrar() { subir.shutdownNow(); h.removeCallbacks(vuelta); buscarLugar(false); try { v.unregisterReceiver(recibo); } catch (RuntimeException e) { /* no estaba */ } }
     private SharedPreferences p() { return Datos.p(v); }
     private void guardar() { if (!ensayo) p().edit().putString("aux_estado", a.guardar()).commit(); }
 
@@ -60,12 +62,44 @@ final class Auxilio {
         List<String> f = new ArrayList<String>();
         if (p.getString("aux_frase", "").isEmpty()) f.add("tu frase");
         if (p.getString("aux_codigo", "").isEmpty()) f.add("tu código");
+        if (!archivo(c).exists()) f.add("grabar tu frase");
         if (contactos(c).isEmpty()) f.add("un contacto");
         if (!Telefono.tiene(c, Manifest.permission.SEND_SMS)) f.add("permiso de mensajes");
         if (!Telefono.tiene(c, Manifest.permission.ACCESS_FINE_LOCATION)) f.add("permiso de ubicación");
         if (!android.provider.Settings.canDrawOverlays(c)) f.add("permiso para abrir otras apps");
+        if (Datos.p(c).getInt("aux_fotos", 0) != 3 && !Telefono.tiene(c, Manifest.permission.CAMERA)) f.add("permiso de cámara");
         return f.isEmpty() ? "" : "Falta: " + Gustos.unir(f);
     }
+
+    // ---------- La frase dicha sola ----------
+    volatile Frase frase;
+    private volatile boolean si;
+    private volatile float limite = .995f;
+    private volatile long pruebaFrase = 0;
+    static java.io.File archivo(Context c) { return new java.io.File(c.getFilesDir(), "frase.bin"); }
+    void cargarFrase() {
+        Frase f = null;
+        if (archivo(v).exists()) try {
+            java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(archivo(v))));
+            try { f = Frase.leer(d); } finally { d.close(); }
+        } catch (java.io.IOException e) { /* falta grabarla */ }
+        frase = f;
+        ajustar();
+    }
+    /** Copia de los ajustes para no leerlos 12 veces por segundo. */
+    private void ajustar() {
+        si = p().getBoolean("aux_si", false) && !p().getString("aux_codigo", "").isEmpty();
+        limite = Frase.LIMITES[new int[]{1, 0, 2}[Math.max(0, Math.min(2, p().getInt("aux_sens", 0)))]];
+    }
+    boolean escuchaFrase() { return si || pruebaFrase > 0; }
+    float limite() { return limite; }
+    void probarFrase() { pruebaFrase = System.currentTimeMillis() + 60000; anotar("Di tu frase. Tienes un minuto."); }
+    void oida() {
+        if (pruebaFrase > 0) { pruebaFrase = 0; vibrar(); anotar("✔ Oí tu frase. Funciona."); return; }
+        if (si) { vibrar(); pedir(false); }
+    }
+    /** Dos toques cortos, para darse cuenta si se activo por error. */
+    private void vibrar() { try { ((android.os.Vibrator) v.getSystemService(Context.VIBRATOR_SERVICE)).vibrate(android.os.VibrationEffect.createWaveform(new long[]{0, 60, 90, 60}, -1)); } catch (RuntimeException e) { /* sin vibracion */ } }
 
     // ---------- Frase y codigo ----------
     boolean oye(String dicho) {
@@ -82,6 +116,7 @@ final class Auxilio {
         buscarLugar(true);
         try { v.startActivity(new Intent(v, Clave.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { /* sin pantalla, el tiempo sigue corriendo */ }
     }
+    private int vueltas = 0;
     boolean pidiendo() { return a.pantalla; }
     int segundos() { return (int) Math.max(0, Math.min(20, (a.limite - System.currentTimeMillis() + 999) / 1000)); }
     void codigo(String c) { hacer(a.codigo(Alarma.bueno(c, p().getString("aux_codigo", "")), System.currentTimeMillis())); }
@@ -89,14 +124,17 @@ final class Auxilio {
     private final Runnable vuelta = new Runnable() { @Override public void run() {
         long ahora = System.currentTimeMillis();
         hacer(a.tiempo(ahora));
+        if (++vueltas % 4 == 0) ajustar();
+        if (pruebaFrase > 0 && ahora > pruebaFrase) { pruebaFrase = 0; anotar("No te oí. Grábala otra vez o sube la sensibilidad."); }
         // Espera hasta 8 segundos a que el GPS de un punto bueno antes del primer aviso.
         boolean listo = a.paso > 0 || fresco() || ahora - a.inicio > 8000;
         if (a.estado == Alarma.ACTIVA && listo) {
             boolean primero = a.paso == 0;
             if (a.toca(ahora)) { guardar(); avisar(primero); }
-            else if (a.estado == Alarma.NADA) { guardar(); buscarLugar(false); }
             else if (faltaLugar && lugar != null) { faltaLugar = false; avisar(false); }
         }
+        if (pruebaFin > 0 && ahora > pruebaFin) { pruebaFin = 0; if (a.estado == Alarma.NADA) { acabarVivo(); buscarLugar(false); } }
+        enVivo(ahora);
         h.postDelayed(this, 500);
     } };
 
@@ -106,9 +144,10 @@ final class Auxilio {
         if (que == Alarma.APAGA) buscarLugar(false);
         else if (que == Alarma.INICIA) {
             faltaLugar = false;
+            if (!ensayo) nuevaLiga();
             if (!ensayo && p().getInt("aux_911", 0) == 1) h.postDelayed(new Runnable() { @Override public void run() { v.lanzar(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:911")), "el teléfono"); } }, 3000);
         }
-        else if (que == Alarma.DETIENE) { buscarLugar(false); if (!ensayo) aTodos("Ya estoy bien, cancelo la emergencia" + nombre() + "."); }
+        else if (que == Alarma.DETIENE) { acabarVivo(); buscarLugar(false); if (!ensayo) aTodos("Ya estoy bien, cancelo la emergencia" + nombre() + "."); }
         if (ensayo) {
             if (que == Alarma.APAGA) anotar("Prueba: el código fue correcto. No se avisa a nadie.");
             if (que == Alarma.APAGA || que == Alarma.DETIENE) ensayo = false;
@@ -133,16 +172,15 @@ final class Auxilio {
             buscarLugar(false);
             return;
         }
-        aTodos(t);
+        aTodos(primero && vivo != null ? t + " En vivo: " + vivo.liga() : t);
         if (primero && !extra.isEmpty()) aTodos(extra);
     }
     /** Manda un SMS real de prueba. Solo desde el boton de ajustes. */
     void probarEnvio() {
-        buscarLugar(true);
+        iniciarPrueba();
         anotar("Mandando la prueba…");
         h.postDelayed(new Runnable() { @Override public void run() {
-            aTodos("PRUEBA de mi sistema de emergencia" + nombre() + ". No pasa nada, no llames." + (lugar == null ? "" : " Asi te llegaria mi ubicacion: " + Alarma.mapa(lugar.getLatitude(), lugar.getLongitude())));
-            if (a.estado == Alarma.NADA && !a.pantalla) buscarLugar(false);
+            aTodos("PRUEBA de mi sistema de emergencia" + nombre() + ". No pasa nada, no llames." + (lugar == null ? "" : " Asi te llegaria mi ubicacion: " + Alarma.mapa(lugar.getLatitude(), lugar.getLongitude())) + (vivo == null ? "" : " En vivo 5 minutos: " + vivo.liga()));
         } }, 8000);
     }
     private int salieron, fallaron;
@@ -174,6 +212,93 @@ final class Auxilio {
         cartas.remove(id);
         if (k.mal) fallaron++; else salieron++;
         if (k.texto.startsWith("PRUEBA")) anotar("Prueba: salieron " + salieron + " y fallaron " + fallaron + "." + (fallaron > 0 ? " Revisa tu saldo, la señal y qué SIM usas para mensajes." : " Pregúntales si les llegó."));
+    }
+
+    // ---------- Mapa en vivo ----------
+    private volatile Vivo vivo;
+    private final java.util.concurrent.ExecutorService subir = java.util.concurrent.Executors.newFixedThreadPool(2);
+    private volatile boolean subiendo;
+    private volatile long ultima = 0, fijada = 0;
+    private Location mandada;
+    private long pruebaFin = 0, ultimaFoto = 0;
+    private int fotos = 0;
+    private volatile int porSubir = 0;
+    boolean activa() { return a.estado == Alarma.ACTIVA && !ensayo; }
+    long desde() { return a.inicio; }
+    String liga() { Vivo x = vivo; return x == null ? "" : x.liga(); }
+
+    private void nuevaLiga() {
+        if (vivo != null) acabarVivo();
+        pruebaFin = 0;
+        vivo = Vivo.nueva(Vivo.CASA);
+        p().edit().putString("aux_vivo", vivo.guardar()).commit();
+        ultima = fijada = ultimaFoto = 0; fotos = 0; mandada = null;
+    }
+    /** 5 minutos de mapa real para revisarlo. */
+    void iniciarPrueba() {
+        if (a.estado != Alarma.NADA) return;
+        buscarLugar(true);
+        if (vivo == null) nuevaLiga();
+        pruebaFin = System.currentTimeMillis() + 300000;
+    }
+    private void acabarVivo() {
+        Vivo x = vivo;
+        vivo = null;
+        if (x == null) return;
+        java.util.Set<String> s = new java.util.HashSet<String>(p().getStringSet("aux_viejos", new java.util.HashSet<String>()));
+        s.add(x.guardar());
+        p().edit().remove("aux_vivo").putStringSet("aux_viejos", s).commit();
+        terminarViejos();
+    }
+    /** Avisa al mapa que ya termino; sin internet lo intenta cada minuto. */
+    private void terminarViejos() {
+        final java.util.Set<String> s = p().getStringSet("aux_viejos", new java.util.HashSet<String>());
+        if (s.isEmpty()) return;
+        try { subir.execute(new Runnable() { @Override public void run() {
+            final java.util.Set<String> q = new java.util.HashSet<String>();
+            for (String x : s) { Vivo z = Vivo.leer(x); if (z != null && z.fin() == 0) q.add(x); }
+            h.post(new Runnable() { @Override public void run() {
+                java.util.Set<String> n = new java.util.HashSet<String>(p().getStringSet("aux_viejos", new java.util.HashSet<String>()));
+                n.removeAll(s); n.addAll(q);
+                p().edit().putStringSet("aux_viejos", n).commit();
+                if (!n.isEmpty()) h.postDelayed(new Runnable() { @Override public void run() { terminarViejos(); } }, 60000);
+            } });
+        } }); } catch (RuntimeException e) { /* cerrando */ }
+    }
+
+    /** Un punto cada 10 segundos en movimiento, cada 30 si esta quieto. Fotos cada 20 segundos, hasta 280. */
+    private void enVivo(long ahora) {
+        final Vivo x = vivo;
+        if (x == null || a.estado != Alarma.ACTIVA && pruebaFin == 0) return;
+        final Location l = lugar;
+        if (l != null && !subiendo && ahora - ultima >= 10000 && l.getTime() != fijada && (mandada == null || l.distanceTo(mandada) > 8 || ahora - ultima >= 30000)) {
+            subiendo = true;
+            final long antes = ultima;
+            ultima = ahora;
+            final int bat = ((android.os.BatteryManager) v.getSystemService(Context.BATTERY_SERVICE)).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            try { subir.execute(new Runnable() { @Override public void run() {
+                if (x.ubicacion(l.getLatitude(), l.getLongitude(), l.getAccuracy(), l.hasSpeed() ? l.getSpeed() : 0, l.getTime(), bat) == 200) { fijada = l.getTime(); mandada = l; }
+                else ultima = Math.min(antes, System.currentTimeMillis() - 5000); // en 5 segundos lo intenta otra vez
+                subiendo = false;
+            } }); } catch (RuntimeException e) { subiendo = false; }
+        }
+        int cual = p().getInt("aux_fotos", 0);
+        if (cual == 3 || fotos >= 280 || porSubir > 3 || ahora - ultimaFoto < 20000) return;
+        ultimaFoto = ahora;
+        boolean frente = cual == 0 || cual == 2 && fotos % 2 == 0;
+        if (Foto.tomar(v, frente, new Foto.Lista() { @Override public void es(final byte[] b) {
+            porSubir++;
+            try { subir.execute(new Runnable() { @Override public void run() {
+                for (int i = 0; i < 4 && x == vivo; i++) { if (x.foto(b) != 0) break; try { Thread.sleep(8000); } catch (InterruptedException e) { break; } }
+                porSubir--;
+            } }); } catch (RuntimeException e) { porSubir--; }
+        } })) fotos++;
+    }
+    /** Solo lo llama Seguridad. Verdadero: el codigo era correcto y ya se apago. */
+    boolean desactivar(String c) {
+        if (!Alarma.bueno(c, p().getString("aux_codigo", ""))) return false;
+        hacer(a.detener());
+        return true;
     }
 
     // ---------- GPS ----------

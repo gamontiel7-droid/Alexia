@@ -19,13 +19,13 @@ import android.widget.TextView;
 /** La pantalla del telefono: el mismo circulo y fondo del estereo, con lo minimo a la vista. */
 final class Inicio extends FrameLayout {
     private static final int VIDRIO = 0xBD16284E, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, MORADO = 0xFF6C3BD1, AMBAR = 0xFFFFB703;
-    private static final float[][] MENOS = {{8, 20, 40, 20, 40, 28, 8, 28}}, MAS = {{8, 20, 40, 20, 40, 28, 8, 28}, {20, 8, 28, 8, 28, 40, 20, 40}};
     private final Pantalla p;
     private int W, H;
     private float u;
     private Orbe orbe;
     private TextView estado, cancion;
-    private Button quien, donde, menu, ajustes, dj, remix;
+    private Button quien, donde, suena, dj, remix;
+    private Simbolo engrane, pausa;
     private FrameLayout cajon;
     private View velo;
     private String antes = "";
@@ -41,48 +41,63 @@ final class Inicio extends FrameLayout {
         u = Math.min(W / 400f, H / 700f);
         final float mx = W / 2f, y0 = arriba();
         orbe = new Orbe(p, true);
-        float r = Math.min(W / 2f - 12 * u, H * .25f) / 1.24f, cy = y0 + 70 * u + r * 1.24f + 10 * u;
+        // Abajo del circulo siempre quedan 160 para lo que dice y la cancion.
+        float r = Math.min(W / 2f - 12 * u, (H - abajo() - 74 * u - y0 - 70 * u - 170 * u) / 2) / 1.24f, cy = y0 + 70 * u + Math.max(r * 1.24f + 4 * u, (H - abajo() - 74 * u - y0 - 70 * u - 66 * u) * .42f);
         orbe.lugar(mx, cy, r, u);
         orbe.setContentDescription("Hablar con Alexia");
         orbe.setOnTouchListener(new OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent m) {
             boolean si = orbe.toca(m.getX(), m.getY());
+            if (m.getActionMasked() == MotionEvent.ACTION_DOWN && si) { apretar(true); return true; }
+            if (m.getActionMasked() == MotionEvent.ACTION_CANCEL) apretar(false);
             if (m.getActionMasked() == MotionEvent.ACTION_DOWN) { if (!si && cajon.getVisibility() == VISIBLE) cajon.setVisibility(GONE); return si; }
-            if (m.getActionMasked() == MotionEvent.ACTION_UP && si) p.tocarCirculo();
+            if (m.getActionMasked() == MotionEvent.ACTION_UP) { long q = apretar(false); if (si && q < 900) p.tocarCirculo(); }
             return true;
         } });
         en(this, orbe, 0, 0, W, H);
-        quien = boton("", 16, new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null || v.pausada()) p.tocarCirculo(); } });
-        quien.setMaxLines(2); en(this, quien, 12 * u, y0 + 10 * u, W - 24 * u - 146 * u, 50 * u);
-        donde = boton("", 15, new Runnable() { @Override public void run() { p.elegirMusica(); } });
-        donde.setMaxLines(2); en(this, donde, W - 148 * u, y0 + 10 * u, 136 * u, 50 * u);
+        quien = boton("", 16, new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null || v.fingida || v.pausada()) p.tocarCirculo(); } });
+        quien.setOnTouchListener(new OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent m) { int a = m.getActionMasked(); if (a == MotionEvent.ACTION_DOWN) apretar(true); else if (a == MotionEvent.ACTION_CANCEL) apretar(false); else if (a == MotionEvent.ACTION_UP && apretar(false) >= 900) { v.setPressed(false); return true; } return false; } });
+        quien.setMaxLines(2); en(this, quien, 12 * u, y0 + 10 * u, W - 24 * u - 196 * u, 50 * u);
+        donde = boton("", 25, new Runnable() { @Override public void run() { cajon.setVisibility(cajon.getVisibility() == VISIBLE ? GONE : VISIBLE); } });
+        donde.setSingleLine(true); en(this, donde, W - 200 * u, y0 + 10 * u, 130 * u, 50 * u);
+        engrane = new Simbolo(p, rueda()); engrane.setBackground(fondo(VIDRIO)); engrane.setContentDescription("Ajustes"); engrane.setOnClickListener(toque(new Runnable() { @Override public void run() { p.verAjustes(true); } }));
+        en(this, engrane, W - 62 * u, y0 + 10 * u, 50 * u, 50 * u);
+        marca = new View(p); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(AMBAR); marca.setBackground(mg); marca.setVisibility(GONE);
+        en(this, marca, W - 20 * u, y0 + 8 * u, 13 * u, 13 * u);
         float bajo = H - abajo();
-        estado = letra(22, TEXTO); estado.setTypeface(Typeface.DEFAULT_BOLD); estado.setMaxLines(3);
-        float ty = cy + r * 1.24f + 10 * u, fila = bajo - 196 * u;
-        en(this, estado, 16 * u, ty, W - 32 * u, Math.max(40 * u, (fila - ty) * .6f));
-        cancion = letra(16, SUAVE); cancion.setMaxLines(2);
-        en(this, cancion, 16 * u, ty + (fila - ty) * .6f, W - 32 * u, Math.max(20 * u, (fila - ty) * .38f));
-        float[][][] s = {MENOS, Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE, MAS};
-        String[] n = {"Bajar volumen", "Anterior", "Pausa", "Siguiente", "Subir volumen"}, o = {"baja", "anterior", "pausa", "siguiente", "sube"};
-        float an = 68 * u, x0 = mx - (5 * an + 4 * 8 * u) / 2;
-        for (int i = 0; i < 5; i++) { final String q = o[i]; Simbolo z = new Simbolo(p, s[i]); z.setBackground(fondo(VIDRIO)); z.setContentDescription(n[i]); z.setOnClickListener(toque(new Runnable() { @Override public void run() { p.orden(q); } })); en(this, z, x0 + i * (an + 8 * u), fila, an, 58 * u); }
-        menu = boton("Menú", 18, new Runnable() { @Override public void run() { cajon.setVisibility(cajon.getVisibility() == VISIBLE ? GONE : VISIBLE); } });
-        en(this, menu, x0, bajo - 128 * u, 5 * an + 32 * u, 52 * u);
-        ajustes = boton("Ajustes", 18, new Runnable() { @Override public void run() { p.verAjustes(true); } });
-        en(this, ajustes, x0, bajo - 66 * u, 5 * an + 32 * u, 52 * u);
-        // Pestaña con lo demas: tapa los botones de abajo solo mientras esta abierta.
+        estado = letra(22, TEXTO); estado.setTypeface(Typeface.DEFAULT_BOLD); estado.setMaxLines(4);
+        if (android.os.Build.VERSION.SDK_INT >= 26) estado.setAutoSizeTextTypeUniformWithConfiguration(Math.round(13 * u), Math.max(Math.round(23 * u), Math.round(13 * u) + 1), 1, TypedValue.COMPLEX_UNIT_PX);
+        float ty = cy + r * 1.24f + 10 * u, fila = bajo - 74 * u;
+        en(this, estado, 16 * u, ty, W - 32 * u, Math.max(40 * u, fila - 70 * u - ty));
+        cancion = letra(18, TEXTO); cancion.setMaxLines(2);
+        en(this, cancion, 16 * u, fila - 66 * u, W - 32 * u, 58 * u);
+        float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
+        String[] n = {"Anterior", "Pausa", "Siguiente"}, o = {"anterior", "pausa", "siguiente"};
+        float an = 110 * u, x0 = mx - (3 * an + 2 * 12 * u) / 2;
+        for (int i = 0; i < 3; i++) { final String q = o[i]; Simbolo z = new Simbolo(p, s[i]); z.setBackground(fondo(VIDRIO)); z.setContentDescription(n[i]); if (i == 1) pausa = z; z.setOnClickListener(toque(new Runnable() { @Override public void run() { p.orden(q); } })); en(this, z, x0 + i * (an + 12 * u), fila, an, 58 * u); }
+        // Se despliega hacia abajo al tocar la hora.
         cajon = new FrameLayout(p);
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(20 * u); g.setStroke(1, 0x33A0CDFF); cajon.setBackground(g);
-        float cw = 5 * an + 32 * u, b = (cw - 32 * u) / 2;
-        en(this, cajon, x0, bajo - 128 * u - 276 * u, cw, 268 * u);
+        float cw = 372 * u, b = (cw - 32 * u) / 2;
+        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 330 * u);
         dj = de("DJ", "dj"); remix = de("Remix", "remix");
         Button[] l = {dj, remix, boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
                 boton("Spotify", 18, new Runnable() { @Override public void run() { p.abrirApp(Voz.SPOTIFY, "Spotify"); } }), de("Waze", "waze"), de("Maps", "maps"), de("Productividad", "productividad")};
         for (int i = 0; i < 8; i++) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 12 * u + i / 2 * 62 * u, b, 54 * u);
+        suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
+        en(cajon, suena, 12 * u, 12 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         cajon.setVisibility(GONE);
         velo = new View(p); velo.setBackgroundColor(0xFF000000); velo.setAlpha(noche); en(this, velo, 0, 0, W, H);
         salir();
         vuelta(Voz.actual, false);
+    }
+    private View marca;
+    /** Engrane de 8 dientes; el hoyo va al reves para que quede vacio. */
+    static float[][] rueda() {
+        float[] f = new float[64], o = new float[48];
+        for (int i = 0; i < 32; i++) { double g = (i / 4 * 4 + new double[]{-.95, -.62, .62, .95}[i % 4]) * Math.PI / 16 + (i % 4 == 0 || i % 4 == 3 ? (i % 4 == 0 ? -.05 : .05) : 0); float r = i % 4 == 0 || i % 4 == 3 ? 15.5f : 21; f[i * 2] = 24 + r * (float) Math.cos(g); f[i * 2 + 1] = 24 + r * (float) Math.sin(g); }
+        for (int i = 0; i < 24; i++) { double g = -i * Math.PI / 12; o[i * 2] = 24 + 7.5f * (float) Math.cos(g); o[i * 2 + 1] = 24 + 7.5f * (float) Math.sin(g); }
+        return new float[][]{f, o};
     }
     private float arriba() { return android.os.Build.VERSION.SDK_INT >= 23 && getRootWindowInsets() != null ? getRootWindowInsets().getSystemWindowInsetTop() : 0; }
     private float abajo() { return android.os.Build.VERSION.SDK_INT >= 23 && getRootWindowInsets() != null ? getRootWindowInsets().getSystemWindowInsetBottom() : 0; }
@@ -113,31 +128,68 @@ final class Inicio extends FrameLayout {
             }
         });
     }
+    // Dejarlo apretado 5 segundos apaga a Alexia; soltarlo antes no hace nada.
+    private long desde = 0;
+    private long apretar(boolean si) {
+        long q = desde == 0 ? 99999 : android.os.SystemClock.uptimeMillis() - desde;
+        removeCallbacks(cuenta);
+        desde = si ? android.os.SystemClock.uptimeMillis() : 0;
+        if (si) postDelayed(cuenta, 900);
+        return q;
+    }
+    private final Runnable cuenta = new Runnable() { @Override public void run() {
+        if (desde == 0 || Voz.actual == null || Voz.actual.fingida) return;
+        long falta = 5000 - (android.os.SystemClock.uptimeMillis() - desde);
+        if (falta <= 0) { desde = 0; p.apagar(); return; }
+        poner(estado, "Sigue apretando para apagar: " + (falta + 999) / 1000);
+        postDelayed(this, 100);
+    } };
     static float dentro(float parte, float total, float lado) { return Math.max(0, Math.min(total - lado, parte * total)); }
 
     boolean cerrarMenu() { if (cajon == null || cajon.getVisibility() != VISIBLE) return false; cajon.setVisibility(GONE); return true; }
 
     void vuelta(Voz v, boolean falta) {
         if (estado == null) return;
-        boolean apagada = v == null, pausa = v != null && v.pausada();
-        orbe.modo(apagada || pausa ? Orbe.SIN_SENAL : v.modoOrbe());
-        poner(quien, Datos.nombre(p) + "\n" + (apagada ? "Apagada: toca para encender" : pausa ? "Activa en " + v.pausadaPor : "Activa aquí"));
-        poner(donde, "Suena en\n" + (v != null && v.musicaEstereo() ? "el estéreo" : "el teléfono"));
-        String t = apagada ? "Toca para encender" : pausa ? "Toca para usarla aquí" : v.estadoTexto();
-        poner(estado, !apagada && !pausa && v.modoOrbe() == 0 && t.startsWith("Di ") ? "" : t);
-        poner(cancion, v == null || v.cancion().isEmpty() ? "" : "Suena: " + v.cancion());
+        boolean apagada = v == null || v.fingida, enPausa = v != null && v.pausada();
+        orbe.modo(apagada || enPausa ? Orbe.SIN_SENAL : v.modoOrbe());
+        poner(quien, Datos.nombre(p) + "\n" + (apagada ? "Apagada: toca para encender" : enPausa ? "Activa en " + v.pausadaPor : "Activa aquí"));
+        // La hora, como la tenga puesta el telefono. Tocarla abre el menu.
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        boolean de24 = android.text.format.DateFormat.is24HourFormat(p);
+        poner(donde, android.text.format.DateFormat.format(de24 ? "HH:mm" : "h:mm", c) + (de24 ? "" : c.get(java.util.Calendar.AM_PM) == 0 ? " am" : " pm"));
+        donde.setContentDescription(donde.getText() + ". Abrir el menú");
+        poner(suena, "Suena en " + (v != null && v.musicaEstereo() ? "el estéreo" : "el teléfono") + ": cambiar");
+        String t = apagada ? "Toca para encender" : enPausa ? "Toca para usarla aquí" : v.estadoTexto();
+        if (desde == 0 || android.os.SystemClock.uptimeMillis() - desde < 900) poner(estado, !apagada && !enPausa && v.modoOrbe() == 0 && t.startsWith("Di ") ? "" : t);
+        ponerCancion(v == null || enPausa ? "" : v.pista(), v == null ? "" : v.artista());
+        pausa.musica(v != null && v.sonando());
         boolean ac = Actualizador.hay(p);
         String clave = (v != null && v.enDj()) + "" + (v != null && v.enRemix()) + falta + ac;
         if (!clave.equals(antes)) {
             antes = clave;
             dj.setBackground(fondo(v != null && v.enDj() ? MORADO : VIDRIO)); remix.setBackground(fondo(v != null && v.enRemix() ? MORADO : VIDRIO));
-            ajustes.setText(ac ? "Ajustes: hay versión nueva" : falta ? "Ajustes: falta un permiso" : "Ajustes"); ajustes.setTextColor(ac || falta ? AMBAR : TEXTO);
+            marca.setVisibility(ac || falta ? VISIBLE : GONE); engrane.setContentDescription(ac ? "Ajustes: hay versión nueva" : falta ? "Ajustes: falta un permiso" : "Ajustes");
         }
         int modo = Datos.p(p).getInt("luz", 0);
         float n = Noche.ahora(modo) ? .5f : 0;
         if (n != noche) { noche = n; velo.animate().alpha(n).setDuration(1200); }
     }
 
+    private String cAntes = "";
+    /** Nombre en grande y artista abajo, justo arriba de los botones. */
+    private void ponerCancion(String n, String a) {
+        String k = n + "\n" + a;
+        if (k.equals(cAntes) && cancion.length() > 0 == !n.isEmpty()) return;
+        cAntes = k;
+        if (n.isEmpty()) { cancion.setText(""); return; }
+        // Cada uno en un solo renglon, para que el artista siempre se vea.
+        CharSequence n1 = TextUtils.ellipsize(n, cancion.getPaint(), W - 60 * u, TextUtils.TruncateAt.END), a1 = TextUtils.ellipsize(a, cancion.getPaint(), W - 60 * u, TextUtils.TruncateAt.END);
+        android.text.SpannableString s = new android.text.SpannableString(n1 + "\n" + a1);
+        s.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, n1.length(), 0);
+        s.setSpan(new android.text.style.ForegroundColorSpan(SUAVE), n1.length(), s.length(), 0);
+        s.setSpan(new android.text.style.RelativeSizeSpan(.9f), n1.length(), s.length(), 0);
+        cancion.setText(s);
+    }
     private Button de(String t, final String o) { return boton(t, 18, new Runnable() { @Override public void run() { p.orden(o); } }); }
     private OnClickListener toque(final Runnable r) { return new OnClickListener() { @Override public void onClick(View v) { r.run(); } }; }
     private static void poner(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }

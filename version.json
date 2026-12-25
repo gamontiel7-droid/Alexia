@@ -1,7 +1,7 @@
 {
- "codigo": 24,
- "nombre": "2.13",
- "archivo": "Alexia-2.13.apk",
- "sha256": "50ae90aebe540e2e77deef94ca926870a53df1a33096087de6a6b332182051cd",
- "cambios": "Pantalla nueva con el círculo en el teléfono, pantalla dividida con Waze y sistema de emergencia"
+ "codigo": 25,
+ "nombre": "2.14",
+ "archivo": "Alexia-2.14.apk",
+ "sha256": "4ef0d4a97cb9a17a862d9d21f40dcdc33d14c91026aa45feb8cc4c7c7eea96b8",
+ "cambios": "Mapa en vivo y fotos en emergencia, tu frase sola con tu voz, sección Seguridad, hora, canción y círculo flotante en el teléfono"
 }

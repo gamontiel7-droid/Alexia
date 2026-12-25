@@ -25,7 +25,7 @@ public final class Alarma {
     public int codigo(boolean bueno, long ahora) {
         if (!pantalla) return IGUAL;
         pantalla = false;
-        if (estado == ACTIVA) { if (!bueno) return IGUAL; estado = NADA; return DETIENE; }
+        if (estado == ACTIVA) return IGUAL; // ya activa, ni el codigo bueno la apaga desde aqui: solo en Seguridad
         if (bueno) { estado = NADA; return APAGA; }
         return iniciar(ahora);
     }
@@ -36,10 +36,11 @@ public final class Alarma {
         return estado == PIDE ? iniciar(ahora) : IGUAL;
     }
     private int iniciar(long ahora) { estado = ACTIVA; inicio = ahora; paso = 0; return INICIA; }
-    /** Verdadero una vez por cada envio que toca. Al terminar todos, se acaba sola. */
+    /** Desde Seguridad, ya con huella y codigo. */
+    public int detener() { if (estado != ACTIVA) return IGUAL; estado = NADA; pantalla = false; return DETIENE; }
+    /** Verdadero una vez por cada SMS que toca. Al terminar los SMS sigue activa: el mapa en vivo no para hasta apagarla. */
     public boolean toca(long ahora) {
-        if (estado != ACTIVA) return false;
-        if (paso >= ENVIOS.length) { estado = NADA; return false; }
+        if (estado != ACTIVA || paso >= ENVIOS.length) return false;
         if (ahora < inicio + ENVIOS[paso] * 60000L) return false;
         while (paso < ENVIOS.length && ahora >= inicio + ENVIOS[paso] * 60000L) paso++;
         return true;

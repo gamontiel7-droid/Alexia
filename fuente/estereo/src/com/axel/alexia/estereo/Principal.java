@@ -29,6 +29,7 @@ public final class Principal extends Activity {
     static volatile String pendiente = "", panel = "";
     private Llamadas abierto;
     private Codigo codigo;
+    private Simbolo pausa;
     private Button verde, rojo, sobre;
     static final int NORMAL = 0xFF14233F, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, OSCURO = 0xFF04202A;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -90,6 +91,7 @@ public final class Principal extends Activity {
         if (abierto != null) abierto.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
+            pausa.musica(e.sonando());
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
@@ -235,7 +237,7 @@ public final class Principal extends Activity {
         for (int k = 0; k < 7; k++) { px(c[k], (k == 6 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"};
-        for (int k = 0; k < 3; k++) en(f, simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);
+        for (int k = 0; k < 3; k++) en(f, k == 1 ? pausa = (Simbolo) simbolo(e, s[k], n[k], fondo(VIDRIO)) : simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);
         // Salir: chica y transparente; solo se ilumina al tocarla.
         GradientDrawable r = new GradientDrawable();
         r.setShape(GradientDrawable.OVAL); r.setColor(0xFFFFFFFF);

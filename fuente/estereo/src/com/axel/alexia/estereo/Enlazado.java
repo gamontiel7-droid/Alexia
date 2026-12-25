@@ -38,6 +38,9 @@ public final class Enlazado extends Service {
     volatile int fase = BUSCANDO;
     volatile String estado = "", cancion = "", texto = "", numero = "", nombre = "", aviso = "";
     volatile boolean oyendo, dj, remix, sinSenal, musicaAqui;
+    private volatile boolean suenaAlla, sonaba;
+    /** Aqui mismo se le pregunta al audio del estereo; si suena en el telefono, lo dice el telefono. */
+    boolean sonando() { if (fase == LISTO && !musicaAqui) return suenaAlla; if (modo == 0) sonaba = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive(); return sonaba; }
     volatile int modo = 0, llamada = 0, mensajes = 0, auxilio = 0;
     private volatile String publica = "";
     volatile boolean buscando;
@@ -216,7 +219,7 @@ public final class Enlazado extends Service {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
         modo = j.optInt("modo", oyendo ? 1 : 0);
-        musicaAqui = j.optBoolean("musica_aqui");
+        musicaAqui = j.optBoolean("musica_aqui"); suenaAlla = j.optBoolean("suena", true);
         int ax = auxilio;
         auxilio = j.optInt("auxilio");
         if (ax == 0 && auxilio > 0) h.post(new Runnable() { @Override public void run() { menu(); } });

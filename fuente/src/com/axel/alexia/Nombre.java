@@ -16,7 +16,10 @@ public final class Nombre {
     private static final int N = 1536;
 
     /** Deja solo la palabra. null si no parece una palabra corta. */
-    public static short[] recortar(short[] x) {
+    public static short[] recortar(short[] x) { return recortar(x, 4000, 30000); }
+    /** Una frase: entre 1 y 4 segundos. */
+    public static short[] recortarFrase(short[] x) { return recortar(x, 16000, 62000); }
+    private static short[] recortar(short[] x, int min, int tope) {
         int n = x.length;
         if (n < 3200) return null;
         float[] e = new float[n];
@@ -37,7 +40,7 @@ public final class Nombre {
         while (b > a && e[b] < corte) b--;
         a = Math.max(0, a - 240);
         b = Math.min(n, b + 80);
-        if (b - a < 4000 || b - a > 30000) return null;
+        if (b - a < min || b - a > tope) return null;
         return java.util.Arrays.copyOfRange(x, a, b);
     }
 
@@ -79,13 +82,16 @@ public final class Nombre {
     }
 
     /** Devuelve 1536 pesos y un sesgo para Oido.propio. */
-    public static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras) throws IOException {
+    public static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras) throws IOException { return aprender(banco, oido, palabras, 1f); }
+    /** parte: en que punto de la frase debe responder. 1 es al final. */
+    static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras, float parte) throws IOException {
         Random r = new Random(7);
         List<float[]> v = new ArrayList<float[]>();
         short[] b = new short[Oido.BLOQUE];
         int[] fin = new int[1];
         for (short[] p : palabras) for (int k = 0; k < 8; k++) {
             short[] x = variar(p, r, fin);
+            fin[0] = 18000 + Math.round((fin[0] - 18000) * parte);
             oido.reiniciar();
             for (int i = 0; (i + 1) * Oido.BLOQUE <= x.length; i++) {
                 System.arraycopy(x, i * Oido.BLOQUE, b, 0, Oido.BLOQUE);

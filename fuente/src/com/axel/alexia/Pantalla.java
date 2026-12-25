@@ -40,13 +40,12 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class Pantalla extends Activity {
+public final class Pantalla extends Piezas {
     static volatile boolean visible;
-    private static final int FONDO = 0xFF0B1220, TARJETA = 0xFF162138, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, AMBAR = 0xFFFFB703;
     private final Handler h = new Handler(Looper.getMainLooper());
     private Inicio inicio;
     private ScrollView hoja;
-    private TextView estereo, auxFalta, auxContactos, auxLog;
+    private TextView estereo;
 
     private TextView vozTexto, nombreTexto;
     private LinearLayout pendientes;
@@ -58,7 +57,12 @@ public final class Pantalla extends Activity {
 
     void verAjustes(boolean si) { hoja.setVisibility(si ? View.VISIBLE : View.GONE); inicio.setVisibility(si ? View.GONE : View.VISIBLE); if (si) hoja.scrollTo(0, 0); }
     @Override public void onBackPressed() { if (hoja.getVisibility() == View.VISIBLE) verAjustes(false); else if (!inicio.cerrarMenu()) moveTaskToBack(true); }
-    void tocarCirculo() { if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else Voz.actual.activar(); }
+    void apagar() {
+        Datos.p(this).edit().putBoolean("encendida", false).apply();
+        // Con una emergencia activa solo parece apagada: el mapa sigue hasta desactivarla en Seguridad.
+        if (Voz.actual != null && Voz.actual.aux.activa()) Voz.actual.fingir(true); else stopService(new Intent(this, Voz.class));
+    }
+    void tocarCirculo() { if (Voz.actual != null && Voz.actual.fingida) { Datos.p(this).edit().putBoolean("encendida", true).apply(); Voz.actual.fingir(false); } else if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else Voz.actual.activar(); }
     void orden(String o) { if (Voz.actual == null) aviso("Primero toca el círculo para encender a Alexia"); else Voz.actual.orden(o); }
     void abrirApp(String paquete, String nombre) { Intent i = getPackageManager().getLaunchIntentForPackage(paquete); if (i == null) aviso("No tienes instalado " + nombre); else ir(i); }
 
@@ -93,13 +97,16 @@ public final class Pantalla extends Activity {
         View hueco = new View(this);
         fila.addView(hueco, new LinearLayout.LayoutParams(dp(12), 1));
         fila.addView(boton("Apagar", new Runnable() { @Override public void run() {
-            Datos.p(Pantalla.this).edit().putBoolean("encendida", false).apply();
-            stopService(new Intent(Pantalla.this, Voz.class));
+            apagar();
             verAjustes(false);
         } }), new LinearLayout.LayoutParams(0, dp(56), 1));
         l.addView(fila);
 
         pendientes = tarjeta(l, "Falta por activar");
+
+        LinearLayout sg = tarjeta(l, "Seguridad");
+        sg.addView(texto("Sistema de emergencia. Pide tu huella o el bloqueo de tu teléfono para entrar.", 16, SUAVE));
+        sg.addView(boton("Abrir seguridad", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Seguridad.class)); } }), alto());
 
         LinearLayout ac = tarjeta(l, "Actualización");
         version = texto("", 17, SUAVE);
@@ -182,7 +189,6 @@ public final class Pantalla extends Activity {
         ll.addView(texto("Para leer tus WhatsApp hace falta el complemento Alexia Mensajes. Nada se envía solo: queda escrito y tú tocas enviar.", 16, SUAVE));
         ll.addView(boton("Descargar Alexia Mensajes", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gamontiel7-droid/Alexia/raw/main/Mensajes.apk"))); } }), alto());
 
-        emergencia(l);
 
         LinearLayout pr = tarjeta(l, "Probar escribiendo");
         final EditText e = campo("Ejemplo: pon cumbia");
@@ -244,6 +250,7 @@ public final class Pantalla extends Activity {
         } }), alto());
 
         LinearLayout aj = tarjeta(l, "Otros ajustes");
+        aj.addView(interruptor("Círculo flotante sobre otras apps", "flotante", true));
         aj.addView(gira("luz", new String[]{"Pantalla: automática (día y noche)", "Pantalla: de día", "Pantalla: de noche"}), alto());
         aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));
         final Button s = boton("", null);
@@ -274,16 +281,6 @@ public final class Pantalla extends Activity {
     private void pintarMusica() { String n = Datos.p(this).getString("musica_en", ""); musicaEn.setText("La música suena: " + (n.isEmpty() ? "en este teléfono" : "en el estéreo (" + n + ")")); }
 
     /** Boton que va pasando por sus opciones. */
-    private Button gira(final String clave, final String[] n) {
-        final Button b = boton("", null);
-        b.setText(n[Math.min(n.length - 1, Datos.p(this).getInt(clave, 0))]);
-        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            int k = (Datos.p(Pantalla.this).getInt(clave, 0) + 1) % n.length;
-            Datos.p(Pantalla.this).edit().putInt(clave, k).apply();
-            b.setText(n[k]);
-        } });
-        return b;
-    }
 
     void elegirMusica() {
         final SpotifyWeb w = Voz.web(getApplicationContext());
@@ -328,7 +325,6 @@ public final class Pantalla extends Activity {
         } });
     }
 
-    private volatile Thread grabador;
     private void grabarNombre(final String n) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); return; }
         final TextView t = texto("Prepárate…", 24, TEXTO);
@@ -345,7 +341,7 @@ public final class Pantalla extends Activity {
             final Thread yo = Thread.currentThread();
             String mal = null;
             try {
-                final List<short[]> l = oirNombre(n, t, yo);
+                final List<short[]> l = grabar5(n, t, yo, false);
                 if (grabador != yo) return;
                 decirEn(t, "Aprendiendo tu voz…\nPuede tardar medio minuto.");
                 Oido o = new Oido(getAssets().open("oido.bin"));
@@ -365,37 +361,6 @@ public final class Pantalla extends Activity {
         } }, "nombre");
         grabador = h1;
         h1.start();
-    }
-
-    private void decirEn(final TextView t, final String s) { h.post(new Runnable() { @Override public void run() { t.setText(s); } }); }
-
-    /** Graba 5 veces la palabra; detecta sola cuando empiezas y cuando terminas. */
-    private List<short[]> oirNombre(String n, TextView t, Thread yo) throws Exception {
-        List<short[]> l = new java.util.ArrayList<short[]>();
-        Thread.sleep(700);
-        int min = android.media.AudioRecord.getMinBufferSize(16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-        android.media.AudioRecord r = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 32000));
-        try {
-            if (r.getState() != android.media.AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("El micrófono está ocupado. Intenta otra vez.");
-            r.startRecording();
-            Escucha e = new Escucha();
-            short[] b = new short[320];
-            long fin = System.currentTimeMillis() + 60000;
-            decirEn(t, "Di: “" + n + "”\n1 de 5");
-            while (l.size() < 5) {
-                if (grabador != yo) return l;
-                if (System.currentTimeMillis() > fin) throw new IllegalStateException("No te escuché bien. Intenta otra vez, más cerca del teléfono.");
-                int k = 0;
-                while (k < b.length) { int q = r.read(b, k, b.length - k); if (q <= 0) throw new java.io.IOException("microfono"); k += q; }
-                short[] p = e.oir(b);
-                if (p == null) continue;
-                p = Nombre.recortar(p);
-                if (p == null) { decirEn(t, "Esa no salió clara.\nDi solo: “" + n + "”\n" + (l.size() + 1) + " de 5"); continue; }
-                l.add(p);
-                if (l.size() < 5) decirEn(t, "✔ Bien. Otra vez:\n“" + n + "”\n" + (l.size() + 1) + " de 5");
-            }
-        } finally { try { r.stop(); } catch (RuntimeException e) { /* no empezo */ } r.release(); }
-        return l;
     }
 
     // ---------- Voz ----------
@@ -559,7 +524,6 @@ public final class Pantalla extends Activity {
     }
 
     /** Dalevoz puede mandar su codigo directo con alexia-axel://voz?c=... Siempre se pregunta antes. */
-    @Override protected void onActivityResult(int c, int r, Intent d) { super.onActivityResult(c, r, d); if (c == 21 && r == RESULT_OK && d != null && d.getData() != null) agregarContacto(d); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
     private void revisarEnlace() {
         Intent i = getIntent();
@@ -733,7 +697,6 @@ public final class Pantalla extends Activity {
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
-        if (c == 12) { if (Voz.actual != null) encender(); if (!tiene(Manifest.permission.SEND_SMS)) aviso("Falta SMS. Si sale bloqueado: Datos de la app, tres puntos, Permitir ajustes restringidos."); return; }
         if (c == 11) { if (!Telefono.listo(this)) aviso("Sin esos permisos no puedo llamar"); return; }
         if (c == 10) { if (Enlace.permisoAnuncio(this)) hacerCentral(); else aviso("Sin ese permiso no me pueden encontrar"); return; }
         if (c == 9) { if (!Enlace.permiso(this)) aviso("Sin ese permiso no puedo recibir direcciones"); return; }
@@ -742,12 +705,10 @@ public final class Pantalla extends Activity {
         else aviso("Sin el micrófono no puedo escucharte");
     }
 
-    private boolean tiene(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
 
     private final Runnable refresco = new Runnable() { @Override public void run() {
         Voz v = Voz.actual;
         inicio.vuelta(v, pendientes.getVisibility() == View.VISIBLE);
-        pintarAuxilio();
         if (v != null && v.pidiendo() && !v.pideId.equals(preguntado)) {
             preguntado = v.pideId;
             final String id = v.pideId;
@@ -799,79 +760,6 @@ public final class Pantalla extends Activity {
         h.postDelayed(this, hoja.getVisibility() == View.VISIBLE ? 700 : 300);
     } };
 
-    // ---------- Sistema de emergencia ----------
-    private void emergencia(LinearLayout l) {
-        LinearLayout c = tarjeta(l, "Sistema de emergencia");
-        c.addView(texto("Di “Alexa” y tu frase. Tendrás 20 segundos para poner tu código. Si no lo pones, o pones otro, se manda tu ubicación por SMS a tus contactos. La pantalla siempre dice “desactivado”.", 16, SUAVE));
-        c.addView(interruptor("Activado", "aux_si", false));
-        auxFalta = texto("", 17, AMBAR);
-        c.addView(auxFalta);
-        final EditText f = campo("Tu frase, por ejemplo: pon la rola de mi abuela"), k = campo("Código, de 4 a 12 números"), k2 = campo("Repite el código"), n = campo("Tu nombre en el mensaje"), x = campo("Liga y clave de tu GPS, si quieres mandarlas");
-        f.setText(Datos.p(this).getString("aux_frase", "")); n.setText(Datos.p(this).getString("aux_nombre", "")); x.setText(Datos.p(this).getString("aux_extra", ""));
-        k.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD); k2.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        x.setSingleLine(false);
-        for (EditText e : new EditText[]{f, n, x, k, k2}) c.addView(e);
-        c.addView(boton("Guardar", new Runnable() { @Override public void run() {
-            String fr = f.getText().toString().trim(), a = k.getText().toString(), b = k2.getText().toString();
-            if (!Alarma.esFrase(fr, fr) || !fr.contains(" ")) { aviso("La frase debe tener dos palabras o más"); return; }
-            if ((!a.isEmpty() || !b.isEmpty()) && (!a.equals(b) || !a.matches("\\d{4,12}"))) { aviso("Los códigos no son iguales o les faltan números"); return; }
-            android.content.SharedPreferences.Editor e = Datos.p(Pantalla.this).edit().putString("aux_frase", fr).putString("aux_nombre", n.getText().toString().trim()).putString("aux_extra", x.getText().toString().trim());
-            try { if (!a.isEmpty()) e.putString("aux_codigo", Alarma.sellar(a)); } catch (Exception z) { aviso("No pude guardar el código"); return; }
-            e.commit(); k.setText(""); k2.setText("");
-            aviso("Guardado solo en este teléfono");
-        } }), alto());
-        auxContactos = texto("", 17, TEXTO);
-        c.addView(auxContactos);
-        c.addView(boton("Agregar contacto", new Runnable() { @Override public void run() {
-            if (Auxilio.contactos(Pantalla.this).size() >= 5) { aviso("Son 5 como máximo"); return; }
-            try { startActivityForResult(new Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), 21); } catch (RuntimeException e) { aviso("Tu teléfono no abrió los contactos"); }
-        } }), alto());
-        c.addView(boton("Quitar contactos", new Runnable() { @Override public void run() { Datos.p(Pantalla.this).edit().remove("aux_contactos").apply(); } }), alto());
-        c.addView(boton("Permitir mensajes y ubicación", new Runnable() { @Override public void run() {
-            boolean ya = Datos.p(Pantalla.this).getBoolean("pidioAux", false);
-            boolean falta = !tiene(Manifest.permission.SEND_SMS) || !tiene(Manifest.permission.ACCESS_FINE_LOCATION);
-            if (!falta) { aviso("Ya están permitidos"); return; }
-            if (ya && !shouldShowRequestPermissionRationale(Manifest.permission.SEND_SMS) && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) { aviso("Entra a Permisos y activa SMS y Ubicación"); ir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
-            else { Datos.p(Pantalla.this).edit().putBoolean("pidioAux", true).apply(); requestPermissions(new String[]{Manifest.permission.SEND_SMS, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 12); }
-        } }), alto());
-        c.addView(gira("aux_911", new String[]{"911: que llamen mis contactos", "911: dejarlo puesto en la pantalla"}), alto());
-        c.addView(texto("Android no deja que una app marque sola al 911. Si lo dejas puesto en la pantalla, quien esté contigo lo puede ver.", 16, SUAVE));
-        c.addView(boton("Probar sin mandar nada", new Runnable() { @Override public void run() { if (Voz.actual == null) aviso("Primero enciende a Alexia"); else if (Datos.p(Pantalla.this).getString("aux_codigo", "").isEmpty()) aviso("Primero guarda tu código"); else Voz.actual.aux.pedir(true); } }), alto());
-        c.addView(boton("Mandar un SMS de prueba", new Runnable() { @Override public void run() {
-            if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
-            if (Auxilio.contactos(Pantalla.this).isEmpty() || !tiene(Manifest.permission.SEND_SMS)) { aviso("Falta un contacto o el permiso de mensajes"); return; }
-            StringBuilder q = new StringBuilder("Les llegará un SMS que dice que es prueba, con tu ubicación. Puede costar según tu plan.\n");
-            for (String[] z : Auxilio.contactos(Pantalla.this)) q.append("\n• ").append(z[0]);
-            new AlertDialog.Builder(Pantalla.this).setTitle("¿Mandar prueba?").setMessage(q).setPositiveButton("Mandar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.aux.probarEnvio(); } }).setNegativeButton("No", null).show();
-        } }), alto());
-        auxLog = texto("", 16, SUAVE);
-        c.addView(auxLog);
-    }
-    private void pintarAuxilio() {
-        String s = Auxilio.falta(this);
-        if (s.isEmpty()) s = Datos.p(this).getBoolean("aux_si", false) ? "" : "Todo listo. Falta encender “Activado”.";
-        if (!s.contentEquals(auxFalta.getText())) auxFalta.setText(s);
-        StringBuilder b = new StringBuilder("Se avisa a: ");
-        List<String[]> l = Auxilio.contactos(this);
-        for (int i = 0; i < l.size(); i++) b.append(i > 0 ? ", " : "").append(l.get(i)[0]);
-        if (l.isEmpty()) b.append("nadie todavía");
-        if (!b.toString().contentEquals(auxContactos.getText())) auxContactos.setText(b);
-        String g = Datos.p(this).getString("aux_log", "");
-        if (!g.contentEquals(auxLog.getText())) auxLog.setText(g);
-    }
-    private void agregarContacto(Intent d) {
-        android.database.Cursor q = null;
-        try {
-            q = getContentResolver().query(d.getData(), new String[]{android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null);
-            if (q == null || !q.moveToFirst()) { aviso("No pude leer ese contacto"); return; }
-            String n = String.valueOf(q.getString(0)).replaceAll("[|\\n]", " "), u = Agenda.digitos(String.valueOf(q.getString(1)));
-            if (u.replaceAll("[^0-9]", "").length() < 10) { aviso("Ese número no tiene 10 dígitos"); return; }
-            String a = Datos.p(this).getString("aux_contactos", "");
-            if (!a.contains("|" + u)) Datos.p(this).edit().putString("aux_contactos", a.isEmpty() ? n + "|" + u : a + "\n" + n + "|" + u).apply();
-        } catch (RuntimeException e) { aviso("No pude leer ese contacto"); }
-        finally { if (q != null) q.close(); }
-    }
-
     private void verPendientes() {
         boolean encima = Settings.canDrawOverlays(this);
         boolean bat = ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
@@ -907,67 +795,4 @@ public final class Pantalla extends Activity {
             } }).setNegativeButton("Cerrar", null).show();
     }
 
-    // ---------- Piezas ----------
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    private LinearLayout columna() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-    private TextView texto(String s, int t, int c) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(c); v.setPadding(0, dp(4), 0, dp(4)); return v; }
-    private LinearLayout.LayoutParams alto() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.topMargin = dp(10);
-        return p;
-    }
-    private LinearLayout tarjeta(LinearLayout l, String t) {
-        LinearLayout c = columna();
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(TARJETA);
-        g.setCornerRadius(dp(18));
-        c.setBackground(g);
-        c.setPadding(dp(18), dp(14), dp(18), dp(18));
-        TextView v = texto(t, 20, TEXTO);
-        v.setTypeface(Typeface.DEFAULT_BOLD);
-        c.addView(v);
-        LinearLayout.LayoutParams p = alto();
-        p.topMargin = dp(18);
-        l.addView(c, p);
-        return c;
-    }
-    private Button boton(String t, final Runnable r) {
-        Button b = new Button(this);
-        b.setText(t);
-        b.setAllCaps(false);
-        b.setTextSize(18);
-        b.setTextColor(TEXTO);
-        b.setMinHeight(dp(56));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xFF2A3B5C);
-        g.setCornerRadius(dp(14));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null));
-        if (r != null) b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } });
-        return b;
-    }
-    private EditText campo(String s) {
-        EditText e = new EditText(this);
-        e.setHint(s);
-        e.setHintTextColor(0xFF8FA1C0);
-        e.setTextColor(TEXTO);
-        e.setTextSize(18);
-        e.setSingleLine(true);
-        e.setMinHeight(dp(52));
-        e.setBackgroundTintList(ColorStateList.valueOf(AZUL));
-        return e;
-    }
-    private Switch interruptor(String t, final String clave, boolean def) {
-        Switch s = new Switch(this);
-        s.setText(t);
-        s.setTextSize(17);
-        s.setTextColor(TEXTO);
-        s.setMinHeight(dp(52));
-        s.setChecked(Datos.p(this).getBoolean(clave, def));
-        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { @Override public void onCheckedChanged(CompoundButton b, boolean v) {
-            Datos.p(Pantalla.this).edit().putBoolean(clave, v).apply();
-        } });
-        return s;
-    }
-    private void aviso(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
-    void ir(Intent i) { try { startActivity(i); } catch (RuntimeException e) { aviso("Tu teléfono no abrió esa pantalla"); } }
 }

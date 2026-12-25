@@ -29,6 +29,7 @@ final class Mitad {
     private final float u;
     private FrameLayout panel, pregunta;
     private Orbe orbe;
+    private Simbolo pausa;
     private TextView letrero;
     private View velo;
     private Button abrir;
@@ -100,7 +101,7 @@ final class Mitad {
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] o = {"anterior", "pausa", "siguiente"};
         float b = (a - 40 * u) / 3;
-        for (int i = 0; i < 3; i++) { final String q = o[i]; Simbolo z = new Simbolo(e, s[i]); z.setBackground(fondo(VIDRIO)); z.setContentDescription(q); z.setOnClickListener(toque(new Runnable() { @Override public void run() { e.aviso = ""; e.orden(q); } })); en(f, z, 10 * u + i * (b + 10 * u), H - 62 * u, b, 54 * u); }
+        for (int i = 0; i < 3; i++) { final String q = o[i]; Simbolo z = new Simbolo(e, s[i]); z.setBackground(fondo(VIDRIO)); z.setContentDescription(q); if (i == 1) pausa = z; z.setOnClickListener(toque(new Runnable() { @Override public void run() { e.aviso = ""; e.orden(q); } })); en(f, z, 10 * u + i * (b + 10 * u), H - 62 * u, b, 54 * u); }
         velo = new View(e); velo.setBackgroundColor(0xFF000000); velo.setAlpha(0); en(f, velo, 0, 0, a, H);
         try { w.addView(f, lugar(W - a, 0, a, H)); } catch (RuntimeException x) { e.menu(); return; }
         panel = f;
@@ -109,6 +110,7 @@ final class Mitad {
     private final Runnable vida = new Runnable() { @Override public void run() {
         if (panel == null) return;
         if (Principal.visible) { quitar(); return; }
+        pausa.musica(e.sonando());
         orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
         String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion.isEmpty() ? "" : e.cancion;
         if (!t.contentEquals(letrero.getText())) letrero.setText(t);

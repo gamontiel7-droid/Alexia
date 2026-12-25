@@ -108,15 +108,16 @@ public final class Voz extends Service implements Control.Dueno {
         String a = i == null ? null : i.getAction();
         if (DETENER.equals(a)) {
             Datos.p(this).edit().putBoolean("encendida", false).apply();
+            if (aux != null && aux.activa()) { fingir(true); return START_NOT_STICKY; }
             stopSelf();
             return START_NOT_STICKY;
         }
         try {
             if (Build.VERSION.SDK_INT >= 30) {
                 // Con permiso de ubicacion, el GPS sirve aunque se vea otra app. Solo se prende en una emergencia.
-                boolean gps = Telefono.tiene(this, Manifest.permission.ACCESS_FINE_LOCATION);
-                try { startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | (gps ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0)); }
-                catch (RuntimeException e) { if (!gps) throw e; startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
+                boolean gps = Telefono.tiene(this, Manifest.permission.ACCESS_FINE_LOCATION), cam = Telefono.tiene(this, Manifest.permission.CAMERA);
+                try { startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE | (gps ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0) | (cam ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA : 0)); }
+                catch (RuntimeException e) { if (!gps && !cam) throw e; startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); }
             }
             else startForeground(1, nota());
         } catch (RuntimeException e) { if (actual == null) stopSelf(); return START_NOT_STICKY; }
@@ -146,6 +147,7 @@ public final class Voz extends Service implements Control.Dueno {
         prepararVoz(at);
         tel = new Telefono(this, audio);
         aux = new Auxilio(this, h);
+        flota = new Flotante(this, h);
         web = web(this);
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
@@ -156,6 +158,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.post(avisarTurno);
         h.postDelayed(vigilar, 15000);
         h.postDelayed(cuidarLlamada, 1000);
+        h.postDelayed(mirarCancion, 3000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -167,6 +170,22 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Telefono ----------
     Telefono tel;
     Auxilio aux;
+    private Flotante flota;
+    String pista() { return pista; }
+    String artista() { return artista; }
+    /** Pregunta a Spotify que suena, solo si alguien esta viendo la pantalla. */
+    private final Runnable mirarCancion = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        if ((Pantalla.visible || hayEstereo()) && !dj && web.conectado() && sonando()) musica.execute(new Runnable() { @Override public void run() {
+            try { final String[] s = web.suena(); if (s != null) h.post(new Runnable() { @Override public void run() { nuevaPista(s[0], s[1], s[2]); } }); } catch (Exception e) { /* a la otra */ }
+        } });
+        h.postDelayed(this, 7000);
+    } };
+    // Si suena en el telefono se le pregunta al audio; en el estereo se sigue lo ultimo que se pidio.
+    private volatile boolean suenaAlla, sonaba;
+    boolean sonando() { if (musicaEstereo()) return suenaAlla; if (estado == ESPERA) sonaba = audio.isMusicActive(); return sonaba; }
+    volatile boolean fingida;
+    void fingir(boolean si) { fingida = si; if (si) { if (estado != ESPERA) cancelar(); pararOido(); } else arrancarOido(); }
     boolean ocupada() { return estado != ESPERA; }
     int modoOrbe() { return estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0; }
     boolean enDj() { return dj && !remix; }
@@ -422,6 +441,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (enlace != null) enlace.cerrar();
             if (recibo != null) recibo.cerrar();
             if (aux != null) aux.cerrar();
+            if (flota != null) flota.quitar();
             soltarFoco();
             red.shutdownNow();
             buscador.shutdownNow();
@@ -458,7 +478,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Oido: espera el nombre ----------
 
     private void arrancarOido() {
-        if (cerrado || grabando || enLlamada || pausada() || hiloOido != null || estado == OYENDO) return;
+        if (cerrado || grabando || enLlamada || fingida || pausada() || hiloOido != null || estado == OYENDO) return;
         Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
         hiloOido = t;
         t.start();
@@ -469,6 +489,7 @@ public final class Voz extends Service implements Control.Dueno {
     void grabarNombre(boolean si) {
         if (si) cancelar();
         grabando = si;
+        if (!si) aux.cargarFrase();
         pararOido();
         ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, nota());
         if (!si && estado != OYENDO) arrancarOido();
@@ -490,6 +511,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (oido == null) oido = new Oido(getAssets().open("oido.bin"));
             synchronized (oido) {
                 oido.reiniciar();
+                if (aux.frase != null) aux.frase.reiniciar();
                 int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 32000));
@@ -508,7 +530,10 @@ public final class Voz extends Service implements Control.Dueno {
                     }
                     if (hiloOido != yo) break;
                     if (cuenta++ % 10 == 0) lim = limites();
-                    if (propio == null ? oido.oye(b, lim[0], lim[1]) : oido.oyePropio(b, propio, lim[2])) {
+                    boolean nombre = propio == null ? oido.oye(b, lim[0], lim[1]) : oido.oyePropio(b, propio, lim[2]);
+                    Frase fr = aux.frase;
+                    if (fr != null && aux.escuchaFrase() && fr.oye(oido, aux.limite())) h.post(new Runnable() { @Override public void run() { if (!cerrado) aux.oida(); } });
+                    if (nombre) {
                         h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; activar(); } } });
                         break;
                     }
@@ -538,7 +563,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Escuchar la orden ----------
 
     void activar() {
-        if (cerrado || estado == OYENDO) return;
+        if (cerrado || fingida || estado == OYENDO) return;
         if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
         dicho = "";
@@ -834,6 +859,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) suenaAlla = !suenaAlla; else suenaAlla = k != KeyEvent.KEYCODE_MEDIA_PAUSE;
             if (musicaEstereo() && web.conectado()) {
                 final String b = k == KeyEvent.KEYCODE_MEDIA_NEXT ? "next" : k == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "previous" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "pause" : k == KeyEvent.KEYCODE_MEDIA_PLAY ? "play" : "cambiar";
                 musica.execute(new Runnable() { @Override public void run() { try { web.boton(b); } catch (Exception e) { h.post(new Runnable() { @Override public void run() { aviso = "Spotify no obedeció en el estéreo"; } }); } } });
@@ -892,8 +918,15 @@ public final class Voz extends Service implements Control.Dueno {
                     if (ap == null) ap = miAparato(false);
                     // Si no se sabe cual es, se le da play un momento aqui: el que quede activo es este telefono.
                     if (ap == null) { h.post(tecla(KeyEvent.KEYCODE_MEDIA_PLAY)); Thread.sleep(2500); ap = miAparato(audio.isMusicActive()); }
+                    // Se despierta a Spotify por dentro, sin abrir su pantalla.
+                    if (ap == null) {
+                        h.post(new Runnable() { @Override public void run() { despertarSpotify(); } });
+                        for (int i = 0; ap == null && i < 4; i++) { Thread.sleep(1800); ap = miAparato(audio.isMusicActive()); }
+                        soltarSpotify();
+                    }
                     if (ap == null) {
                         h.post(new Runnable() { @Override public void run() {
+                            volverAlexia = Pantalla.visible;
                             if (lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify")) volverAWaze();
                         } });
                         for (int i = 0; ap == null && i < 4; i++) {
@@ -910,6 +943,7 @@ public final class Voz extends Service implements Control.Dueno {
                             Datos.p(Voz.this).edit().remove("sp_aparato").commit(); // cambio de numero: se busca de nuevo
                             throw new SpotifyWeb.Falla(404, "Spotify perdió este teléfono. Repite la canción, por favor.");
                         }
+                        suenaAlla = true;
                         if (e.cuerpo.has("uris")) ultimaDelBloque = ultimo(e);
                         contesto = "Va " + e.nombre;
                     }
@@ -983,7 +1017,31 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
+    private boolean volverAlexia;
+    private android.media.browse.MediaBrowser puente;
+    /** Lo mismo que hace un reloj o el auto: conectarse a su servicio de musica y darle play. Su pantalla no se abre. */
+    private void despertarSpotify() {
+        try {
+            List<ResolveInfo> l = getPackageManager().queryIntentServices(new Intent("android.media.browse.MediaBrowserService").setPackage(SPOTIFY), 0);
+            if (!l.isEmpty() && puente == null) {
+                puente = new android.media.browse.MediaBrowser(this, new android.content.ComponentName(SPOTIFY, l.get(0).serviceInfo.name), new android.media.browse.MediaBrowser.ConnectionCallback(), null);
+                puente.connect();
+            }
+        } catch (RuntimeException e) { puente = null; }
+        try {
+            for (ResolveInfo x : getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(SPOTIFY), 0)) {
+                android.content.ComponentName c = new android.content.ComponentName(SPOTIFY, x.activityInfo.name);
+                sendOrderedBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(c).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)), null);
+                sendOrderedBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(c).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)), null);
+                break;
+            }
+        } catch (RuntimeException e) { /* se usa el otro camino */ }
+    }
+    private void soltarSpotify() { h.postDelayed(new Runnable() { @Override public void run() { if (puente != null) { try { puente.disconnect(); } catch (RuntimeException e) { /* ya */ } puente = null; } } }, 20000); }
+
     private void volverAWaze() {
+        // Si se estaba viendo Alexia, se regresa a ella.
+        if (volverAlexia) { volverAlexia = false; h.postDelayed(new Runnable() { @Override public void run() { if (!cerrado && !Pantalla.visible) lanzar(new Intent(Voz.this, Pantalla.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), "Alexia"); } }, 3500); return; }
         if (enEstereo() && !enTelefono()) return; // el mapa esta en el estereo, no aqui
         if (Datos.p(this).getBoolean("volver", true) && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 2 * 3600000L)
             h.postDelayed(waze(""), 6000);
@@ -994,6 +1052,7 @@ public final class Voz extends Service implements Control.Dueno {
             Intent i = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(SPOTIFY);
             i.putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
             i.putExtra(SearchManager.QUERY, que);
+            volverAlexia = Pantalla.visible;
             if (lanzar(i, "Spotify")) volverAWaze();
         } };
     }
@@ -1485,7 +1544,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("pub", tel.publica()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("suena", sonando()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }

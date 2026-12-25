@@ -1,7 +1,7 @@
 {
- "codigo": 12,
- "nombre": "2.1",
- "archivo": "Alexia-2.1.apk",
- "sha256": "76f5461d5fde1c103f97b458da7bea856b62ad0c83fba0daec6de1c6fffcf6a9",
- "cambios": "Alineada con Productividad 19: código cifrado, una orden a la vez y confirmación"
+ "codigo": 13,
+ "nombre": "2.2",
+ "archivo": "Alexia-2.2.apk",
+ "sha256": "aebedf5492598d98f54df844a290386c15ab5721e344d685c26bd7a086db6d14",
+ "cambios": "Permiso por teléfono en Productividad, sin código largo"
 }

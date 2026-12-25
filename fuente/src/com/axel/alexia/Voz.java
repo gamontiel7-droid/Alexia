@@ -129,6 +129,7 @@ public final class Voz extends Service implements Control.Dueno {
                 }, h).build();
         despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alexia:oido");
         despierto.acquire();
+        borrarCodigoViejo();
         prepararVoz(at);
         web = web(this);
         gustos = new Gustos(almacen(this));
@@ -276,6 +277,17 @@ public final class Voz extends Service implements Control.Dueno {
                 .setContentText("Di “Alexa” y espera el tono").setContentIntent(abrir).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Hablar", ha).build())
                 .addAction(new Notification.Action.Builder(null, "Apagar", de).build()).build();
+    }
+
+    /** La version 2.1 podia guardar un codigo que ya no se usa: se borra del telefono. */
+    private void borrarCodigoViejo() {
+        if (!Datos.p(this).contains("codigo_apps") && !Datos.p(this).contains("codigo_usado")) return;
+        Datos.p(this).edit().remove("codigo_apps").remove("codigo_usado").commit();
+        try {
+            java.security.KeyStore k = java.security.KeyStore.getInstance("AndroidKeyStore");
+            k.load(null);
+            k.deleteEntry("alexia_codigo_apps");
+        } catch (Exception e) { /* no habia */ }
     }
 
     // ---------- Oido: espera el nombre ----------
@@ -757,7 +769,6 @@ public final class Voz extends Service implements Control.Dueno {
                 int r = entregas.llega(id, clave, Datos.claveEnlace(Voz.this));
                 if (r < 0) return false;
                 if (r == 1) h.post(new Runnable() { @Override public void run() {
-                    if (!e.equals("error") && Secreto.hay(Voz.this)) Datos.p(Voz.this).edit().putBoolean("codigo_usado", true).apply();
                     contarle(Entregas.frase(e));
                     if (!e.equals("error") || !porMandar.isEmpty()) siguienteNota();
                 } });
@@ -813,14 +824,11 @@ public final class Voz extends Service implements Control.Dueno {
             JSONObject j = new JSONObject().put("v", 1).put("id", id).put("clave", Datos.claveEnlace(this)).put("tipo", a.tipo).put("concepto", a.concepto)
                     .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
             if (a.monto > 0) j.put("monto", a.monto);
-            // El codigo va solo hasta que Productividad confirme una vez; despues basta la clave de este telefono.
-            if (!Datos.p(this).getBoolean("codigo_usado", false)) { String c = Secreto.leer(this); if (!c.isEmpty()) j.put("codigo", c); }
             String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
             if (!lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.PRODUCTIVIDAD + "/#alexia=" + b)).setPackage("com.android.chrome"), "Chrome")) { avisar("No lo mandé: " + aviso); siguienteNota(); return; }
             entregas.mandada(id);
             h.postDelayed(new Runnable() { @Override public void run() {
                 if (!entregas.vencio(id)) return;
-                Datos.p(Voz.this).edit().putBoolean("codigo_usado", false).apply();
                 contarle("No pude confirmar, revisa Productividad");
                 if (!porMandar.isEmpty()) siguienteNota(); // si no hay otra, deja Productividad a la vista
             } }, Entregas.ESPERA);

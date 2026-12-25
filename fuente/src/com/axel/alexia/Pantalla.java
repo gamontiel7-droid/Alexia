@@ -1,0 +1,325 @@
+package com.axel.alexia;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class Pantalla extends Activity {
+    static volatile boolean visible;
+    private static final int FONDO = 0xFF0B1220, TARJETA = 0xFF162138, TEXTO = 0xFFEEF4FF, SUAVE = 0xFFB6C5DE, AZUL = 0xFF19B6D9, AMBAR = 0xFFFFB703;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private Button grande;
+    private TextView estado, detalle, estereo;
+    private LinearLayout pendientes;
+    private Button actualizar;
+    private TextView version;
+    private String pendientesAntes = null;
+    private boolean encenderAlVolver;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        ScrollView sc = new ScrollView(this);
+        sc.setBackgroundColor(FONDO);
+        sc.setFillViewport(true);
+        final LinearLayout l = columna();
+        l.setPadding(dp(20), dp(20), dp(20), dp(32));
+        sc.addView(l);
+        sc.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) {
+                l.setPadding(dp(20), dp(20) + i.getSystemWindowInsetTop(), dp(20), dp(32) + i.getSystemWindowInsetBottom());
+                return i;
+            }
+        });
+        setContentView(sc);
+
+        TextView t = texto("Alexia", 32, TEXTO);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        l.addView(t);
+
+        grande = new Button(this);
+        grande.setAllCaps(false);
+        grande.setTextSize(24);
+        grande.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(200), dp(200));
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        p.topMargin = dp(20);
+        l.addView(grande, p);
+        grande.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            if (Voz.actual != null) Voz.actual.activar(); else encender();
+        } });
+        estado = texto("", 22, TEXTO);
+        estado.setGravity(Gravity.CENTER);
+        estado.setPadding(0, dp(18), 0, 0);
+        l.addView(estado);
+        detalle = texto("", 17, SUAVE);
+        detalle.setGravity(Gravity.CENTER);
+        l.addView(detalle);
+
+        LinearLayout fila = new LinearLayout(this);
+        fila.setPadding(0, dp(12), 0, 0);
+        fila.addView(boton("Cancelar", new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.cancelar(); } }), new LinearLayout.LayoutParams(0, dp(56), 1));
+        View hueco = new View(this);
+        fila.addView(hueco, new LinearLayout.LayoutParams(dp(12), 1));
+        fila.addView(boton("Apagar", new Runnable() { @Override public void run() {
+            Datos.p(Pantalla.this).edit().putBoolean("encendida", false).apply();
+            stopService(new Intent(Pantalla.this, Voz.class));
+        } }), new LinearLayout.LayoutParams(0, dp(56), 1));
+        l.addView(fila);
+
+        pendientes = tarjeta(l, "Falta por activar");
+
+        LinearLayout ac = tarjeta(l, "Actualización");
+        version = texto("", 17, SUAVE);
+        ac.addView(version);
+        actualizar = boton("", new Runnable() { @Override public void run() {
+            if (!Actualizador.hay(Pantalla.this)) { Actualizador.buscar(Pantalla.this, true); return; }
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                aviso("Activa el permiso para Alexia, regresa y toca Actualizar otra vez");
+                ir(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            Actualizador.instalar(Pantalla.this);
+        } });
+        ac.addView(actualizar, alto());
+
+        LinearLayout pr = tarjeta(l, "Probar escribiendo");
+        final EditText e = campo("Ejemplo: pon cumbia");
+        pr.addView(e);
+        pr.addView(boton("Hacer esto", new Runnable() { @Override public void run() {
+            String x = e.getText().toString().trim();
+            if (Voz.actual == null) aviso("Primero enciende a Alexia");
+            else if (!x.isEmpty()) Voz.actual.procesar(x);
+        } }), alto());
+
+        LinearLayout es = tarjeta(l, "Control en el estéreo");
+        es.addView(interruptor("Permitir el control desde el estéreo", "estereo", true));
+        estereo = texto("", 18, SUAVE);
+        estereo.setTextIsSelectable(true);
+        es.addView(estereo);
+        es.addView(boton("Cambiar código", new Runnable() { @Override public void run() {
+            Datos.p(Pantalla.this).edit().remove("codigo").apply();
+            aviso("Código nuevo: " + Datos.codigo(Pantalla.this));
+        } }), alto());
+
+        LinearLayout dj = tarjeta(l, "DJ que platica");
+        dj.addView(texto("Pega aquí tu llave gratis de Gemini. Se guarda solo en este teléfono. Sin llave, las órdenes de música siguen funcionando.", 16, SUAVE));
+        final EditText g = campo(Datos.p(this).getString("gemini", "").isEmpty() ? "Llave de Gemini" : "Llave guardada. Pega otra para cambiarla");
+        g.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        dj.addView(g);
+        dj.addView(boton("Guardar llave", new Runnable() { @Override public void run() {
+            String x = g.getText().toString().trim();
+            if (x.length() < 10) { aviso("Pega la llave completa"); return; }
+            Datos.p(Pantalla.this).edit().putString("gemini", x).apply();
+            g.setText("");
+            g.setHint("Llave guardada. Pega otra para cambiarla");
+            aviso("Llave guardada");
+        } }), alto());
+        dj.addView(boton("Conseguir la llave", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); } }), alto());
+        dj.addView(boton("Borrar la llave", new Runnable() { @Override public void run() {
+            Datos.p(Pantalla.this).edit().remove("gemini").apply();
+            g.setHint("Llave de Gemini");
+            aviso("Llave borrada");
+        } }), alto());
+
+        LinearLayout aj = tarjeta(l, "Ajustes");
+        aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));
+        final Button s = boton("", null);
+        final String[] n = {"Poco sensible", "Normal", "Muy sensible"};
+        s.setText(n[Datos.p(this).getInt("sensible", 1)]);
+        s.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            int k = (Datos.p(Pantalla.this).getInt("sensible", 1) + 1) % 3;
+            Datos.p(Pantalla.this).edit().putInt("sensible", k).apply();
+            s.setText(n[k]);
+        } });
+        aj.addView(s, alto());
+        aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
+
+        mostrarFalla();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        visible = true;
+        h.post(refresco);
+        if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 6 * 3600000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);
+        if (encenderAlVolver) { encenderAlVolver = false; encender(); }
+        else if (Voz.actual == null && Datos.p(this).getBoolean("encendida", false) && tiene(Manifest.permission.RECORD_AUDIO)) encender();
+    }
+
+    @Override protected void onPause() { super.onPause(); visible = false; h.removeCallbacks(refresco); }
+
+    private void encender() {
+        List<String> f = new ArrayList<String>();
+        if (!tiene(Manifest.permission.RECORD_AUDIO)) f.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 33 && !tiene(Manifest.permission.POST_NOTIFICATIONS) && !Datos.p(this).getBoolean("pidioNotas", false)) {
+            f.add(Manifest.permission.POST_NOTIFICATIONS);
+            Datos.p(this).edit().putBoolean("pidioNotas", true).apply();
+        }
+        if (!f.isEmpty()) { requestPermissions(f.toArray(new String[0]), 7); return; }
+        try { Voz.encender(this); } catch (RuntimeException e) { aviso("No pude encender. Intenta otra vez."); }
+    }
+
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+        super.onRequestPermissionsResult(c, p, r);
+        if (tiene(Manifest.permission.RECORD_AUDIO)) { if (visible) encender(); else encenderAlVolver = true; }
+        else aviso("Sin el micrófono no puedo escucharte");
+    }
+
+    private boolean tiene(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    private final Runnable refresco = new Runnable() { @Override public void run() {
+        Voz v = Voz.actual;
+        boolean o = v != null && v.oyendo();
+        grande.setText(v == null ? "Encender" : o ? "Te escucho" : "Hablar");
+        GradientDrawable c = new GradientDrawable();
+        c.setShape(GradientDrawable.OVAL);
+        c.setColor(v == null ? 0xFF33425F : o ? AMBAR : AZUL);
+        grande.setBackground(c);
+        grande.setTextColor(v == null ? TEXTO : 0xFF04202A);
+        estado.setText(v == null ? "Está apagada" : v.estadoTexto());
+        String d = v == null ? "" : v.cancion().isEmpty() ? (v.dicho.isEmpty() ? "" : "Dijiste: " + v.dicho) : "Suena: " + v.cancion();
+        detalle.setText(d);
+        if (v != null) v.controlEstereo();
+        List<String> ds = Datos.direcciones();
+        StringBuilder sb = new StringBuilder();
+        if (ds.isEmpty()) sb.append("Conecta el estéreo a la zona WiFi de este teléfono, o los dos al mismo WiFi.");
+        else {
+            sb.append("En Chrome del estéreo escribe:\n");
+            for (String x : ds) sb.append(x.replace("http://", "")).append('\n');
+            sb.append("Código: ").append(Datos.codigo(Pantalla.this));
+        }
+        if (!sb.toString().contentEquals(estereo.getText())) estereo.setText(sb);
+        String nv = "Tienes la versión " + Actualizador.version(Pantalla.this) + (Actualizador.mensaje.isEmpty() ? "" : "\n" + Actualizador.mensaje)
+                + (Actualizador.hay(Pantalla.this) && !Actualizador.novedades().isEmpty() ? "\n" + Actualizador.novedades() : "");
+        if (!nv.contentEquals(version.getText())) version.setText(nv);
+        String tb = Actualizador.textoBoton(Pantalla.this);
+        if (!tb.contentEquals(actualizar.getText())) actualizar.setText(tb);
+        verPendientes();
+        h.postDelayed(this, 700);
+    } };
+
+    private void verPendientes() {
+        boolean encima = Settings.canDrawOverlays(this);
+        boolean bat = ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
+        boolean mic = tiene(Manifest.permission.RECORD_AUDIO);
+        String clave = "" + encima + bat + mic;
+        if (clave.equals(pendientesAntes)) return;
+        pendientesAntes = clave;
+        while (pendientes.getChildCount() > 1) pendientes.removeViewAt(1);
+        final Uri yo = Uri.parse("package:" + getPackageName());
+        if (!mic) pendientes.addView(boton("Permitir micrófono", new Runnable() { @Override public void run() {
+            if (Datos.p(Pantalla.this).getBoolean("pidioMic", false) && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) ir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, yo));
+            else { Datos.p(Pantalla.this).edit().putBoolean("pidioMic", true).apply(); encender(); }
+        } }), alto());
+        if (!encima) pendientes.addView(boton("Permitir abrir otras apps", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, yo)); } }), alto());
+        if (!bat) pendientes.addView(boton("Mantener siempre activa", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, yo)); } }), alto());
+        pendientes.setVisibility(pendientes.getChildCount() > 1 ? View.VISIBLE : View.GONE);
+    }
+
+    private void mostrarFalla() {
+        final String f = Datos.p(this).getString("falla", "");
+        if (f.isEmpty()) return;
+        new AlertDialog.Builder(this).setTitle("La app se cerró por una falla").setMessage("Copia el reporte y pégalo en el chat para arreglarla.")
+            .setPositiveButton("Copiar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("falla", f));
+                Datos.p(Pantalla.this).edit().remove("falla").apply();
+            } }).setNegativeButton("Cerrar", null).show();
+    }
+
+    // ---------- Piezas ----------
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private LinearLayout columna() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private TextView texto(String s, int t, int c) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(c); v.setPadding(0, dp(4), 0, dp(4)); return v; }
+    private LinearLayout.LayoutParams alto() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(10);
+        return p;
+    }
+    private LinearLayout tarjeta(LinearLayout l, String t) {
+        LinearLayout c = columna();
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(TARJETA);
+        g.setCornerRadius(dp(18));
+        c.setBackground(g);
+        c.setPadding(dp(18), dp(14), dp(18), dp(18));
+        TextView v = texto(t, 20, TEXTO);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        c.addView(v);
+        LinearLayout.LayoutParams p = alto();
+        p.topMargin = dp(18);
+        l.addView(c, p);
+        return c;
+    }
+    private Button boton(String t, final Runnable r) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setAllCaps(false);
+        b.setTextSize(18);
+        b.setTextColor(TEXTO);
+        b.setMinHeight(dp(56));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFF2A3B5C);
+        g.setCornerRadius(dp(14));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null));
+        if (r != null) b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } });
+        return b;
+    }
+    private EditText campo(String s) {
+        EditText e = new EditText(this);
+        e.setHint(s);
+        e.setHintTextColor(0xFF8FA1C0);
+        e.setTextColor(TEXTO);
+        e.setTextSize(18);
+        e.setSingleLine(true);
+        e.setMinHeight(dp(52));
+        e.setBackgroundTintList(ColorStateList.valueOf(AZUL));
+        return e;
+    }
+    private Switch interruptor(String t, final String clave, boolean def) {
+        Switch s = new Switch(this);
+        s.setText(t);
+        s.setTextSize(17);
+        s.setTextColor(TEXTO);
+        s.setMinHeight(dp(52));
+        s.setChecked(Datos.p(this).getBoolean(clave, def));
+        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+            Datos.p(Pantalla.this).edit().putBoolean(clave, v).apply();
+        } });
+        return s;
+    }
+    private void aviso(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private void ir(Intent i) { try { startActivity(i); } catch (RuntimeException e) { aviso("Tu teléfono no abrió esa pantalla"); } }
+}

@@ -1,0 +1,96 @@
+package com.axel.alexia;
+
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Convierte lo que dice Axel en una orden. No usa internet. */
+public final class Comandos {
+    public static final String PONER = "PONER", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
+            SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", ABRIR = "ABRIR",
+            VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY",
+            CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA";
+
+    public static final class Orden {
+        public final String tipo, valor;
+        Orden(String t, String v) { tipo = t; valor = v == null ? "" : v.trim(); }
+        @Override public String toString() { return tipo + (valor.isEmpty() ? "" : ":" + valor); }
+    }
+
+    public static String limpiar(String s) {
+        String t = s.toLowerCase(Locale.ROOT).replace('ñ', '\u0001');
+        t = Normalizer.normalize(t, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").replace('\u0001', 'ñ');
+        t = t.replaceAll("[^a-z0-9ñ&' ]+", " ").replaceAll("\\s+", " ").trim();
+        t = t.replaceAll("^((oye|hey|ey|a ver|bueno|ok|okay) )*(alexa|alexia|alexis|alexias)( |$)", "").trim();
+        t = t.replaceAll("^((oye|a ver|bueno|ok|no|sabes que|mejor|ahora|y|este) )+(?=(quita|pon|abre|toca|cambia|para|busca|llevame|siguiente|otra|reproduce))", "");
+        t = t.replaceAll("\\b(por favor|porfavor|porfa|porfis)\\b", " ").replaceAll("\\s+", " ").trim();
+        return t;
+    }
+
+    private static boolean es(String t, String r) { return Pattern.matches(r, t); }
+    private static String saca(String t, String r) {
+        Matcher m = Pattern.compile(r).matcher(t);
+        if (!m.matches()) return null;
+        String g = m.group(m.groupCount());
+        return g == null ? "" : g;
+    }
+
+    public static Orden entender(String dicho) {
+        String t = limpiar(dicho);
+        String v;
+        if (t.isEmpty()) return new Orden(CANCELAR, "");
+        if (es(t, "(cancela|cancelar|cancelalo|olvidalo|nada|ya nada|callate|silencio|dejalo|no gracias)( eso| todo)?")) return new Orden(CANCELAR, "");
+
+        if (es(t, "(quita|apaga|desactiva|termina|sal|salte|salir|cierra)( ya)?( del?| el)?( modo)? (dj|dije|diyei|di jey|disyoquei)( .*)?")) return new Orden(DJ_NO, "");
+        if (es(t, ".*\\b(dj|diyei|di jey) de spotify\\b.*")) return new Orden(DJ_SPOTIFY, "");
+        v = saca(t, "(activa|pon|ponte|prende|enciende|inicia|abre|se|quiero|entra)?( ?en| ?el| ?al| ?mi| ?un)*( ?modo)? ?(dj|diyei|di jey|disyoquei)( de| con| y pon)?( musica)?( de)?( .*)?");
+        if (v != null || es(t, "(modo )?(dj|diyei|di jey)") || es(t, ".*\\bmodo (dj|diyei|di jey)")) return new Orden(DJ_SI, v);
+
+        if (es(t, "(.* )?(quita|quite|quitale|cambia|cambiale|salta|saltate|pasa|pasale)( a)? ?(eso|esa|ese|esta|este|la|cancion|esa cancion|esta cancion|la cancion|la siguiente|la que sigue)?")
+                && !t.contains("musica") && !t.contains("volumen")) return new Orden(SIGUIENTE, "");
+        if (es(t, "((pon|ponme|dame) )?(la |una |el )?(siguiente|otra|proxima|que sigue)( cancion| rola| pista)?|no me gusta( esa| esta| eso)?( cancion| rola)?|cambiala|saltala|pasala|quitala|adelantala"))
+            return new Orden(SIGUIENTE, "");
+        if (es(t, "((pon|ponme|regresa a|regresame) )?(la )?(anterior|de antes|cancion anterior|cancion de antes|pasada)|regresala|regresa la cancion|la anterior cancion")) return new Orden(ANTERIOR, "");
+
+        if (es(t, "(pausa|pausala|ponle pausa|pon pausa|para|parale|parala|detente|deten|stop|alto|(quita|apaga|para|deten|pausa|calla) (la )?(musica|cancion|rola|spotify))")) return new Orden(PAUSA, "");
+        if (es(t, "(continua|sigue|siguele|reanuda|play|ponle play|dale play|quita la pausa|quitale la pausa|(pon|continua|sigue|reanuda|prende|dale play a) (con )?(la )?musica|continua la cancion)")) return new Orden(SEGUIR, "");
+
+        v = saca(t, "(?:pon|ponle|sube|baja|subele|bajale|deja)?(?: el| la| al)?(?: volumen| musica)?(?: a| al)? ?(\\d{1,3})(?: por ciento)?");
+        if (v != null && (t.contains("volumen") || t.contains("por ciento") || t.contains("sube") || t.contains("baja"))) return new Orden(VOLUMEN, v);
+        if (es(t, "(sube|subele|mas fuerte|mas volumen|mas alto|aumenta)( .*(volumen|musica|poco|poquito|mas))?")) return new Orden(SUBE, "");
+        if (es(t, "(baja|bajale|mas bajo|menos volumen|mas quedito|mas bajito)( .*(volumen|musica|poco|poquito|mas))?")) return new Orden(BAJA, "");
+
+        if (es(t, "(que|cual|como|quien|dime|sabes).*(suena|sonando|se llama (esta|esa|la)( cancion| rola)?|canta( esta| esa| eso| esto)?( cancion| rola)?|cancion es( esta| esa)?|nombre de (la|esta) cancion)")) return new Orden(QUE_SUENA, "");
+        if (es(t, "(que hora es|dime la hora|que horas son|la hora|me dices la hora)")) return new Orden(HORA, "");
+
+        v = saca(t, "(?:abre|pon|usa|busca en|en) (?:el )?(?:waze|weis|ways|waes|wei)(?: (?:y|para))?(?: (?:llevame|navega|busca|pon|ve|vamos|ir))?(?: (?:a la|a el|a|al|hacia|hasta|con destino a|la direccion|en))? ?(.*)");
+        if (v != null) return new Orden(WAZE, v);
+        v = saca(t, "(?:llevame|navega|navegar|vamos|vamonos|quiero ir|necesito ir|tengo que ir|como llego|como me voy|pon (?:la )?ruta|dame (?:la )?ruta|traza (?:la )?ruta|ruta|pon (?:el )?destino|busca la direccion|direccion)(?: (?:a|al|hacia|hasta|para|en|de))? (.+?)(?: (?:en|con|por) waze)?");
+        if (v != null) return new Orden(WAZE, v);
+
+        v = saca(t, "(?:abre|pon|ponme|busca|buscame|reproduce|quiero ver)(?: un| el| los| unos)? videos?(?: (?:de|del|sobre|que se llama|llamado))?(?: (.+?))?(?: en youtube)?");
+        if (v != null || es(t, "(abre|pon|busca) (un |el |unos )?videos?")) return new Orden(VIDEO, v);
+        v = saca(t, "(?:abre|pon|ponme|busca|buscame|reproduce) (.+) en youtube");
+        if (v != null) return new Orden(VIDEO, v);
+        v = saca(t, "(?:abre|busca) youtube y (?:busca|pon) (.+)");
+        if (v != null) return new Orden(VIDEO, v);
+
+        v = saca(t, "(?:abre|abreme|busca|buscame|muestra|enseñame)(?: mi| mis| el| los| un| unos)? (?:documentos?|archivos?|pdf)(?: (?:de|del|que se llama|llamado))?(?: (.+))?");
+        if (v != null || es(t, "(abre|abreme|busca|muestra)( mi| mis| el| los| un)? (documentos?|archivos?|pdf)")) return new Orden(DOCUMENTOS, v);
+
+        if (es(t, "(pon|ponme|quiero|busca|dame|toca)( mas| otras| unas)?( canciones| musica| rolas| algo)?( mas)? (asi|parecidas?|parecido|similar|similares|como esa|como esta|como esas|como estas|de ese estilo|del mismo genero|del mismo estilo|de esas|mas de estas|mas de esas)( a esta| a esa| a esa cancion| a esta cancion)?|mas (como esta|como esa|de estas|de esas)")) return new Orden(PARECIDAS, "");
+
+        v = saca(t, "(?:abre |abreme |en )?(?:el )?(?:spotify|spotifai|espotifai)(?: y)? (?:pon|pone|ponme|toca|busca|reproduce)(?: (?:esta cancion|la cancion|la rola|canciones|musica|la musica|algo|el disco|el album|la lista|la playlist|una cancion|unas canciones|unas rolas|rolas))?(?: (?:de|del|que se llama|llamada))? (.+)");
+        if (v == null) v = saca(t, "(?:pon|pone|ponme|toca|tocame|reproduce|reproduceme|quiero oir|quiero escuchar|escuchar|busca|buscame|echate|dame)(?: (?:esta cancion|la cancion|la rola|canciones|musica|la musica|algo|el disco|el album|la lista|la playlist|una cancion|unas canciones|unas rolas|rolas))?(?: (?:de|del|que se llama|llamada))? (.+)");
+        if (v != null) {
+            v = v.replaceAll("(^| )(en|de|con) (spotify|spotifai|espotifai)$", "").trim();
+            v = v.replaceAll("^(genero|tipo) ", "");
+            if (v.isEmpty() || v.equals("musica")) return new Orden(SEGUIR, "");
+            return new Orden(PONER, v);
+        }
+        v = saca(t, "(?:abre|abreme|abrir|entra a|ve a|muestra|muestrame)(?: la| el| mi| a)?(?: aplicacion| app)?(?: de)? (.+)");
+        if (v != null) return new Orden(ABRIR, v);
+        return new Orden(CHARLA, dicho.trim());
+    }
+}

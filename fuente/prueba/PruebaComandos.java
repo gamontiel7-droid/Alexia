@@ -1,0 +1,15 @@
+import com.axel.alexia.Comandos;
+public class PruebaComandos { public static void main(String[] a){ String[][] c={
+{"Alexa, abre Spotify y pon Querida de Juan Gabriel","PONER:querida de juan gabriel"},{"abre Spotify y pone esta canción Amor Eterno","PONER:amor eterno"},
+{"pon música de Los Ángeles Azules","PONER:los angeles azules"},{"pon canciones de cumbia","PONER:cumbia"},{"ponme salsa","PONER:salsa"},{"pon algo de rock en español por favor","PONER:rock en español"},
+{"pon La Chona en Spotify","PONER:la chona"},{"pon canciones así","PARECIDAS"},{"pon más como esta","PARECIDAS"},{"ponme música parecida","PARECIDAS"},
+{"no, ¿sabes qué? quita eso","SIGUIENTE"},{"quita eso","SIGUIENTE"},{"no, quite eso","SIGUIENTE"},{"siguiente","SIGUIENTE"},{"pon la siguiente canción","SIGUIENTE"},{"otra","SIGUIENTE"},{"no me gusta","SIGUIENTE"},{"cámbiale","SIGUIENTE"},{"pon otra","SIGUIENTE"},
+{"la anterior","ANTERIOR"},{"pausa","PAUSA"},{"quita la música","PAUSA"},{"para la música","PAUSA"},{"apaga la música","PAUSA"},{"continúa","SEGUIR"},{"pon música","SEGUIR"},
+{"cancela","CANCELAR"},{"cállate","CANCELAR"},{"cancelar","CANCELAR"},{"sube el volumen","SUBE"},{"súbele","SUBE"},{"bájale un poco","BAJA"},{"pon el volumen al 50","VOLUMEN:50"},{"sube el volumen a 80 por ciento","VOLUMEN:80"},
+{"modo DJ","DJ_SI"},{"activa el modo DJ","DJ_SI"},{"modo DJ de cumbia","DJ_SI:cumbia"},{"pon el modo DJ con salsa","DJ_SI:salsa"},{"sé mi DJ","DJ_SI"},{"quita el modo DJ","DJ_NO"},{"abre el DJ de Spotify","DJ_SPOTIFY"},
+{"abre Waze","WAZE"},{"abre Waze y llévame a la Terminal del Norte","WAZE:terminal del norte"},{"llévame al aeropuerto","WAZE:aeropuerto"},{"llévame a Insurgentes Sur 1602","WAZE:insurgentes sur 1602"},{"navega a Plaza Satélite en Waze","WAZE:plaza satelite"},{"quiero ir al Zócalo","WAZE:zocalo"},
+{"abre productividad","ABRIR:productividad"},{"abre la aplicación de Productividad","ABRIR:productividad"},{"abre WhatsApp","ABRIR:whatsapp"},{"abre Spotify","ABRIR:spotify"},{"abre YouTube","ABRIR:youtube"},
+{"pon un video de recetas","VIDEO:recetas"},{"abre un video","VIDEO"},{"busca carros clásicos en YouTube","VIDEO:carros clasicos"},{"abre un documento","DOCUMENTOS"},{"abre el documento contrato de renta","DOCUMENTOS:contrato de renta"},
+{"qué canción es esta","QUE_SUENA"},{"quién canta esta canción","QUE_SUENA"},{"qué está sonando","QUE_SUENA"},{"qué hora es","HORA"},{"cuéntame de Juan Gabriel","CHARLA:cuéntame de Juan Gabriel"},{"qué me recomiendas para bailar","CHARLA:qué me recomiendas para bailar"},
+{"pon Pásame la botella","PONER:pasame la botella"},{"pon Bajo el agua","PONER:bajo el agua"},{"pon Otra vez de Ozuna","PONER:otra vez de ozuna"},{"pon la canción La Quita Penas","PONER:la quita penas"},{"cambia esa canción","SIGUIENTE"},{"pon No me gusta de Kchiporros","PONER:no me gusta de kchiporros"}};
+int m=0; for(String[] x:c){ String r=Comandos.entender(x[0]).toString(); if(!r.equals(x[1])){m++;System.out.println("MAL  "+x[0]+" -> "+r+"  esperaba "+x[1]);}} System.out.println((c.length-m)+" de "+c.length+" bien"); }}

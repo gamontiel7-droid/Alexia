@@ -1,0 +1,639 @@
+package com.axel.alexia;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.SearchManager;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.ToneGenerator;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.KeyEvent;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Siempre activo: espera su nombre, escucha la orden y la hace. */
+public final class Voz extends Service implements Control.Dueno {
+    static final String SPOTIFY = "com.spotify.music", WAZE = "com.waze", YOUTUBE = "com.google.android.youtube";
+    static final String HABLAR = "hablar", DETENER = "detener";
+    static volatile Voz actual;
+
+    private static final int ESPERA = 0, OYENDO = 1, PENSANDO = 2, HABLANDO = 3;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final ExecutorService red = Executors.newSingleThreadExecutor();
+    private final Gemini gemini = new Gemini();
+    private AudioManager audio;
+    private AudioFocusRequest foco;
+    private boolean conFoco;
+    private TextToSpeech tts;
+    private boolean ttsListo;
+    private int frase = 0;
+    private SpeechRecognizer rec;
+    private Oido oido;
+    private volatile Thread hiloOido;
+    private PowerManager.WakeLock despierto;
+    private Control control;
+    private volatile int estado = ESPERA;
+    private volatile int turno = 0;
+    volatile String dicho = "", contesto = "", aviso = "";
+    private volatile String pista = "", artista = "";
+    private String pistaId = "";
+    private volatile boolean dj;
+    private String djTema = "";
+    private int djCuenta = 0;
+    private long wazeAbierto = 0;
+    private boolean cerrado;
+    private Runnable alTerminar;
+    private boolean oirAlTerminar;
+
+    // ---------- Encendido y apagado ----------
+
+    static void encender(Context c) {
+        c.startForegroundService(new Intent(c, Voz.class));
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int f, int id) {
+        String a = i == null ? null : i.getAction();
+        if (DETENER.equals(a)) {
+            Datos.p(this).edit().putBoolean("encendida", false).apply();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 30) startForeground(1, nota(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(1, nota());
+        } catch (RuntimeException e) { if (actual == null) stopSelf(); return START_NOT_STICKY; }
+        if (actual == null) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { stopSelf(); return START_NOT_STICKY; }
+            actual = this;
+            arrancar();
+        }
+        if (HABLAR.equals(a)) activar();
+        return START_NOT_STICKY;
+    }
+
+    private void arrancar() {
+        Datos.p(this).edit().putBoolean("encendida", true).apply();
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        AudioAttributes at = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+        foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(at)
+                .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() {
+                    @Override public void onAudioFocusChange(int c) { }
+                }, h).build();
+        despierto = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alexia:oido");
+        despierto.acquire();
+        prepararVoz(at);
+        IntentFilter f = new IntentFilter();
+        f.addAction("com.spotify.music.metadatachanged");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
+        else registerReceiver(spotify, f);
+        controlEstereo();
+        arrancarOido();
+    }
+
+    void controlEstereo() {
+        boolean quiere = Datos.p(this).getBoolean("estereo", true);
+        if (!quiere) { if (control != null) { control.detener(); control = null; } return; }
+        if (control != null) return;
+        try {
+            Control c = new Control(this, leerArchivo("estereo.html"));
+            c.iniciar(Datos.PUERTO);
+            control = c;
+        } catch (Exception e) { aviso = "No pude abrir el control del estéreo"; }
+    }
+
+    private byte[] leerArchivo(String n) throws Exception {
+        InputStream in = getAssets().open(n);
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] x = new byte[8192];
+        int k;
+        while ((k = in.read(x)) > 0) b.write(x, 0, k);
+        in.close();
+        return b.toByteArray();
+    }
+
+    @Override public void onDestroy() {
+        cerrado = true;
+        if (actual == this) {
+            actual = null;
+            h.removeCallbacksAndMessages(null);
+            pararOido();
+            if (rec != null) rec.destroy();
+            if (tts != null) { tts.stop(); tts.shutdown(); }
+            try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
+            if (control != null) control.detener();
+            soltarFoco();
+            red.shutdownNow();
+            if (despierto != null && despierto.isHeld()) despierto.release();
+        }
+        super.onDestroy();
+    }
+
+    private Notification nota() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("activa", "Alexia activa", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Pantalla.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent ha = PendingIntent.getService(this, 1, new Intent(this, Voz.class).setAction(HABLAR), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent de = PendingIntent.getService(this, 2, new Intent(this, Voz.class).setAction(DETENER), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, "activa").setSmallIcon(R.drawable.ic_nota).setContentTitle("Alexia está escuchando su nombre")
+                .setContentText("Di “Alexa” y espera el tono").setContentIntent(abrir).setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, "Hablar", ha).build())
+                .addAction(new Notification.Action.Builder(null, "Apagar", de).build()).build();
+    }
+
+    // ---------- Oido: espera el nombre ----------
+
+    private void arrancarOido() {
+        if (cerrado || hiloOido != null || estado == OYENDO) return;
+        Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
+        hiloOido = t;
+        t.start();
+    }
+
+    private void pararOido() {
+        Thread t = hiloOido;
+        hiloOido = null;
+        if (t != null && t != Thread.currentThread()) {
+            try { t.join(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    private void oir() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
+        final Thread yo = Thread.currentThread();
+        AudioRecord r = null;
+        try {
+            if (oido == null) oido = new Oido(getAssets().open("oido.bin"));
+            synchronized (oido) {
+                oido.reiniciar();
+                int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 32000));
+                if (r.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("microfono ocupado");
+                r.startRecording();
+                short[] b = new short[Oido.BLOQUE];
+                while (hiloOido == yo) {
+                    int n = 0;
+                    while (n < b.length && hiloOido == yo) {
+                        int k = r.read(b, n, b.length - n);
+                        if (k <= 0) throw new IllegalStateException("microfono cortado");
+                        n += k;
+                    }
+                    if (hiloOido != yo) break;
+                    if (oido.escuchar(b) >= limite()) {
+                        h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; activar(); } } });
+                        break;
+                    }
+                }
+            }
+        } catch (final Exception e) {
+            if (hiloOido == yo) h.postDelayed(new Runnable() { @Override public void run() {
+                if (hiloOido != yo) return;
+                aviso = "El micrófono está ocupado por otra app. Sigo intentando.";
+                hiloOido = null;
+                arrancarOido();
+            } }, 3000);
+        } finally {
+            if (r != null) { try { r.stop(); } catch (RuntimeException e) { /* ya parado */ } r.release(); }
+        }
+    }
+
+    private float limite() {
+        int s = Datos.p(this).getInt("sensible", 1);
+        return s == 0 ? 0.8f : s == 2 ? 0.25f : 0.5f;
+    }
+
+    // ---------- Escuchar la orden ----------
+
+    void activar() {
+        if (cerrado || estado == OYENDO) return;
+        estado = OYENDO;
+        final int mio = ++turno;
+        alTerminar = null;
+        aviso = "";
+        if (tts != null) tts.stop();
+        pararOido();
+        pedirFoco();
+        tono(ToneGenerator.TONE_PROP_BEEP);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, 350);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) nadaOido("No te escuché"); } }, 15000);
+    }
+
+    private void reconocer(final int mio) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            nadaOido("Falta instalar o activar la app Google para entenderte");
+            return;
+        }
+        if (rec != null) rec.destroy();
+        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        rec.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onEvent(int t, Bundle b) { }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (mio == turno && l != null && !l.isEmpty() && !l.get(0).isEmpty()) dicho = l.get(0);
+            }
+            @Override public void onResults(Bundle b) {
+                if (mio != turno) return;
+                ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (l == null || l.isEmpty() || l.get(0).trim().isEmpty()) nadaOido("No te escuché");
+                else procesar(l.get(0));
+            }
+            @Override public void onError(int e) {
+                if (mio != turno) return;
+                if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) nadaOido("No hay internet para entenderte");
+                else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) nadaOido("La app Google necesita permiso de micrófono");
+                else if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) nadaOido("No te escuché");
+                else nadaOido("Falló el reconocimiento de voz (" + e + ")");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try { rec.startListening(i); } catch (RuntimeException e) { nadaOido("No pude abrir el reconocimiento de voz"); }
+    }
+
+    private void nadaOido(String a) {
+        aviso = a;
+        tono(ToneGenerator.TONE_PROP_NACK);
+        descansar(null);
+    }
+
+    /** Vuelve a esperar el nombre, devuelve la musica y despues hace la accion. */
+    private void descansar(final Runnable accion) {
+        turno++;
+        if (rec != null) { rec.cancel(); }
+        estado = ESPERA;
+        soltarFoco();
+        if (accion != null) h.postDelayed(accion, 600);
+        h.postDelayed(new Runnable() { @Override public void run() { if (estado == ESPERA) arrancarOido(); } }, 300);
+    }
+
+    void cancelar() {
+        if (tts != null) tts.stop();
+        contesto = "Cancelado";
+        aviso = "";
+        descansar(null);
+    }
+
+    // ---------- Hacer la orden ----------
+
+    void procesar(String texto) {
+        turno++;
+        dicho = texto;
+        aviso = "";
+        estado = PENSANDO;
+        final Comandos.Orden o = Comandos.entender(texto);
+        String t = o.tipo;
+        final String v = o.valor;
+        if (t.equals(Comandos.CANCELAR)) cancelar();
+        else if (t.equals(Comandos.PONER)) {
+            if (dj && v.length() > 0) djTema = v;
+            decir("Va " + v, poner(v), false);
+        }
+        else if (t.equals(Comandos.SIGUIENTE)) {
+            if (dj && conGemini()) platicar("Quita esta canción y pon otra distinta.");
+            else descansar(tecla(KeyEvent.KEYCODE_MEDIA_NEXT));
+        }
+        else if (t.equals(Comandos.ANTERIOR)) descansar(new Runnable() { @Override public void run() {
+            tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
+            h.postDelayed(tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS), 500);
+        } });
+        else if (t.equals(Comandos.PAUSA)) { callarMusica(); descansar(null); }
+        else if (t.equals(Comandos.SEGUIR)) descansar(tecla(KeyEvent.KEYCODE_MEDIA_PLAY));
+        else if (t.equals(Comandos.SUBE)) { volumen(1); descansar(null); }
+        else if (t.equals(Comandos.BAJA)) { volumen(-1); descansar(null); }
+        else if (t.equals(Comandos.VOLUMEN)) {
+            int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(max * Math.min(100, Integer.parseInt(v)) / 100f), AudioManager.FLAG_SHOW_UI);
+            descansar(null);
+        }
+        else if (t.equals(Comandos.WAZE)) decir(v.isEmpty() ? "Abro Waze" : "Vamos a " + v, waze(v), false);
+        else if (t.equals(Comandos.VIDEO)) decir(v.isEmpty() ? "Abro YouTube" : "Busco videos de " + v, video(v), false);
+        else if (t.equals(Comandos.DOCUMENTOS)) decir(v.isEmpty() ? "Abro tus documentos" : "Busco " + v + " en tu Drive", documentos(v), false);
+        else if (t.equals(Comandos.ABRIR)) abrir(v);
+        else if (t.equals(Comandos.QUE_SUENA)) decir(pista.isEmpty() ? "Todavía no me llega el dato de Spotify. Activa el estado de transmisión en sus ajustes."
+                : "Suena " + pista + ", de " + artista, null, false);
+        else if (t.equals(Comandos.HORA)) {
+            Calendar c = Calendar.getInstance();
+            decir(String.format(Locale.ROOT, "Son las %d:%02d", c.get(Calendar.HOUR) == 0 ? 12 : c.get(Calendar.HOUR), c.get(Calendar.MINUTE)), null, false);
+        }
+        else if (t.equals(Comandos.PARECIDAS)) {
+            if (conGemini()) platicar(pista.isEmpty() ? "Pon algo parecido a lo último." : "Pon otra canción parecida a " + pista + " de " + artista + ".");
+            else if (!artista.isEmpty()) decir("Va más música como " + artista, poner(artista), false);
+            else decir("Dime un artista o un género y te pongo de ese estilo.", null, true);
+        }
+        else if (t.equals(Comandos.DJ_SPOTIFY)) decir("Abro el DJ de Spotify", new Runnable() { @Override public void run() {
+            lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:playlist:37i9dQZF1EYkqdzj48dyYq")).setPackage(SPOTIFY), "Spotify");
+        } }, false);
+        else if (t.equals(Comandos.DJ_SI)) ponerDj(v);
+        else if (t.equals(Comandos.DJ_NO)) { dj = false; gemini.olvidar(); decir("Listo, quité el modo DJ. La música sigue.", null, false); }
+        else if (conGemini()) platicar(texto);
+        else decir("Eso todavía no lo sé hacer. Para platicar, guarda tu llave de Gemini en los ajustes.", null, false);
+    }
+
+    private void ponerDj(String tema) {
+        dj = true;
+        djTema = tema;
+        djCuenta = 0;
+        gemini.olvidar();
+        if (conGemini()) platicar(tema.isEmpty() ? "Empieza el modo DJ. Salúdame y pregúntame qué se me antoja escuchar." : "Empieza el modo DJ con " + tema + ". Preséntalo y pon la primera.");
+        else if (tema.isEmpty()) decir("Modo DJ. ¿Qué género o artista quieres?", null, true);
+        else decir("Modo DJ activado. ¡Arrancamos con " + tema + "!", poner(tema), false);
+    }
+
+    private boolean conGemini() { return Datos.p(this).getString("gemini", "").length() > 10; }
+
+    private void platicar(final String texto) {
+        estado = PENSANDO;
+        final int mio = ++turno;
+        final String llave = Datos.p(this).getString("gemini", "");
+        arrancarOido(); // para poder interrumpir
+        final String ctx = (dj ? "modo DJ activo" + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista);
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (mio == turno && estado == PENSANDO && ttsListo) tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, null, "relleno");
+        } }, 2500);
+        red.execute(new Runnable() { @Override public void run() {
+            final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
+            h.post(new Runnable() { @Override public void run() {
+                if (mio != turno) return;
+                if (r.error != null) { aviso = r.error; decir(r.error, null, false); return; }
+                Runnable a = null;
+                if (r.accion.equals("poner") && !r.valor.isEmpty()) a = poner(r.valor);
+                else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
+                else if (r.accion.equals("pausa")) callarMusica();
+                else if (r.accion.equals("seguir")) a = tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
+                decir(r.decir, a, r.esperar && a == null);
+            } });
+        } });
+    }
+
+    private Runnable tecla(final int k) {
+        return new Runnable() { @Override public void run() {
+            long t = SystemClock.uptimeMillis();
+            audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
+            audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, k, 0));
+        } };
+    }
+
+    /** Quita la musica sin que Spotify la regrese sola al terminar de hablar. */
+    private void callarMusica() {
+        AudioFocusRequest f = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(foco.getAudioAttributes())
+                .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { } }, h).build();
+        audio.requestAudioFocus(f);
+        tecla(KeyEvent.KEYCODE_MEDIA_PAUSE).run();
+        audio.abandonAudioFocusRequest(f);
+    }
+
+    private void volumen(int d) {
+        for (int i = 0; i < 2; i++)
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, d > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+    }
+
+    private Runnable poner(final String que) {
+        return new Runnable() { @Override public void run() {
+            Intent i = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(SPOTIFY);
+            i.putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
+            i.putExtra(SearchManager.QUERY, que);
+            boolean ok = lanzar(i, "Spotify");
+            // Si ibas con Waze abierto desde aqui, regresa el mapa a la pantalla.
+            if (ok && Datos.p(Voz.this).getBoolean("volver", true) && wazeAbierto > 0 && SystemClock.elapsedRealtime() - wazeAbierto < 2 * 3600000L)
+                h.postDelayed(waze(""), 6000);
+        } };
+    }
+
+    private Runnable waze(final String a) {
+        return new Runnable() { @Override public void run() {
+            Intent i = a.isEmpty() ? getPackageManager().getLaunchIntentForPackage(WAZE)
+                    : new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + Uri.encode(a) + "&navigate=yes")).setPackage(WAZE);
+            if (lanzar(i, "Waze")) wazeAbierto = SystemClock.elapsedRealtime();
+        } };
+    }
+
+    private Runnable video(final String q) {
+        return new Runnable() { @Override public void run() {
+            if (q.isEmpty()) lanzar(getPackageManager().getLaunchIntentForPackage(YOUTUBE), "YouTube");
+            else lanzar(new Intent(Intent.ACTION_SEARCH).setPackage(YOUTUBE).putExtra(SearchManager.QUERY, q), "YouTube");
+        } };
+    }
+
+    private Runnable documentos(final String q) {
+        return new Runnable() { @Override public void run() {
+            Intent i = q.isEmpty() ? getPackageManager().getLaunchIntentForPackage("com.google.android.apps.docs")
+                    : new Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/search?q=" + Uri.encode(q)));
+            lanzar(i, "Drive");
+        } };
+    }
+
+    private Runnable productividad() {
+        return new Runnable() { @Override public void run() {
+            lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(Datos.p(Voz.this).getString("productividad", Datos.PRODUCTIVIDAD))), "Productividad");
+        } };
+    }
+
+    private void abrir(String n) {
+        String q = Comandos.limpiar(n);
+        if (q.contains("productividad")) { decir("Abro Productividad", productividad(), false); return; }
+        if (q.replace(" ", "").matches("(uber|indrive|indriver|eldrive).*") ) { decir("Esa la dejamos fuera. Ábrela tú en el teléfono.", null, false); return; }
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        ResolveInfo mejor = null;
+        int puntos = 0;
+        for (ResolveInfo r : l) {
+            String e = Comandos.limpiar(String.valueOf(r.loadLabel(pm)));
+            if (e.isEmpty()) continue;
+            int p = e.equals(q) || e.replace(" ", "").equals(q.replace(" ", "")) ? 4 : e.startsWith(q) ? 3 : (" " + e + " ").contains(" " + q + " ") ? 2 : (" " + q + " ").contains(" " + e + " ") && e.length() > 3 ? 1 : 0;
+            if (p > puntos) { puntos = p; mejor = r; }
+        }
+        if (mejor == null) { decir("No encontré " + n + " en tu teléfono", null, false); return; }
+        final Intent i = pm.getLaunchIntentForPackage(mejor.activityInfo.packageName);
+        final String nombre = String.valueOf(mejor.loadLabel(pm));
+        decir("Abro " + nombre, new Runnable() { @Override public void run() { lanzar(i, nombre); } }, false);
+    }
+
+    private boolean lanzar(Intent i, String nombre) {
+        if (i == null) { aviso = "No tienes instalado " + nombre; tono(ToneGenerator.TONE_PROP_NACK); return false; }
+        if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && !Pantalla.visible) {
+            aviso = "Falta el permiso “Mostrar sobre otras apps”. Ábreme para darlo.";
+            tono(ToneGenerator.TONE_PROP_NACK);
+            return false;
+        }
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+        catch (RuntimeException e) { aviso = "No pude abrir " + nombre; tono(ToneGenerator.TONE_PROP_NACK); return false; }
+    }
+
+    // ---------- Voz de Alexia ----------
+
+    private void prepararVoz(final AudioAttributes at) {
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(final int s) { h.post(new Runnable() { @Override public void run() {
+                if (cerrado || s != TextToSpeech.SUCCESS) { aviso = "No pude preparar la voz"; return; }
+                int r = tts.setLanguage(new Locale("es", "MX"));
+                if (r < 0) r = tts.setLanguage(new Locale("es", "US"));
+                if (r < 0) r = tts.setLanguage(new Locale("es"));
+                if (r < 0) { aviso = "Falta la voz en español del teléfono"; return; }
+                tts.setAudioAttributes(at);
+                tts.setSpeechRate(1.05f);
+                ttsListo = true;
+            } }); }
+        });
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { fin(id); }
+            @Override public void onError(String id) { fin(id); }
+        });
+    }
+
+    private void fin(final String id) {
+        h.post(new Runnable() { @Override public void run() {
+            if (estado != HABLANDO || !id.equals("f" + frase)) return;
+            Runnable a = alTerminar;
+            alTerminar = null;
+            if (oirAlTerminar) { estado = ESPERA; activar(); }
+            else descansar(a);
+        } });
+    }
+
+    private void decir(String t, Runnable despues, boolean oirDespues) {
+        turno++;
+        contesto = t;
+        if (t.isEmpty() || !ttsListo) { descansar(despues); return; }
+        estado = HABLANDO;
+        alTerminar = despues;
+        oirAlTerminar = oirDespues;
+        pedirFoco();
+        final int f = ++frase;
+        if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "f" + f) != TextToSpeech.SUCCESS) { descansar(despues); return; }
+        arrancarOido(); // asi puedes interrumpirla diciendo su nombre
+        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, 6000 + t.length() * 120L);
+    }
+
+    private void pedirFoco() { if (!conFoco) conFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; }
+    private void soltarFoco() { if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; } }
+
+    private void tono(int cual) {
+        try {
+            final ToneGenerator g = new ToneGenerator(AudioManager.STREAM_MUSIC, 80);
+            g.startTone(cual, 180);
+            h.postDelayed(new Runnable() { @Override public void run() { g.release(); } }, 400);
+        } catch (RuntimeException e) { /* sin tono */ }
+    }
+
+    // ---------- Lo que suena en Spotify ----------
+
+    private final BroadcastReceiver spotify = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String id = i.getStringExtra("id"), p = i.getStringExtra("track"), a = i.getStringExtra("artist");
+            if (p == null || p.isEmpty()) return;
+            final String antes = pista;
+            pista = p;
+            artista = a == null ? "" : a;
+            if (id == null) id = p;
+            if (id.equals(pistaId)) return;
+            pistaId = id;
+            if (!dj || antes.isEmpty()) return;
+            if (++djCuenta % 2 != 0) return;
+            final String esta = id;
+            h.postDelayed(new Runnable() { @Override public void run() { if (dj && estado == ESPERA && esta.equals(pistaId)) presentar(); } }, 1200);
+        }
+    };
+
+    private void presentar() {
+        final String p = pista, a = artista;
+        if (!conGemini()) { decir("Aquí con ustedes, " + p + ", de " + a, null, false); return; }
+        final int mio = turno;
+        final String llave = Datos.p(this).getString("gemini", "");
+        red.execute(new Runnable() { @Override public void run() {
+            final Gemini.Respuesta r = gemini.preguntar(llave, "Presenta como DJ esta canción que acaba de empezar, en una sola frase, sin cambiarla: " + p + " de " + a, "modo DJ activo");
+            h.post(new Runnable() { @Override public void run() {
+                if (mio == turno && estado == ESPERA && dj && r.error == null && p.equals(pista)) decir(r.decir, null, false);
+            } });
+        } });
+    }
+
+    // ---------- Control desde el estereo ----------
+
+    @Override public String codigo() { return Datos.codigo(this); }
+
+    String estadoTexto() {
+        if (estado == OYENDO) return "Te escucho…";
+        if (estado == PENSANDO) return "Dame un momento…";
+        if (estado == HABLANDO) return contesto;
+        return aviso.isEmpty() ? "Di “Alexa” o toca Hablar" : aviso;
+    }
+    boolean oyendo() { return estado == OYENDO; }
+    String cancion() { return pista.isEmpty() ? "" : pista + ", " + artista; }
+
+    @Override public String estadoJson() {
+        try {
+            return new JSONObject().put("estado", estadoTexto()).put("oyendo", oyendo()).put("dj", dj)
+                    .put("cancion", cancion()).put("texto", dicho.isEmpty() ? "" : "Dijiste: " + dicho).toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    @Override public boolean orden(final String o) {
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|spotify|waze|productividad")) return false;
+        h.post(new Runnable() { @Override public void run() {
+            if (cerrado) return;
+            if (o.equals("hablar")) activar();
+            else if (o.equals("cancelar")) cancelar();
+            else if (o.equals("sube")) volumen(1);
+            else if (o.equals("baja")) volumen(-1);
+            else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
+            else if (o.equals("siguiente")) tecla(KeyEvent.KEYCODE_MEDIA_NEXT).run();
+            else if (o.equals("pausa")) tecla(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).run();
+            else if (o.equals("dj")) procesar(dj ? "quita el modo dj" : "modo dj");
+            else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");
+            else if (o.equals("waze")) waze("").run();
+            else productividad().run();
+        } });
+        return true;
+    }
+}

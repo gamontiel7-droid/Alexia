@@ -1,0 +1,22 @@
+package com.axel.alexia;
+
+import android.app.Application;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
+/** Si la app falla, guarda el reporte para poder arreglarla. */
+public final class App extends Application {
+    @Override public void onCreate() {
+        super.onCreate();
+        final Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                StringWriter w = new StringWriter();
+                e.printStackTrace(new PrintWriter(w));
+                String s = "Alexia " + Actualizador.version(App.this) + ", Android " + android.os.Build.VERSION.RELEASE + ", " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + "\n" + w;
+                Datos.p(App.this).edit().putString("falla", s.length() > 6000 ? s.substring(0, 6000) : s).commit();
+                if (antes != null) antes.uncaughtException(t, e);
+            }
+        });
+    }
+}

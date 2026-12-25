@@ -1,0 +1,122 @@
+package com.axel.alexia;
+
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/** Busca la version nueva en el GitHub de Axel, revisa que el archivo este completo y pide instalarla. */
+public final class Actualizador extends BroadcastReceiver {
+    static final String BASE = "https://raw.githubusercontent.com/gamontiel7-droid/Alexia/main/";
+    static volatile String mensaje = "";
+    static volatile int nueva = 0;
+    private static volatile String nombre = "", archivo = "", huella = "", cambios = "";
+    private static volatile boolean ocupado;
+    private static final Handler H = new Handler(Looper.getMainLooper());
+
+    static int actual(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
+    static String version(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+    static boolean hay(Context c) { return nueva > actual(c); }
+    static String textoBoton(Context c) { return ocupado ? "Espera un momento…" : hay(c) ? "Actualizar a la versión " + nombre : "Buscar actualización"; }
+    static String novedades() { return cambios; }
+
+    static void buscar(final Context c, final boolean avisar) {
+        if (ocupado) return;
+        ocupado = true;
+        if (avisar) mensaje = "Buscando…";
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                JSONObject j = new JSONObject(new String(bajar(BASE + "version.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
+                String a = j.getString("archivo");
+                if (!a.matches("[A-Za-z0-9._-]{1,60}\\.apk")) throw new IOException("archivo");
+                nombre = j.getString("nombre");
+                archivo = a;
+                huella = j.getString("sha256");
+                cambios = j.optString("cambios");
+                nueva = j.getInt("codigo");
+                Datos.p(app).edit().putLong("buscado", System.currentTimeMillis()).apply();
+                mensaje = hay(app) ? "Hay una versión nueva" : avisar ? "Ya tienes la versión más nueva" : "";
+            } catch (Exception e) { if (avisar) mensaje = "No pude buscar. Revisa tu internet."; }
+            ocupado = false;
+        } }).start();
+    }
+
+    static void instalar(final Context c) {
+        if (ocupado || !hay(c)) return;
+        ocupado = true;
+        mensaje = "Descargando la versión " + nombre + "…";
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                byte[] b = bajar(BASE + archivo, 30 << 20);
+                StringBuilder s = new StringBuilder();
+                for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x & 255));
+                if (!s.toString().equalsIgnoreCase(huella)) { mensaje = "La descarga no llegó completa. Intenta en 5 minutos."; ocupado = false; return; }
+                PackageInstaller pi = app.getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                p.setAppPackageName(app.getPackageName());
+                p.setSize(b.length);
+                if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                PackageInstaller.Session ses = pi.openSession(pi.createSession(p));
+                try {
+                    OutputStream o = ses.openWrite("alexia", 0, b.length);
+                    o.write(b);
+                    ses.fsync(o);
+                    o.close();
+                    int f = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                    mensaje = "Lista. Toca Instalar cuando Android te pregunte.";
+                    ses.commit(PendingIntent.getBroadcast(app, 9, new Intent(app, Actualizador.class), f).getIntentSender());
+                } finally { ses.close(); }
+            } catch (Exception e) { mensaje = "No pude descargarla. Revisa tu internet e intenta otra vez."; }
+            ocupado = false;
+        } }).start();
+    }
+
+    private static byte[] bajar(String u, int max) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        try {
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(30000);
+            c.setUseCaches(false);
+            if (c.getResponseCode() != 200) throw new IOException("codigo " + c.getResponseCode());
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] x = new byte[16384];
+            int n;
+            while ((n = in.read(x)) > 0) { b.write(x, 0, n); if (b.size() > max) throw new IOException("grande"); }
+            return b.toByteArray();
+        } finally { c.disconnect(); }
+    }
+
+    @Override public void onReceive(final Context c, Intent i) {
+        int e = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (e == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            final Intent q = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (q == null) return;
+            H.post(new Runnable() { @Override public void run() {
+                try { c.getApplicationContext().startActivity(q.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (RuntimeException x) { mensaje = "Android no abrió la instalación. Intenta otra vez."; }
+            } });
+        } else if (e == PackageInstaller.STATUS_FAILURE_ABORTED) mensaje = "Cancelaste la actualización";
+        else if (e != PackageInstaller.STATUS_SUCCESS) mensaje = "No se instaló (" + e + "). Tu versión de antes sigue igual.";
+    }
+}

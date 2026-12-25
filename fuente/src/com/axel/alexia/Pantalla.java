@@ -64,7 +64,7 @@ public final class Pantalla extends Piezas {
     void apagar() {
         Datos.p(this).edit().putBoolean("encendida", false).apply();
         // Con una emergencia activa solo parece apagada: el mapa sigue hasta desactivarla en Seguridad.
-        if (Voz.actual != null && Voz.actual.aux.activa()) Voz.actual.fingir(true); else stopService(new Intent(this, Voz.class));
+        if (Voz.actual != null && Voz.actual.protegida()) Voz.actual.fingir(true); else stopService(new Intent(this, Voz.class));
     }
     void tocarCirculo() { if (Voz.actual != null && Voz.actual.fingida) { Datos.p(this).edit().putBoolean("encendida", true).apply(); Voz.actual.fingir(false); } else if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else Voz.actual.activar(); }
     void orden(String o) { if (Voz.actual == null) aviso("Primero toca el círculo para encender a Alexia"); else Voz.actual.orden(o); }
@@ -114,6 +114,9 @@ public final class Pantalla extends Piezas {
         LinearLayout sg = tarjeta(l, "Seguridad");
         sg.addView(texto("Sistema de emergencia. Pide tu huella o el bloqueo de tu teléfono para entrar.", 16, SUAVE));
         sg.addView(boton("Abrir seguridad", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Seguridad.class)); } }), alto());
+        LinearLayout en = tarjeta(l, "Encontrar mis teléfonos");
+        en.addView(texto("Di “Alexa, ¿dónde estás?” y contesta a todo volumen. También puedes hacer sonar tu otro teléfono, ver dónde quedó o marcarlo como robado.", 16, SUAVE));
+        en.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Encontrar.class)); } }), alto());
 
         LinearLayout ac = tarjeta(l, "Actualización");
         version = texto("", 17, SUAVE);

@@ -1,7 +1,7 @@
 {
- "codigo": 29,
- "nombre": "2.18",
- "archivo": "Alexia-2.18.apk",
- "sha256": "a9ba9a10f7a595e7728120c07d00845d98ae14b1a596b43400a89382178f1941",
- "cambios": "Botón de teclado para escribirle a Alexia y que conteste solo con letras"
+ "codigo": 30,
+ "nombre": "2.19",
+ "archivo": "Alexia-2.19.apk",
+ "sha256": "9ca0ef4666b7b6cbd8183f8322475b60b37fa9034881e24a2e6026003eb0071f",
+ "cambios": "Encontrar mis teléfonos: di ¿dónde estás?, haz sonar el otro, ve su última ubicación o márcalo como robado"
 }

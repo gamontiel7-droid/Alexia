@@ -42,7 +42,7 @@ final class Auxilio {
         cargarFrase();
         IntentFilter f = new IntentFilter(SMS);
         if (Build.VERSION.SDK_INT >= 33) v.registerReceiver(recibo, f, Context.RECEIVER_NOT_EXPORTED); else v.registerReceiver(recibo, f);
-        if (a.estado == Alarma.ACTIVA) { vivo = Vivo.leer(p().getString("aux_vivo", "")); buscarLugar(true); }
+        if (a.estado == Alarma.ACTIVA || p().getBoolean("robado", false)) { vivo = Vivo.leer(p().getString("aux_vivo", "")); buscarLugar(true); }
         terminarViejos();
         h.postDelayed(vuelta, 500);
     }
@@ -134,6 +134,7 @@ final class Auxilio {
             else if (faltaLugar && lugar != null) { faltaLugar = false; avisar(false); }
         }
         if (pruebaFin > 0 && ahora > pruebaFin) { pruebaFin = 0; if (a.estado == Alarma.NADA) { acabarVivo(); buscarLugar(false); } }
+        if (robo && vivo == null && a.estado == Alarma.NADA && !a.pantalla) { nuevaLiga(); buscarLugar(true); }
         enVivo(ahora);
         h.postDelayed(this, 500);
     } };
@@ -223,6 +224,14 @@ final class Auxilio {
     private long pruebaFin = 0, ultimaFoto = 0;
     private int fotos = 0;
     private volatile int porSubir = 0;
+    private volatile boolean robo;
+    /** Marcado como robado desde otro telefono: el mismo mapa en vivo, pero solo para los telefonos de Axel. */
+    void robo(boolean si) {
+        if (robo == si) return;
+        robo = si;
+        if (si) { buscarLugar(true); if (vivo == null) nuevaLiga(); }
+        else if (a.estado == Alarma.NADA && !a.pantalla) { acabarVivo(); buscarLugar(false); }
+    }
     boolean activa() { return a.estado == Alarma.ACTIVA && !ensayo; }
     long desde() { return a.inicio; }
     String liga() { Vivo x = vivo; return x == null ? "" : x.liga(); }
@@ -237,6 +246,7 @@ final class Auxilio {
     /** 5 minutos de mapa real para revisarlo. */
     void iniciarPrueba() {
         if (a.estado != Alarma.NADA) return;
+        if (robo) return; // ya hay un mapa en vivo
         buscarLugar(true);
         if (vivo == null) nuevaLiga();
         pruebaFin = System.currentTimeMillis() + 300000;
@@ -269,7 +279,7 @@ final class Auxilio {
     /** Un punto cada 10 segundos en movimiento, cada 30 si esta quieto. Fotos cada 20 segundos, hasta 280. */
     private void enVivo(long ahora) {
         final Vivo x = vivo;
-        if (x == null || a.estado != Alarma.ACTIVA && pruebaFin == 0) return;
+        if (x == null || a.estado != Alarma.ACTIVA && pruebaFin == 0 && !robo) return;
         final Location l = lugar;
         if (l != null && !subiendo && ahora - ultima >= 10000 && l.getTime() != fijada && (mandada == null || l.distanceTo(mandada) > 8 || ahora - ultima >= 30000)) {
             subiendo = true;
@@ -283,7 +293,7 @@ final class Auxilio {
             } }); } catch (RuntimeException e) { subiendo = false; }
         }
         int cual = p().getInt("aux_fotos", 0);
-        if (cual == 3 || fotos >= 280 || porSubir > 3 || ahora - ultimaFoto < 20000) return;
+        if (cual == 3 || fotos >= 280 || porSubir > 3 || ahora - ultimaFoto < (robo && a.estado != Alarma.ACTIVA ? 60000 : 20000)) return;
         ultimaFoto = ahora;
         boolean frente = cual == 0 || cual == 2 && fotos % 2 == 0;
         if (Foto.tomar(v, frente, new Foto.Lista() { @Override public void es(final byte[] b) {
@@ -311,6 +321,7 @@ final class Auxilio {
     };
     private void buscarLugar(boolean si) {
         LocationManager m = (LocationManager) v.getSystemService(Context.LOCATION_SERVICE);
+        if (!si && robo) return;
         if (!si) { if (buscando) m.removeUpdates(oyente); buscando = false; return; }
         if (buscando || !Telefono.tiene(v, Manifest.permission.ACCESS_FINE_LOCATION)) return;
         buscando = true;

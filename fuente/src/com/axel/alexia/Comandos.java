@@ -12,7 +12,7 @@ public final class Comandos {
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA",
-            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", PLATICA = "PLATICA", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
+            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", BUSCAME = "BUSCAME", ENCONTRADO = "ENCONTRADO", BUSCA_OTRO = "BUSCA_OTRO", PLATICA = "PLATICA", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -78,6 +78,10 @@ public final class Comandos {
         if (es(t, "(que|cual)( es| fue| significa| paso con| quiere decir)? (ese|este|el|la|esa)? ?(error|falla)( .*)?|(que|por que) (fallo|fallaste|dio error|salio error|no (la )?(pusiste|puso|contestaste|funciono))( .*)?|que paso( ahi| con (eso|la musica|la cancion|spotify|gemini))?|que (error|falla) (es|fue|salio|dio)( .*)?")) return new Orden(QUE_FALLO, "");
 
         if (es(t, "(vamos a|quiero|ponte a|hay que|podemos|puedes|activa( el)?|pon( el)?)? ?(modo platica|modo conversacion|platicar|platiquemos|platica|conversar|hablar|hablemos)( un rato| tantito| un poco)?( conmigo| contigo)?( un rato| tantito)?")) return new Orden(PLATICA, "");
+        if (es(t, "(en |a |y |pero |oye )*donde (estas|andas|te metiste|te quedaste|quedaste|te deje|te escondiste)( metida| metido| ahorita| tu| alexa| alexia)*")) return new Orden(BUSCAME, "");
+        if (es(t, "(ya )?(te (encontre|halle|vi|tengo)|estas aqui)( ya)?( gracias)?|ya aqui estas|aqui estas")) return new Orden(ENCONTRADO, "");
+        Matcher bo = Pattern.compile("(?:donde (?:esta|quedo|deje|anda)|busca(?:me)?|encuentra(?:me)?|(?:haz|has|pon a) sonar|localiza(?:me)?|suena)(?: a)? (?:mi |el |al )(?:otro )?(?:telefono|celular|cel|movil)(?: (.+))?|(?:haz|has|pon a) sonar (?:a |mi |el |al )*(.+)").matcher(t);
+        if (bo.matches()) return new Orden(BUSCA_OTRO, bo.group(1) != null ? bo.group(1) : bo.group(2));
         Orden tel = telefono(t);
         if (tel != null) return tel;
 

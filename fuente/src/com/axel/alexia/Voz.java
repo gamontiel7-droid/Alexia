@@ -108,7 +108,7 @@ public final class Voz extends Service implements Control.Dueno {
         String a = i == null ? null : i.getAction();
         if (DETENER.equals(a)) {
             Datos.p(this).edit().putBoolean("encendida", false).apply();
-            if (aux != null && aux.activa()) { fingir(true); return START_NOT_STICKY; }
+            if (protegida()) { fingir(true); return START_NOT_STICKY; }
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -126,6 +126,7 @@ public final class Voz extends Service implements Control.Dueno {
             actual = this;
             arrancar();
         }
+        if ("calla".equals(a) && sonar != null) sonar.callar();
         if (HABLAR.equals(a)) activar();
         if (USAR.equals(a) && pausada()) usarAqui();
         if ("dir_si".equals(a) || "dir_no".equals(a)) responderDireccion("dir_si".equals(a));
@@ -149,6 +150,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (Datos.p(this).getInt("vol_normal", -1) >= 0) normalizar(); // se apago a media platica
         aux = new Auxilio(this, h);
         flota = new Flotante(this, h);
+        sonar = new Sonar(this, h);
+        buscar = new Buscar(this, h);
         web = web(this);
         gustos = new Gustos(almacen(this));
         enlaceTelefonos();
@@ -172,6 +175,31 @@ public final class Voz extends Service implements Control.Dueno {
     Telefono tel;
     Auxilio aux;
     private Flotante flota;
+    Sonar sonar;
+    Buscar buscar;
+    /** Con emergencia o marcado como robado, apagarla solo lo parece. */
+    boolean protegida() { return aux != null && aux.activa() || buscar != null && buscar.robado(); }
+    private AudioAttributes deVoz;
+    private static final AudioAttributes DE_ALARMA = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+    /** Para que lo encuentren: por el canal de la alarma y sin pausar nada mas. */
+    void gritaFuerte(String t) { if (!ttsListo || estado != ESPERA) return; tts.setAudioAttributes(DE_ALARMA); tts.setPitch(1.1f); tts.setSpeechRate(.95f); tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "aqui"); }
+    void callarGrito() { if (!ttsListo) return; if (estado == ESPERA) tts.stop(); if (deVoz != null) tts.setAudioAttributes(deVoz); }
+    /** Por si la pantalla con el boton no pudo salir. */
+    void notaSuena(boolean si) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (!si) { nm.cancel(9); return; }
+        nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent c = PendingIntent.getService(this, 13, new Intent(this, Voz.class).setAction("calla"), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(9, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("¡Aquí estoy!").setContentText("Toca para que deje de sonar").setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC).setContentIntent(c)
+                .addAction(new Notification.Action.Builder(null, "Ya te encontré", c).build()).build());
+    }
+    void avisarPerdido(boolean si) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (!si) { nm.cancel(8); return; }
+        nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
+        nm.notify(8, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("Este teléfono está marcado como perdido").setContentText("Comparte su ubicación con su dueño").setOngoing(true)
+                .setContentIntent(PendingIntent.getActivity(this, 12, new Intent(this, Hallame.class).putExtra("modo", Hallame.PERDIDO), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+    }
     String pista() { return pista; }
     String artista() { return artista; }
     /** Pregunta a Spotify que suena, solo si alguien esta viendo la pantalla. */
@@ -458,6 +486,8 @@ public final class Voz extends Service implements Control.Dueno {
             if (recibo != null) recibo.cerrar();
             if (aux != null) aux.cerrar();
             if (flota != null) flota.quitar();
+            if (sonar != null) sonar.callar();
+            if (buscar != null) buscar.cerrar();
             soltarFoco();
             red.shutdownNow();
             buscador.shutdownNow();
@@ -674,6 +704,7 @@ public final class Voz extends Service implements Control.Dueno {
         seguirVivo = false;
         if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
+        if (sonar.activo) sonar.espera(12000);
         mudo = false; // le hablo: ya puede contestar con voz
         dicho = "";
         estado = OYENDO;
@@ -824,6 +855,14 @@ public final class Voz extends Service implements Control.Dueno {
             return;
         }
         seguirVivo = platica == 2 && !o.tipo.equals(Comandos.CANCELAR);
+        if (sonar.activo && (o.tipo.equals(Comandos.ENCONTRADO) || o.tipo.equals(Comandos.CANCELAR))) { sonar.callar(); decir("Qué bueno que me encontraste.", null, false); return; }
+        if (o.tipo.equals(Comandos.BUSCAME)) {
+            if (mudo) { decir("Aquí estoy, me estás escribiendo.", null, false); return; }
+            acabarPlatica(); seguirVivo = false; dicho = "";
+            descansar(new Runnable() { @Override public void run() { sonar.empezar(); } });
+            return;
+        }
+        if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
         if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
         String t = o.tipo;
@@ -893,6 +932,7 @@ public final class Voz extends Service implements Control.Dueno {
             Datos.p(this).edit().putBoolean("trabajo", si).apply();
             decir(si ? "Va, modo trabajo. Te contesto cortito." : "Listo, quité el modo trabajo.", null, false);
         }
+        else if (t.equals(Comandos.ENCONTRADO)) { if (conGemini()) platicar(texto); else decir("Aquí ando.", null, false); }
         else if (t.equals(Comandos.QUE_FALLO) && (falla.isEmpty() || SystemClock.elapsedRealtime() - fallaHora > 20 * 60000L) && conGemini()) platicar(texto);
         else if (t.equals(Comandos.QUE_FALLO)) decir(falla.isEmpty() ? "No tengo ninguna falla anotada." : "Lo último que falló: " + falla, null, false);
         else if (t.equals(Comandos.HORA)) {
@@ -1489,6 +1529,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r < 0) r = tts.setLanguage(new Locale("es", "US"));
                 if (r < 0) r = tts.setLanguage(new Locale("es"));
                 if (r < 0) { aviso = "Falta la voz en español del teléfono"; return; }
+                deVoz = at;
                 tts.setAudioAttributes(at);
                 ttsListo = true;
             } }); }

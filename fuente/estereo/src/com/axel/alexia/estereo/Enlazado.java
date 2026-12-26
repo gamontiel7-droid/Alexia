@@ -314,6 +314,8 @@ public final class Enlazado extends Service {
         return false;
     }
 
+    /** El codigo para recibir una direccion, y la que llego y espera respuesta. */
+    volatile String liga = "", pide = "";
     private void leer(JSONObject j) {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
@@ -323,6 +325,8 @@ public final class Enlazado extends Service {
         final long vz = j.optLong("voz");
         final int mo = modo; final boolean pl = j.optBoolean("platica"), pw = porWifi;
         h.post(new Runnable() { @Override public void run() { if (sonido != null && fase == LISTO) sonido.fijar(pw, mo, pl, vz); } });
+        liga = j.optString("liga"); pide = j.optString("pide");
+        if (!liga.startsWith("https://alexia-ir.") || liga.length() > 120) liga = "";
         musicaAqui = j.optBoolean("musica_aqui"); suenaAlla = j.optBoolean("suena", true);
         int ax = auxilio;
         auxilio = j.optInt("auxilio");

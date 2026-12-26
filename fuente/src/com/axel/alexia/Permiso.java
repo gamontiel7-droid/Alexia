@@ -5,6 +5,10 @@ final class Permiso {
     static final int VECES = 2;
     final String destino, quien, nombre;
     final long hora;
+    /** De un codigo escaneado: siempre se pregunta, nunca se vuelve automatico. */
+    boolean suelta;
+    /** Calle y colonia, para decirlo en letras. */
+    String donde = "";
     Permiso(String destino, String quien, String nombre, long hora) {
         this.destino = destino; this.quien = quien; this.hora = hora;
         String n = nombre == null ? "" : nombre.replaceAll("[^\\p{L}\\p{N} ._-]", "").trim();
@@ -22,6 +26,7 @@ final class Permiso {
     }
     /** El lugar en letras, para revisarlo antes de aceptar. */
     String lugar() {
+        if (!donde.isEmpty()) return donde;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&](?:q|ll)=([^&#]+)").matcher(destino);
         try { return m.find() ? java.net.URLDecoder.decode(m.group(1), "UTF-8") : "un lugar guardado en Waze"; } catch (Exception e) { return "un lugar"; }
     }

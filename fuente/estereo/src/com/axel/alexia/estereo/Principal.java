@@ -141,8 +141,11 @@ public final class Principal extends Activity {
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + Mando.permitido(Principal.this) + e.nombre + (e.fase == Enlazado.SOLO);
         if (v.startsWith("listo") && angosta()) v = "corta" + tapado() + v.substring(5);
         if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
+        if (e != null && e.fase == Enlazado.LISTO && e.auxilio == 0 && (!e.liga.isEmpty() || !e.pide.isEmpty())) { String z = e.pide.isEmpty() ? e.liga : "?" + e.pide; if (!z.equals(ligaQuitada)) { if (!panel.startsWith("ubica")) panelAntes = panel; panel = "ubica" + z; } }
+        else ligaQuitada = "";
+        if (panel.startsWith("ubica") && (e == null || e.liga.isEmpty() && e.pide.isEmpty())) { panel = panelAntes; panelAntes = ""; }
         final boolean mus = panel.startsWith("musica");
-        if (!panel.isEmpty() && e != null && (e.fase == Enlazado.LISTO || mus && e.fase == Enlazado.SOLO) && raiz.getWidth() > 0) v = "panel" + panel + (mus ? "" + raiz.getWidth() : panel.equals("traductor") ? raiz.getWidth() + "x" + raiz.getHeight() + "-" + tapado() : "");
+        if (!panel.isEmpty() && e != null && (e.fase == Enlazado.LISTO || mus && e.fase == Enlazado.SOLO) && raiz.getWidth() > 0) v = "panel" + panel + (panel.startsWith("ubica") ? raiz.getWidth() + "x" + raiz.getHeight() : mus ? "" + raiz.getWidth() : panel.equals("traductor") ? raiz.getWidth() + "x" + raiz.getHeight() + "-" + tapado() : "");
         if (traduce != null && !v.startsWith("paneltraductor")) { traduce.cerrar(); traduce = null; }
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO && !(mus && e.fase == Enlazado.SOLO)) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
@@ -196,6 +199,7 @@ public final class Principal extends Activity {
         punto = null;
         subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
+        if (v.startsWith("panelubica")) { ubica(e); return; }
         if (v.equals("panelcodigo")) { codigo = new Codigo(this, e, raiz); return; }
         if (v.startsWith("paneltraductor")) { traduce = new Traduce(this, e, raiz, tapado()); return; }
         if (v.startsWith("panelmusica")) { musica = new Musica(this, e, raiz, tapado(), v.startsWith("panelmusicateclado")); return; }
@@ -229,6 +233,42 @@ public final class Principal extends Activity {
     }
 
     /** Sale al tocar el nombre de arriba: telefonos a la izquierda y opciones a la derecha. */
+    private String ligaQuitada = "", panelAntes = "";
+    /** El codigo para que cualquier telefono mande a donde ir; y cuando llega, dos botones grandes. */
+    private void ubica(final Enlazado e) {
+        int W = raiz.getWidth(), H = raiz.getHeight();
+        final String p = e.pide, g = e.liga;
+        boolean alta = H > W;
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER); l.setOrientation(alta ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        raiz.addView(l, new LinearLayout.LayoutParams(-1, -1));
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER); b.setPadding(dp(10), 0, dp(10), 0);
+        float u = Math.min(W / (alta ? 460f : 1024f), H / (alta ? 1024f : 456f));
+        if (p.isEmpty() && !g.isEmpty()) {
+            boolean[][] q = com.axel.alexia.Qr.de(g);
+            int n = q.length, m = 4, lado = Math.min(alta ? W - dp(24) : W / 2, alta ? H / 2 : H - dp(20));
+            android.graphics.Bitmap z = android.graphics.Bitmap.createBitmap(n + 2 * m, n + 2 * m, android.graphics.Bitmap.Config.ARGB_8888);
+            z.eraseColor(0xFFFFFFFF);
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) if (q[y][x]) z.setPixel(x + m, y + m, 0xFF000000);
+            android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), z);
+            d.setFilterBitmap(false); d.setAntiAlias(false);
+            android.widget.ImageView i = new android.widget.ImageView(this);
+            i.setImageDrawable(d); i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            l.addView(i, new LinearLayout.LayoutParams(lado, lado));
+        }
+        l.addView(b, alta ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -1, 1));
+        TextView t = texto(p.isEmpty() ? "Escanea para mandarme a dónde ir" : "Te mandan esta dirección:", 0, TEXTO), s = texto(p.isEmpty() ? "No instala nada ni se vincula" : p, 0, p.isEmpty() ? SUAVE : TEXTO);
+        px(t, 34 * u); px(s, (p.isEmpty() ? 24 : 32) * u); t.setGravity(Gravity.CENTER); s.setGravity(Gravity.CENTER); s.setMaxLines(4);
+        b.addView(t); b.addView(s);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(-1, Math.round(96 * u));
+        a.topMargin = Math.round(14 * u);
+        if (p.isEmpty()) b.addView(boton("Cerrar", NORMAL, TEXTO, 24, new Runnable() { @Override public void run() { ligaQuitada = g; panel = ""; vista = ""; e.orden("buzonfin"); } }), a);
+        else {
+            b.addView(boton("Sí, llévame", AZUL, OSCURO, 28, new Runnable() { @Override public void run() { ligaQuitada = "?" + p; panel = ""; vista = ""; e.orden("dir_si"); } }), a);
+            b.addView(boton("No", NORMAL, TEXTO, 26, new Runnable() { @Override public void run() { ligaQuitada = "?" + p; panel = ""; vista = ""; e.orden("dir_no"); } }), new LinearLayout.LayoutParams(a));
+        }
+    }
     private void menu(final Enlazado e) {
         subtitulo = texto("", 20, SUAVE);
         raiz.addView(texto("¿Con qué quieres usar a Alexia?", 28, TEXTO));

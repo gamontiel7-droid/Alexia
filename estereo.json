@@ -1,7 +1,7 @@
 {
- "codigo": 28,
- "nombre": "3.15",
- "archivo": "Estereo-3.15.apk",
- "sha256": "975807ecb60524fd32f56d6d964b0e281376fc18398855c5f9aaf8344a9ce9c4",
- "cambios": "Alarmas y recordatorios: entiende hoy, a. m. y p. m., minutos y canciones; oye mejor su nombre y cuida el micrófono"
+ "codigo": 29,
+ "nombre": "3.16",
+ "archivo": "Estereo-3.16.apk",
+ "sha256": "a8efa35f69bc2dfaf80b867850baa5af338e9c1b73f9901becccd4ba5bd1c975",
+ "cambios": "Recibe direcciones de cualquier teléfono con un código QR o un enlace, sin instalar nada ni vincularse. Tú aceptas o no."
 }

@@ -425,7 +425,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void quitarNotaDireccion() { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(5); }
 
     private void llegoDireccion(Permiso p) {
-        if (Permiso.automatico(permitidas(p.quien))) { abrirDireccion(p); return; }
+        if (!p.suelta && Permiso.automatico(permitidas(p.quien))) { abrirDireccion(p); return; }
         if (porPermitir.size() < 5) porPermitir.add(p);
         preguntarDireccion();
     }
@@ -434,7 +434,7 @@ public final class Voz extends Service implements Control.Dueno {
         final Permiso p = pideDireccion();
         if (p == null || p == preguntada) return;
         preguntada = p;
-        if (Permiso.automatico(permitidas(p.quien))) { porPermitir.poll(); abrirDireccion(p); return; } // con la anterior ya quedo permitido
+        if (!p.suelta && Permiso.automatico(permitidas(p.quien))) { porPermitir.poll(); abrirDireccion(p); return; } // con la anterior ya quedo permitido
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
         nm.notify(5, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle(p.nombre + " te manda una dirección").setContentText(p.lugar()).setAutoCancel(true)
@@ -446,7 +446,7 @@ public final class Voz extends Service implements Control.Dueno {
     /** Espera a que termine lo que este haciendo. En pausa no habla: queda el aviso en pantalla. */
     private void dirlaCuandoPueda(final Permiso p) {
         if (cerrado || pausada() || porPermitir.peek() != p) return;
-        if (estado == ESPERA) decir(p.nombre + " te manda una dirección. ¿La abro? Di sí o no.", null, true);
+        if (estado == ESPERA) decir(p.suelta ? "Te mandan esta dirección: " + p.lugar() + ". ¿La acepto? Di sí o no." : p.nombre + " te manda una dirección. ¿La abro? Di sí o no.", null, true);
         else h.postDelayed(new Runnable() { @Override public void run() { dirlaCuandoPueda(p); } }, 1500);
     }
 
@@ -455,7 +455,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (p == null) return;
         porPermitir.poll();
         quitarNotaDireccion();
-        Datos.p(this).edit().putInt("dir_ok_" + p.quien, Permiso.cuenta(permitidas(p.quien), si)).apply();
+        if (p.suelta) { if (si) cerrarBuzon(); }
+        else Datos.p(this).edit().putInt("dir_ok_" + p.quien, Permiso.cuenta(permitidas(p.quien), si)).apply();
         if (si) abrirDireccion(p); else decir("Listo, no la abro.", null, false);
         h.postDelayed(new Runnable() { @Override public void run() { preguntarDireccion(); } }, 6000);
     }
@@ -463,8 +464,79 @@ public final class Voz extends Service implements Control.Dueno {
     private void abrirDireccion(final Permiso p) {
         if (rec != null) rec.cancel();
         final String d = Mapas.preferido(p.destino, prefiereGoogle());
-        if (enEstereo() || Datos.p(this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir("Dirección de " + p.nombre + ". La abro en el estéreo.", null, false); return; }
-        decir("Dirección de " + p.nombre + ". Abro el mapa.", new Runnable() { @Override public void run() { irA(d); } }, false);
+        if (enEstereo() || Datos.p(this).getBoolean("llegan_estereo", false) && hayEstereo()) { alEstereo(d); decir(p.suelta ? "Va. La abro en el estéreo." : "Dirección de " + p.nombre + ". La abro en el estéreo.", null, false); return; }
+        decir(p.suelta ? "Va. Abro el mapa." : "Dirección de " + p.nombre + ". Abro el mapa.", new Runnable() { @Override public void run() { irA(d); } }, false);
+    }
+    // ---------- Una direccion de cualquier telefono, sin app: con un codigo que se escanea ----------
+    private volatile Buzon buzon;
+    String ligaBuzon() { Buzon b = buzon; return b == null || b.vence == 0 ? "" : b.liga(); }
+    long venceBuzon() { Buzon b = buzon; return b == null ? 0 : b.vence; }
+    void cerrarBuzon() {
+        final Buzon b = buzon;
+        buzon = null;
+        if (b != null) new Thread(new Runnable() { @Override public void run() { b.cerrar(); } }, "cierra").start();
+    }
+    private boolean deBuzon(String texto) {
+        int q = Buzon.orden(texto);
+        if (q < 0 || q == 0 && buzon == null) return false;
+        if (q == 0) { cerrarBuzon(); decir("Listo, quité el código.", null, false); } else abrirBuzon();
+        return true;
+    }
+    void abrirBuzon() {
+        if (!internet()) { decir("Para recibir una dirección necesito internet.", null, false); return; }
+        if (!ligaBuzon().isEmpty()) { mostrarBuzon(); return; }
+        final Buzon b = Buzon.nuevo();
+        buzon = b;
+        estado = PENSANDO;
+        final int mio = ++turno;
+        new Thread(new Runnable() { @Override public void run() {
+            boolean x = b.abrir();
+            if (!x && buzon == b) { SystemClock.sleep(800); x = b.abrir(); }
+            final boolean bien = x;
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado || buzon != b) return;
+                if (!bien) { buzon = null; if (mio == turno) decir("No pude preparar el código. Intenta otra vez en un momento.", null, false); return; }
+                b.vence = SystemClock.elapsedRealtime() + Buzon.DURA;
+                if (mio == turno) mostrarBuzon();
+            } });
+            while (bien && !cerrado && buzon == b) {
+                SystemClock.sleep(3000);
+                if (buzon != b) return;
+                if (b.vence > 0 && SystemClock.elapsedRealtime() > b.vence + 5000) { vencioBuzon(b); return; }
+                final String r = b.recoger();
+                if (r == null) continue;
+                if (r.isEmpty()) { vencioBuzon(b); return; }
+                llegoSuelta(b, r);
+            }
+        } }, "buzon").start();
+    }
+    private void vencioBuzon(final Buzon b) { h.post(new Runnable() { @Override public void run() { if (buzon == b) { buzon = null; if (!cerrado && estado == ESPERA) aviso = "El código para recibir direcciones venció"; } } }); }
+    private void mostrarBuzon() {
+        lanzar(new Intent(this, Ubicame.class), "el código");
+        decir("Listo. Que escaneen el código con su cámara. Yo te pregunto antes de abrir nada.", null, false);
+    }
+    /** Fuera del hilo principal: entiende lo que mandaron y le pone calle y colonia. */
+    private void llegoSuelta(final Buzon b, String r) {
+        String[] x = Buzon.destino(r);
+        String d = x == null ? null : x[0];
+        if (d != null && d.startsWith("RESOLVER:")) try { d = Recibir.resolver(d.substring(9)); } catch (Exception e) { d = null; }
+        if (d == null) { h.post(new Runnable() { @Override public void run() { if (!cerrado && buzon == b) contar("Me mandaron algo, pero no trae una dirección. Que lo intenten otra vez."); } }); return; }
+        d = conPunto(this, d);
+        final Permiso p = new Permiso(d, "codigo", "Alguien", SystemClock.elapsedRealtime());
+        p.suelta = true;
+        p.donde = enLetras(d, x[1]);
+        h.post(new Runnable() { @Override public void run() { if (!cerrado && buzon == b) llegoDireccion(p); } });
+    }
+    private String enLetras(String d, String escrito) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&]ll=(-?[0-9.]+)(?:,|%2C)(-?[0-9.]+)").matcher(d);
+        if (m.find() && android.location.Geocoder.isPresent()) try {
+            List<android.location.Address> l = new android.location.Geocoder(this, new Locale("es", "MX")).getFromLocation(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2)), 1);
+            if (l != null && !l.isEmpty() && l.get(0).getAddressLine(0) != null) {
+                String s = l.get(0).getAddressLine(0).replaceAll(", (México|Mexico)$", "").replaceAll("\\b\\d{5}\\b ?", "");
+                return s.length() > 120 ? s.substring(0, 120) : s;
+            }
+        } catch (Exception e) { /* queda lo escrito */ }
+        return !escrito.isEmpty() ? escrito : m.reset().find() ? "un punto en el mapa" : "";
     }
     static void olvidarPermitidos(Context c) {
         android.content.SharedPreferences.Editor e = Datos.p(c).edit();
@@ -1121,6 +1193,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (esperaDato(o) && !(o.tipo.equals(Comandos.PONER) && Categorias.buscar(cats().de(porCompletar.tipo.equals("ingreso") ? "ingreso" : "gasto"), o.valor) == null)) { if (completar(texto)) return; }
         if (deCategorias(texto)) return;
         if (deApoyo(texto)) return;
+        if (deBuzon(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -2895,17 +2968,21 @@ public final class Voz extends Service implements Control.Dueno {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
+                    .put("liga", ligaBuzon()).put("pide", pideDireccion() == null || !porPermitir.peek().suelta ? "" : porPermitir.peek().lugar())
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
     @Override public boolean orden(final String o) {
-        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app|platicar|voz(?:fin|mal)\\d{1,15}|fondo\\d{1,3}")) return false;
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app|platicar|buzon|buzonfin|dir_si|dir_no|voz(?:fin|mal)\\d{1,15}|fondo\\d{1,3}")) return false;
         if (o.equals("app")) { appVista = SystemClock.elapsedRealtime(); return true; }
         if (o.equals("visto")) { destinoEstereo = ""; return true; }
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
-            if (o.startsWith("voz")) vozTermino(Long.parseLong(o.substring(6)), o.startsWith("vozfin"));
+            if (o.equals("buzon")) abrirBuzon();
+            else if (o.equals("buzonfin")) cerrarBuzon();
+            else if (o.startsWith("dir_")) responderDireccion(o.equals("dir_si"));
+            else if (o.startsWith("voz")) vozTermino(Long.parseLong(o.substring(6)), o.startsWith("vozfin"));
             else if (o.equals("hablar")) { tocada(); activar(); }
             else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
             else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));

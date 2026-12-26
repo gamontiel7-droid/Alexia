@@ -238,6 +238,10 @@ public final class Pantalla extends Piezas {
         } });
         an.addView(al, alto());
 
+        LinearLayout rc = tarjeta(l, "Recibir una dirección con un código");
+        rc.addView(texto("Di: “recibe una ubicación”. Sale un código que se escanea con la cámara de cualquier teléfono, sin instalar nada ni vincularse. Me mandan a dónde ir, te pregunto y, si aceptas, abro la ruta.", 16, SUAVE));
+        rc.addView(boton("Mostrar mi código", new Runnable() { @Override public void run() { if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.abrirBuzon(); } }), alto());
+
         LinearLayout di = tarjeta(l, "Direcciones entre teléfonos");
         di.addView(texto("Comparte una dirección de Waze o Maps con “Alexia Bluetooth” y se manda sola. Los dos teléfonos deben estar emparejados por Bluetooth.", 16, SUAVE));
         di.addView(texto("Cada teléfono pide permiso las primeras 2 veces. Después sus direcciones se abren solas.", 16, SUAVE));
@@ -840,10 +844,10 @@ public final class Pantalla extends Piezas {
                 .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null) Voz.actual.responderPermiso(id, false); } }).show();
         }
         final Permiso pd = v == null ? null : v.pideDireccion();
-        if (pd != null && pd != dirVista) {
+        if (pd != null && pd != dirVista && !isFinishing()) {
             dirVista = pd;
             if (dirDialogo != null) dirDialogo.dismiss();
-            dirDialogo = new AlertDialog.Builder(Pantalla.this).setTitle(pd.nombre + " te manda una dirección").setMessage(pd.lugar())
+            dirDialogo = new AlertDialog.Builder(Pantalla.this).setTitle(pd.suelta ? "Te mandan esta dirección" : pd.nombre + " te manda una dirección").setMessage(pd.lugar())
                 .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null && Voz.actual.pideDireccion() == pd) Voz.actual.responderDireccion(true); } })
                 .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (Voz.actual != null && Voz.actual.pideDireccion() == pd) Voz.actual.responderDireccion(false); } }).show();
         } else if (pd == null && dirDialogo != null) { dirDialogo.dismiss(); dirDialogo = null; }

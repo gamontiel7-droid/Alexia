@@ -127,7 +127,7 @@ public final class Recibir extends Activity {
     }
 
     /** Sigue el enlace corto de Google Maps, sin salir de Google. Si no trae el lugar, lo busca en la pagina. */
-    private static String resolver(String u) throws Exception {
+    static String resolver(String u) throws Exception {
         for (int k = 0; k < 6; k++) {
             URL x = new URL(u.replaceFirst("(?i)^http://", "https://"));
             if (!x.getHost().toLowerCase(java.util.Locale.ROOT).matches("(.+\\.)?(goo\\.gl|google\\.com|google\\.com\\.mx)|share\\.google|g\\.co")) return null;

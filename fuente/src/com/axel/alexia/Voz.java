@@ -1322,6 +1322,7 @@ public final class Voz extends Service implements Control.Dueno {
             buscando = false;
             if (cerrado) return;
             if (mio != turno) { if (x.error.isEmpty()) { gemini.sabe(x.pregunta, x.breve, x.largo); avisarHallazgo(Voz.this, x); } return; } // ya andaba en otra cosa: se lo deja de aviso
+            if (x.agotado) { decir("Te lo abro en Google.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("google", x.pregunta), "el buscador"); } }, false); return; }
             if (!x.error.isEmpty()) { decir(x.error, null, platica > 0); return; }
             contar(x, "");
         } }); } });

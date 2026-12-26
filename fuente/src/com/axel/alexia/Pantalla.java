@@ -125,7 +125,7 @@ public final class Pantalla extends Piezas {
             android.appwidget.AppWidgetManager w = android.appwidget.AppWidgetManager.getInstance(Pantalla.this);
             if (!w.isRequestPinAppWidgetSupported() || !w.requestPinAppWidget(new android.content.ComponentName(Pantalla.this, Barra.class), null, null)) aviso("Déjale el dedo a tu pantalla de inicio, toca Widgets y elige Alexia");
         } }), alto());
-        bu.addView(texto("Solo si te digo que se acabaron las búsquedas gratis: saca una llave gratis de Tavily, sin tarjeta, y pégala aquí.", 16, SUAVE));
+        bu.addView(texto("Para que no se me acaben las búsquedas: saca una llave gratis de Tavily, sin tarjeta, y pégala aquí. Son 1,000 al mes. Una pregunta normal gasta 1; investigar a fondo, hasta 4.", 16, SUAVE));
         final EditText tv = campo(Datos.p(this).getString("tavily", "").isEmpty() ? "Llave de Tavily (opcional)" : "Llave guardada. Pega otra para cambiarla");
         tv.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         bu.addView(tv);

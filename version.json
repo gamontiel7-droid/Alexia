@@ -1,7 +1,7 @@
 {
- "codigo": 41,
- "nombre": "2.30",
- "archivo": "Alexia-2.30.apk",
- "sha256": "b7d70c28a2de019ecd305626ede2fbe2859f3673d489cda290d41d67a996ee5e",
- "cambios": "Buscador que investiga y te avisa, lugares cercanos con Waze y barra para la pantalla de inicio"
+ "codigo": 42,
+ "nombre": "2.31",
+ "archivo": "Alexia-2.31.apk",
+ "sha256": "3fe21f3f6752cf15c489fd8ff8802256578e28873f3e6ce1ca494e52a6c815af",
+ "cambios": "Si se acaban las búsquedas gratis, abre los resultados de Google"
 }

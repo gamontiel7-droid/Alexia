@@ -27,6 +27,7 @@ class Investigador {
     static final class Hallazgo {
         long id;
         boolean hondo;
+        boolean agotado; // ya no quedan busquedas gratis por ahora
         String pregunta = "", breve = "", largo = "", error = "", sugerencias = "";
         final List<String[]> fuentes = new ArrayList<String[]>(); // {titulo, direccion}
         JSONObject json() throws JSONException {
@@ -107,7 +108,7 @@ class Investigador {
             String mal = "";
             for (String q : qs) {
                 String t = hondo ? conGoogle(llave, hoy() + "Busca en internet y reúne datos concretos, con cifras y fechas, sobre: " + q + "\n" + CUIDA + "Escribe en renglones cortos y di de qué sitio sale cada dato.", h) : null;
-                if (t == null) try { t = conTavily(q, h); } catch (IOException e) { mal = e.getMessage(); if (e instanceof java.net.UnknownHostException) throw e; }
+                if (t == null) try { t = conTavily(q, h); } catch (IOException e) { mal = e.getMessage(); h.agotado = String.valueOf(mal).startsWith("Se acabaron"); if (e instanceof java.net.UnknownHostException) throw e; }
                 if (t != null) s.append("\n### Búsqueda: ").append(q).append('\n').append(t.length() > 9000 ? t.substring(0, 9000) : t);
             }
             if (s.length() == 0) { h.error = mal == null || mal.isEmpty() ? "No encontré información de eso. Dímelo con otras palabras." : mal; return h; }

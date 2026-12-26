@@ -7,6 +7,6 @@ public class PruebaInvestigador { static int modo=0; static List<String> log=new
  for(int k=0;k<6;k++){ modo=k==5?0:k; final Map<String,String> m=new HashMap<>(); m.put("gemini","llave-larga-de-prueba"); if(k==5)m.put("tavily","T1"); log.clear();
   Investigador w=new Investigador(new SpotifyWeb.Almacen(){public String leer(String q){return m.getOrDefault(q,"");}public void guardar(String q,String v){m.put(q,v);}}){ @Override String[] preguntar(String l,String p,boolean j){log.add(j?"plan":"resume"); return new String[]{j?"{\"busquedas\":[\"a1\",\"b2\",\"c3\"]}":"Listo.\n===\nDetalle",""};}};
   String u="http://127.0.0.1:"+s.getAddress().getPort(); w.google=u+"/g/"; w.tavily=u+"/t"; Investigador.Hallazgo h=w.buscar("x",k==5||k==4);
-  System.out.println(k+" breve="+h.breve+" largo="+h.largo.replace("\n","/")+" error="+h.error+" fuentes="+h.fuentes.size()+" uso="+m.get("google_uso")+" "+log); }
+  System.out.println(k+" breve="+h.breve+" largo="+h.largo.replace("\n","/")+" error="+h.error+" fuentes="+h.fuentes.size()+" agotado="+h.agotado+" uso="+m.get("google_uso")+" "+log); }
  s.stop(0);
  Lugar l=Lugar.de("https://www.google.com/maps/place/Taquer%C3%ADa+El+Torito/data=!4m7!3m6!1s0x85:0x50!8m2!3d19.4283994!4d-99.1371241!16s?hl=es"); System.out.println(l.nombre+" "+l.punto+" | "+(Lugar.de("https://www.google.com/maps/search/tacos/@19.4,-99.1,15z")==null)+" "+(Lugar.de("https://malo.com/maps/place/x/@19.4,-99.1")==null)+" "+Lugar.cerca("tacos","19.4,-99.1")); } }

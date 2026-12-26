@@ -94,11 +94,12 @@ public final class Buscador extends Piezas {
 
     private void entrar(Intent i) {
         if (i == null) return;
-        String lug = i.getStringExtra("lugares"), pagina = i.getStringExtra("pagina"), q = i.getStringExtra("q");
+        String goo = i.getStringExtra("google"), lug = i.getStringExtra("lugares"), pagina = i.getStringExtra("pagina"), q = i.getStringExtra("q");
         long id = i.getLongExtra("id", 0);
         boolean mic = i.getBooleanExtra("mic", false), teclado = i.getBooleanExtra("teclado", false);
         i.removeExtra("mic"); i.removeExtra("teclado");
-        if (lug != null) { poner(lug); ver(LUGARES); }
+        if (goo != null) { poner(goo); esperando = ""; if (Investigador.ultimo != null) mostrado = Investigador.ultimo.id; ver(GOOGLE); }
+        else if (lug != null) { poner(lug); ver(LUGARES); }
         else if (pagina != null) { poner(q == null ? "" : q); modo = GOOGLE; enWeb = pagina; abrir(pagina, false); pintarModo(); }
         else if (id != 0) { for (Investigador.Hallazgo x : Investigador.todos(this)) if (x.id == id) { poner(x.pregunta); mostrado = id; modo = RESPUESTA; pintarModo(); pintar(x); } }
         else if (q != null) { poner(q); modo = RESPUESTA; pintarModo(); esperando = q; pintar(null); }
@@ -249,7 +250,7 @@ public final class Buscador extends Piezas {
     private final Runnable vida = new Runnable() { @Override public void run() {
         Investigador.Hallazgo u = Investigador.ultimo;
         String t = Investigador.trabajando;
-        if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); } }
+        if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); if (u.agotado) ver(GOOGLE); } }
         else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); }
         if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ORDENAR, null); }
         h.postDelayed(this, 700);

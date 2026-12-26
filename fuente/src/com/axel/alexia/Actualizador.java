@@ -66,13 +66,18 @@ public final class Actualizador extends BroadcastReceiver {
 
     /** Al abrir a Alexia, si hay version nueva y no esta ocupada, se actualiza y se vuelve a abrir. Una sola vez por version, por si algo falla. */
     static void sola(Context c) {
-        if (Build.VERSION.SDK_INT < 31 || ocupado || !hay(c) || !Datos.p(c).getBoolean("act_sola", true) || Datos.p(c).getInt("act_probada", 0) >= nueva || !c.getPackageManager().canRequestPackageInstalls()) return;
-        Datos.p(c).edit().putInt("act_probada", nueva).putLong("act_abrir", System.currentTimeMillis()).commit();
+        if (Build.VERSION.SDK_INT < 31 || ocupado || !hay(c) || !Datos.p(c).getBoolean("act_sola", true) || Datos.p(c).getInt("act_probada", 0) >= nueva && (Datos.p(c).getInt("act_fallas", 0) != 1 || System.currentTimeMillis() - Datos.p(c).getLong("act_abrir", 0) < 90000) || !c.getPackageManager().canRequestPackageInstalls()) return;
+        boolean segunda = Datos.p(c).getInt("act_probada", 0) >= nueva;
+        Datos.p(c).edit().putInt("act_probada", nueva).putInt("act_fallas", segunda ? 2 : 0).putLong("act_abrir", System.currentTimeMillis()).commit();
         android.widget.Toast.makeText(c, "Me actualizo a la versión " + nombre + ". Regreso en unos segundos.", android.widget.Toast.LENGTH_LONG).show();
-        instalar(c);
+        instalar(c, !segunda); // si callada no pudo, la segunda vez pregunta como siempre
     }
 
-    static void instalar(final Context c) {
+    static void instalar(Context c) { instalar(c, false); }
+    private static void fallo(Context c) { if (Datos.p(c).getInt("act_probada", 0) >= nueva && Datos.p(c).getInt("act_fallas", 0) == 0) Datos.p(c).edit().putInt("act_fallas", 1).commit(); }
+    /** Por si Android de este telefono no deja: el archivo directo, para bajarlo con Chrome. */
+    static String liga() { return BASE + (archivo.isEmpty() ? "Alexia.apk" : archivo); }
+    static void instalar(final Context c, final boolean callada) {
         if (ocupado || !hay(c)) return;
         ocupado = true;
         mensaje = "Descargando la versión " + nombre + "…";
@@ -84,12 +89,13 @@ public final class Actualizador extends BroadcastReceiver {
                 for (int v = 1; b == null; v++) try { b = bajar(BASE + (v == 3 ? "Alexia.apk" : archivo), 30 << 20); } catch (IOException e) { if (v == 3) throw e; Thread.sleep(2000); }
                 StringBuilder s = new StringBuilder();
                 for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x & 255));
-                if (!s.toString().equalsIgnoreCase(huella)) { mensaje = "La descarga no llegó completa. Intenta en 5 minutos."; ocupado = false; return; }
+                if (!s.toString().equalsIgnoreCase(huella)) { mensaje = "La descarga no llegó completa. Intenta en 5 minutos."; fallo(app); ocupado = false; return; }
                 PackageInstaller pi = app.getPackageManager().getPackageInstaller();
+                for (PackageInstaller.SessionInfo v : pi.getMySessions()) try { pi.abandonSession(v.getSessionId()); } catch (RuntimeException e) { /* ya no estaba */ } // intentos viejos que se quedaron a medias
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 p.setAppPackageName(app.getPackageName());
                 p.setSize(b.length);
-                if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                if (callada && Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 PackageInstaller.Session ses = pi.openSession(pi.createSession(p));
                 try {
                     OutputStream o = ses.openWrite("alexia", 0, b.length);
@@ -102,6 +108,7 @@ public final class Actualizador extends BroadcastReceiver {
                 } finally { ses.close(); }
             } catch (Exception e) {
                 long libre = app.getFilesDir().getUsableSpace() >> 20;
+                fallo(app);
                 mensaje = libre < 200 ? "Le queda poco espacio a este teléfono (" + libre + " MB). Borra algo e intenta otra vez." : "No pude instalarla. Mándale foto a Claude: " + e.getClass().getSimpleName() + " " + (e.getMessage() == null ? "" : e.getMessage().length() > 90 ? e.getMessage().substring(0, 90) : e.getMessage());
             }
             ocupado = false;
@@ -139,7 +146,10 @@ public final class Actualizador extends BroadcastReceiver {
                 try { c.getApplicationContext().startActivity(q.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
                 catch (RuntimeException x) { mensaje = "Android no abrió la instalación. Intenta otra vez."; }
             } });
-        } else if (e == PackageInstaller.STATUS_FAILURE_ABORTED) mensaje = "Cancelaste la actualización";
-        else if (e != PackageInstaller.STATUS_SUCCESS) mensaje = "No se instaló (" + e + "). Tu versión de antes sigue igual.";
+        } else if (e != PackageInstaller.STATUS_SUCCESS) {
+            fallo(c.getApplicationContext());
+            String m = String.valueOf(i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            mensaje = (e == PackageInstaller.STATUS_FAILURE_ABORTED ? "Se canceló la instalación" : "No se instaló") + ". Toca Actualizar otra vez, o “Descargar con Chrome”.\nDetalle: " + e + " " + (m.length() > 120 ? m.substring(0, 120) : m);
+        }
     }
 }

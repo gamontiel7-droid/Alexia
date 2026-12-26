@@ -1,7 +1,7 @@
 {
- "codigo": 46,
- "nombre": "2.35",
- "archivo": "Alexia-2.35.apk",
- "sha256": "c4499741b57fb278f4992f25a8d06b6fbb7c2e25248e9e0c2139a63ae212b8cf",
- "cambios": "Quité el cuadro flotante de música; queda un circulito opcional, apagado"
+ "codigo": 47,
+ "nombre": "2.36",
+ "archivo": "Alexia-2.36.apk",
+ "sha256": "369c51d86cb8cf9379b2f342d52a8b15a45c2a0630ab04eeba4cfff7b319cc4f",
+ "cambios": "Arreglo de la voz en teléfonos POCO y Xiaomi, y actualización más segura"
 }

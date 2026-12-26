@@ -745,15 +745,41 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) nadaOido("No te escuché"); } }, 15000);
     }
 
+    // ---------- Quien entiende la voz: algunos telefonos (POCO, Xiaomi) traen de fabrica uno sin español ----------
+    private int ruta = -1, rutasMalas = 0;
+    private List<Object[]> rutas() {
+        List<android.content.ComponentName> g = new ArrayList<android.content.ComponentName>();
+        for (ResolveInfo x : getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"), 0)) {
+            String p = x.serviceInfo.packageName;
+            if (!p.startsWith("com.google.android") || p.equals("com.google.android.as")) continue; // ese ultimo solo sabe los idiomas descargados
+            android.content.ComponentName c = new android.content.ComponentName(p, x.serviceInfo.name);
+            if (p.equals("com.google.android.googlequicksearchbox")) g.add(0, c); else g.add(c);
+        }
+        List<Object[]> r = new ArrayList<Object[]>();
+        r.add(new Object[]{null, "es-MX"});
+        for (android.content.ComponentName c : g) r.add(new Object[]{c, "es-MX"});
+        for (String i : new String[]{"es-US", "es-ES"}) { for (android.content.ComponentName c : g) r.add(new Object[]{c, i}); r.add(new Object[]{null, i}); }
+        if (ruta < 0) { // la que funciono la ultima vez
+            String k = Datos.p(this).getString("voz_ruta", "");
+            ruta = 0;
+            for (int i = 0; i < r.size(); i++) if (nombreRuta(r.get(i)).equals(k)) ruta = i;
+        }
+        return r;
+    }
+    private static String nombreRuta(Object[] o) { return (o[0] == null ? "" : ((android.content.ComponentName) o[0]).flattenToString()) + "|" + o[1]; }
+
     private void reconocer(final int mio) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             nadaOido("Falta instalar o activar la app Google para entenderte");
             return;
         }
         if (rec != null) rec.destroy();
+        final List<Object[]> rs = rutas();
+        final int cual = ruta % rs.size();
+        android.content.ComponentName cn = (android.content.ComponentName) rs.get(cual)[0];
         // Si Alexia es la asistente del telefono, Android puede quedarse sin servicio de voz elegido: se busca el de Google.
-        android.content.ComponentName cn = null;
-        if (intentos >= 2) for (ResolveInfo x : getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"), 0)) if (x.serviceInfo.packageName.startsWith("com.google.android") && (cn == null || x.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox"))) cn = new android.content.ComponentName(x.serviceInfo.packageName, x.serviceInfo.name);
+        if (intentos >= 2 && cn == null && rs.size() > 2 && rs.get(1)[0] != null) cn = (android.content.ComponentName) rs.get(1)[0];
+        final String idioma = (String) rs.get(cual)[1];
         rec = cn == null ? SpeechRecognizer.createSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this, cn);
         rec.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle b) { }
@@ -768,12 +794,21 @@ public final class Voz extends Service implements Control.Dueno {
             }
             @Override public void onResults(Bundle b) {
                 if (mio != turno) return;
+                rutasMalas = 0;
+                Datos.p(Voz.this).edit().putString("voz_ruta", nombreRuta(rs.get(cual))).apply();
                 ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (l == null || l.isEmpty() || l.get(0).trim().isEmpty()) nadaOido("No te escuché");
                 else procesar(l.get(0));
             }
             @Override public void onError(int e) {
                 if (mio != turno) return;
+                if (e == 12 || e == 13 || e == 14) { // ese servicio no trae español: se prueba con otro, sin molestar
+                    ruta = (cual + 1) % rs.size();
+                    if (++rutasMalas < rs.size()) { h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) reconocer(mio); } }, 120); return; }
+                    rutasMalas = 0; ruta = 0;
+                    nadaOido("Tu teléfono no tiene listo el español para dictar. Actualiza la app Google en Play Store y revisa que tengas internet.");
+                    return;
+                }
                 if (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) nadaOido("No hay internet para entenderte");
                 else if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) nadaOido("La app Google necesita permiso de micrófono");
                 else if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) nadaOido("No te escuché");
@@ -786,7 +821,7 @@ public final class Voz extends Service implements Control.Dueno {
         });
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, idioma);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());

@@ -155,6 +155,7 @@ public final class Pantalla extends Piezas {
             Actualizador.instalar(Pantalla.this);
         } });
         ac.addView(actualizar, alto());
+        ac.addView(boton("Descargar con Chrome", new Runnable() { @Override public void run() { aviso("Al terminar, abre el archivo descargado y toca Instalar"); ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Actualizador.liga()))); } }), alto());
         ac.addView(boton("Actualizar el estéreo", new Runnable() { @Override public void run() {
             if (!Voz.hayApp()) { aviso("El estéreo no está conectado, o le falta la versión 2.1"); return; }
             Voz.actual.actualizarEstereo();

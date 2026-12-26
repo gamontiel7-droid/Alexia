@@ -254,8 +254,22 @@ public final class Enlazado extends Service {
 
     static boolean puede(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
 
+    /** La ultima app que se abrio desde aqui; si no se sabe, Waze. */
+    volatile String ultima = Mapas.WAZE;
+    /** Con la pantalla dividida, pone esa app en la otra mitad. */
+    void alLado(String paquete) {
+        Intent i = getPackageManager().getLaunchIntentForPackage(paquete);
+        if (i == null) i = getPackageManager().getLaunchIntentForPackage(Mapas.MAPS);
+        if (i != null) try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)); } catch (RuntimeException e) { /* queda la que estaba */ }
+    }
+    void agrandar() { mitad.agrandar(); }
+    void cerrarMitad() { mitad.cerrarTodo(); }
+
     boolean lanzar(Intent i) {
         if (Build.VERSION.SDK_INT >= 29 && !Principal.visible && !puede(this)) { aviso = "Toca “Dar permiso” para que los mapas se abran solos"; return false; }
+        if (i.getPackage() != null || i.getComponent() != null) { String q = i.getPackage() != null ? i.getPackage() : i.getComponent().getPackageName(); if (q.equals(Mapas.WAZE) || q.equals(Mapas.MAPS) || q.equals(Mapas.SPOTIFY)) ultima = q; }
+        boolean yo = i.getComponent() != null && i.getComponent().getPackageName().equals(getPackageName());
+        if (Mitad.dividida() && !yo) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT); // se abre en la otra mitad
         startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         return true;
     }

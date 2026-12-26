@@ -1,7 +1,7 @@
 {
- "codigo": 12,
- "nombre": "2.9",
- "archivo": "Estereo-2.9.apk",
- "sha256": "dc83ec122f62c6b618054e3332f2872d791240217c12cdc6ddc0fbffdbea0df1",
- "cambios": "Encontrar mis teléfonos: di ¿dónde estás?, haz sonar el otro, ve su última ubicación o márcalo como robado"
+ "codigo": 13,
+ "nombre": "3.0",
+ "archivo": "Estereo-3.0.apk",
+ "sha256": "338a854fa9042e6ac7612aff713a48ec63b89d6bf3b830bf30337b02954de206",
+ "cambios": "Pantalla dividida de verdad (Alexia a la izquierda, Waze a la derecha), reloj y botones completos"
 }

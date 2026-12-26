@@ -1,0 +1,77 @@
+package com.axel.alexia.estereo;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+/** Alexia en media pantalla: circulo, lo que suena y los tres botones de musica. La usan la division de verdad y la que va encima. */
+final class Corta {
+    static final int VIDRIO = 0xE016284E, TEXTO = 0xFFEEF4FF;
+    private final Context c;
+    private final Enlazado e;
+    private final float u;
+    private final Orbe orbe;
+    private final Simbolo pausa;
+    private final TextView letrero;
+
+    Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar) {
+        this.c = c; this.e = e;
+        u = medida(W, H);
+        orbe = new Orbe(c, true);
+        float r = radio(W, H);
+        orbe.lugar(W / 2f, 62 * u + (H - 186 * u) / 2, r, u);
+        orbe.setContentDescription("Hablar con Alexia");
+        orbe.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent m) {
+            boolean si = orbe.toca(m.getX(), m.getY());
+            if (m.getActionMasked() == MotionEvent.ACTION_UP && si) { e.aviso = ""; e.orden("hablar"); }
+            return true;
+        } });
+        en(f, orbe, 0, 0, W, H);
+        Button b = new Button(c);
+        b.setText("Pantalla completa"); b.setAllCaps(false); b.setTextColor(TEXTO); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * u); b.setBackground(fondo(VIDRIO, u)); b.setPadding(0, 0, 0, 0); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setOnClickListener(toque(completa));
+        en(f, b, 10 * u, 8 * u, W - 86 * u, 48 * u);
+        Simbolo x = new Simbolo(c, Simbolo.CERRAR);
+        x.setAlpha(.7f); x.setContentDescription("Quitar"); x.setOnClickListener(toque(cerrar));
+        en(f, x, W - 66 * u, 8 * u, 56 * u, 48 * u);
+        letrero = new TextView(c);
+        letrero.setTextColor(TEXTO); letrero.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); letrero.setGravity(Gravity.CENTER); letrero.setMaxLines(2); letrero.setEllipsize(TextUtils.TruncateAt.END); letrero.setShadowLayer(6 * u, 0, u, 0xFF000000);
+        en(f, letrero, 10 * u, H - 122 * u, W - 20 * u, 54 * u);
+        float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
+        String[] o = {"anterior", "pausa", "siguiente"};
+        float a = (W - 40 * u) / 3;
+        Simbolo p = null;
+        for (int i = 0; i < 3; i++) {
+            final String q = o[i];
+            Simbolo z = new Simbolo(c, s[i]);
+            z.setBackground(fondo(VIDRIO, u)); z.setContentDescription(q);
+            if (i == 1) p = z;
+            z.setOnClickListener(toque(new Runnable() { @Override public void run() { e.aviso = ""; e.orden(q); } }));
+            en(f, z, 10 * u + i * (a + 10 * u), H - 62 * u, a, 54 * u);
+        }
+        pausa = p;
+    }
+    static float medida(int W, int H) { return Math.min(W / 430f, H / 456f); }
+    /** Lo mas grande que quepa entre el boton de arriba y la cancion, sin tocar orillas. */
+    static float radio(int W, int H) { float u = medida(W, H); return Math.min(W / 2f - 8 * u, (H - 190 * u) / 2) / 1.24f; }
+
+    void vuelta() {
+        pausa.musica(e.sonando());
+        orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
+        String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion;
+        if (!t.contentEquals(letrero.getText())) letrero.setText(t);
+    }
+    static View.OnClickListener toque(final Runnable r) { return new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } }; }
+    static RippleDrawable fondo(int c, float u) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(14 * u); g.setStroke(1, 0x33A0CDFF); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }
+    static void en(FrameLayout f, View v, float x, float y, float a, float b) { FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(Math.round(a), Math.round(b), Gravity.TOP | Gravity.LEFT); l.leftMargin = Math.round(x); l.topMargin = Math.round(y); f.addView(v, l); }
+}

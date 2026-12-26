@@ -62,13 +62,13 @@ public final class Principal extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
-        visible = true;
-        esta = this;
-        vista = "";
         try { Enlazado.encender(this); } catch (RuntimeException e) { /* se intenta en la vuelta */ }
-        h.post(refresco);
     }
-    @Override protected void onPause() { super.onPause(); visible = false; esta = null; h.removeCallbacks(refresco); }
+    // Con la pantalla dividida se sigue viendo aunque se este tocando la otra app.
+    @Override protected void onStart() { super.onStart(); visible = true; esta = this; vista = ""; h.removeCallbacks(refresco); h.post(refresco); }
+    @Override protected void onStop() { super.onStop(); if (esta == this) { visible = false; esta = null; } h.removeCallbacks(refresco); }
+    private Corta corta;
+    private boolean angosta() { return Mitad.dividida() || raiz.getWidth() < raiz.getHeight() * 1.6f; }
 
     private View velo;
     private int nocheAntes = -1;
@@ -89,15 +89,18 @@ public final class Principal extends Activity {
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
+        if (v.startsWith("listo") && angosta()) v = "corta" + v.substring(5);
         if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
         if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel;
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
+        if (corta != null) { corta.vuelta(); if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.navegar(d); } }
         if (abierto != null) abierto.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
             ver(fondoCaja, e.platica); abajo.setVisibility(e.platica ? View.INVISIBLE : View.VISIBLE);
             if (e.platica && !moviendo && barra.getProgress() != e.fondo) barra.setProgress(e.fondo);
+            poner(reloj, hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(Principal.this)));
             pausa.musica(e.sonando());
             if (vvAntes != (e.platica ? 1 : 0)) { vvAntes = e.platica ? 1 : 0; vivo.setBackground(fondo(e.platica ? 0xFF6C3BD1 : VIDRIO)); vivo.setText(e.platica ? "En vivo" : "Platicar"); }
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
@@ -128,12 +131,20 @@ public final class Principal extends Activity {
         raiz.removeAllViews();
         abierto = null;
         codigo = null;
+        corta = null;
         actualizar = null;
         punto = null;
         subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         if (v.equals("panelcodigo")) { codigo = new Codigo(this, e, raiz); return; }
         if (v.startsWith("panel")) { abierto = new Llamadas(this, e, raiz, v.equals("panelmensajes")); return; }
+        if (v.startsWith("corta")) {
+            raiz.setPadding(0, 0, 0, 0);
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
+            corta = new Corta(this, e, f, raiz.getWidth(), raiz.getHeight(), new Runnable() { @Override public void run() { e.agrandar(); } }, new Runnable() { @Override public void run() { e.cerrarMitad(); } });
+            return;
+        }
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
         if (v.startsWith("elegir")) { menu(e); return; }
         if (v.startsWith("permiso")) {
@@ -256,6 +267,10 @@ public final class Principal extends Activity {
         Button[] c = {lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
         float a = (H - 64 * u) / 7;
         for (int k = 0; k < 7; k++) { px(c[k], (k == 6 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
+        // Reloj junto a Llamadas, del mismo tamaño. Tocarlo dice la fecha.
+        reloj = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = new java.text.SimpleDateFormat("EEEE d 'de' MMMM", new java.util.Locale("es", "MX")).format(new java.util.Date()); } });
+        px(reloj, 25 * u); reloj.setPadding(0, 0, 0, 0); reloj.setSingleLine(true);
+        en(f, reloj, W - 272 * u, 8 * u, 128 * u, a);
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"};
         for (int k = 0; k < 3; k++) en(f, k == 1 ? pausa = (Simbolo) simbolo(e, s[k], n[k], fondo(VIDRIO)) : simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);
@@ -276,6 +291,9 @@ public final class Principal extends Activity {
         en(f, verde, 10 * u, 192 * u, 140 * u, 80 * u); en(f, rojo, 158 * u, 192 * u, 140 * u, 80 * u); en(f, sobre, 202 * u, H - 60 * u, 142 * u, 52 * u);
         salir.bringToFront();
     }
+    private Button reloj;
+    /** Como la tenga puesta el estereo: 18:05 o 6:05 pm. */
+    static String hora(java.util.Calendar c, boolean de24) { int k = c.get(java.util.Calendar.HOUR_OF_DAY), m = c.get(java.util.Calendar.MINUTE); return (de24 ? k : k % 12 == 0 ? 12 : k % 12) + ":" + (m < 10 ? "0" : "") + m + (de24 ? "" : k < 12 ? " am" : " pm"); }
     private View punto;
     private int puntoAntes = -1;
     static final int VIDRIO = 0xBD16284E;

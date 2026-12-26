@@ -119,7 +119,7 @@ public final class Comandos {
             return new Orden(SIGUIENTE, "");
         if (es(t, "((pon|ponme|regresa a|regresame) )?(la )?(anterior|de antes|cancion anterior|cancion de antes|pasada)|regresala|regresa la cancion|la anterior cancion")) return new Orden(ANTERIOR, "");
 
-        if (es(t, "(pausa|pausala|ponle pausa|pon pausa|para|parale|parala|detente|deten|stop|alto|(quita|apaga|para|deten|pausa|calla) (la )?(musica|cancion|rola|spotify))")) return new Orden(PAUSA, "");
+        if (es(t, "(pausa|pausala|ponle pausa|pon pausa|para|parale|parala|detente|deten|stop|alto|(ya )?(quita|apaga|para|parale|deten|detiene|pausa|calla|cierra|corta|termina|silencia)(le)?( a)?( ya)? ?(la |el |esta |este )?(musica|cancion|rola|spotify|audio|reproduccion|reproductor|sonido)( ya| por completo)?|(ya )?(apaga|deten|detiene|para|pausa|cierra|calla)( ya)? (esto|eso|todo)|(deja|dejale) de (tocar|sonar|reproducir|poner musica)( .*)?|ya no (pongas|quiero|toques)( mas)?( la)? musica)")) return new Orden(PAUSA, "");
         if (es(t, "(continua|sigue|siguele|reanuda|play|ponle play|dale play|quita la pausa|quitale la pausa|(pon|continua|sigue|reanuda|prende|dale play a) (con )?(la )?musica|continua la cancion)")) return new Orden(SEGUIR, "");
 
         v = saca(t, "(?:pon|ponle|sube|baja|subele|bajale|deja)?(?: el| la| al)?(?: volumen| musica)?(?: a| al)? ?(\\d{1,3})(?: por ciento)?");

@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /** Distingue cuando Axel pide buscar en internet, investigar a fondo, ver lugares cercanos o revisar una marca. */
 final class Pedido {
-    static final String WEB = "web", HONDO = "hondo", LUGARES = "lugares", MARCA = "marca", LEER = "leer";
+    static final String WEB = "web", HONDO = "hondo", LUGARES = "lugares", MARCA = "marca", LEER = "leer", LIBRO = "libro", SEGUIR_LIBRO = "seguir_libro", MIS_LIBROS = "mis_libros";
     final String tipo, que;
     private Pedido(String t, String q) { tipo = t; que = q.trim(); }
     @Override public String toString() { return tipo + "|" + que; }
@@ -14,6 +14,10 @@ final class Pedido {
     static Pedido de(String dicho) {
         String t = Comandos.limpiar(dicho).replaceAll("^(?:(?:puedes|podrias|quiero que|necesito que|me|ayudame a|ponte a|a) )+(?=(?:busc|investig|averig|check|chec|encuentr|consult|revis))", "")
                 .replaceAll("^busques\\b|^buscar(?:me)?\\b", "busca").replaceAll("^investigues\\b|^investigar(?:me)?\\b", "investiga").replaceAll("^averigues\\b|^averiguar(?:me)?\\b", "averigua");
+        if (t.matches("(?:abre|muestra|muestrame|ver|que|cuales)(?: son)?(?: mis| los)? (?:audio ?libros|libros)(?: tengo)?")) return new Pedido(MIS_LIBROS, "");
+        if (t.matches("(?:sigue|siguele|continua|continuale|pon|ponme|reanuda|regresa a|vuelve a)(?: (?:con|a|leyendo|leyendome))?(?: el| mi)? (?:audio ?libro|libro)(?: que (?:estaba|iba) (?:oyendo|escuchando))?")) return new Pedido(SEGUIR_LIBRO, "");
+        Matcher li = m("(?:busca|buscame|encuentra|encuentrame|pon|ponme|reproduce|reproduceme|dame|damelo|haz|hazme|crea|creame|arma|armame|prepara|preparame|descarga|descargame|lee|leeme|recomienda|recomiendame|quiero(?: (?:oir|escuchar))?|necesito|activa|activame|toca)(?: (?:un|una|el|unos|algun|otro|buen))* audio ?libros?(?: gratis| en español)*(?: (?:que (?:sea|este|hable|trate|ensene|enseñe)(?: hecho| enfocado)?|hecho|enfocado|llamado|que se llame|titulado))?(?: (?:sobre|acerca de|de|del|para|en|a))*(?: (.+))?", t);
+        if (li != null) return new Pedido(LIBRO, li.group(1) == null ? "" : li.group(1).replaceAll(" (?:y )?(?:que )?(?:me lo |lo )?(?:reproduzcas|pongas|leas|reproduce|ponlo|leemelo)(?: .*)?$", ""));
         String INT = "(?:en|por) (?:el )?(?:internet|google|gogle|la web|la red|las redes|linea)", CERCA = "(?:mas )?(?:cerca|cercan[oa]s?|por aqui|por aca|alrededor|a la redonda|en mi zona|por mi zona)(?: (?:de )?(?:mi|aqui|donde estoy|mi ubicacion|a mi|a mi ubicacion|de aqui))*";
         if (m("(?:lee|leeme|dime|di|cuentame|platicame|a ver)(?: ya)?(?: (?:el|los|lo) (?:resultados?|resumen|que (?:encontraste|investigaste|hallaste|averiguaste)))(?: .*)?|que (?:encontraste|investigaste|averiguaste|hallaste)", t) != null) return new Pedido(LEER, "");
         if (t.matches(".*\\b(?:waze|spotify|youtube|contactos|agenda|telefono|celular|cancion|canciones|playlist)\\b.*") && !t.matches(".*" + INT + ".*|investiga .*")) return null;

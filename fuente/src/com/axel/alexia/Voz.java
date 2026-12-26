@@ -1,6 +1,7 @@
 package com.axel.alexia;
 
 import java.io.File;
+import java.io.IOException;
 import android.media.PlaybackParams;
 import android.media.MediaPlayer;
 import android.Manifest;
@@ -150,6 +151,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (Datos.p(this).getInt("vol_normal", -1) >= 0) normalizar(); // se apago a media platica
         aux = new Auxilio(this, h);
         flota = new Flotante(this, h);
+        Mando.de(this);
         sonar = new Sonar(this, h);
         buscar = new Buscar(this, h);
         web = web(this);
@@ -885,6 +887,7 @@ public final class Voz extends Service implements Control.Dueno {
         }
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
         if (cita(texto, o)) return;
+        if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
         boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < 25000;
         preguntaHora = 0;
@@ -933,7 +936,7 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.CAMARA)) abrirCamara(Camara.NADA, "Abro la cámara");
         else if (t.equals(Comandos.MIRA)) abrirCamara(Camara.MIRAR, "A ver");
         else if (t.equals(Comandos.TRADUCE)) { final String id = Interprete.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().remove("tr_idioma").putString("tr_oido", id).apply(); if (Comandos.limpiar(texto).contains("estereo")) { if (hayApp()) { hazEnEstereo("traductor"); decir("Va en el estéreo", null, false); } else decir("El estéreo no está conectado", null, false); return; } decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
-        else if (t.equals(Comandos.PAUSA)) { callarMusica(); descansar(null); }
+        else if (t.equals(Comandos.PAUSA)) { boolean fin = Comandos.limpiar(texto).matches(".*\\b(apaga|cierra|ya no|todo|deja de|termina)\\b.*"); if (fin) cerrarMusica(); else callarMusica(); descansar(null); rematar(0); }
         else if (t.equals(Comandos.SEGUIR)) descansar(tecla(KeyEvent.KEYCODE_MEDIA_PLAY));
         else if (t.equals(Comandos.SUBE)) { volumen(1); descansar(null); }
         else if (t.equals(Comandos.BAJA)) { volumen(-1); descansar(null); }
@@ -1259,6 +1262,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (Anotar.presume(r.decir) && Anotar.suena(texto)) { decir("Todavía no lo guardo. Dime: anota gasto, o anota ingreso, la cantidad y en qué fue.", null, true); return; }
                 if (r.accion.equals("buscar")) { buscarWeb(r.valor.isEmpty() ? texto : r.valor); return; }
                 if (r.accion.equals("investigar")) { investigar(r.valor.isEmpty() ? texto : r.valor); return; }
+                if (r.accion.equals("libro")) { pedirLibro(r.valor, true); return; }
                 if (r.accion.equals("lugares") && !r.valor.isEmpty()) { verLugares(r.valor); return; }
                 Runnable a = null;
                 if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
@@ -1282,6 +1286,14 @@ public final class Voz extends Service implements Control.Dueno {
     void preguntar() { preguntaHora = SystemClock.elapsedRealtime(); activar(); }
 
     private void atender(Pedido p, String texto) {
+        if (p.tipo.equals(Pedido.LIBRO)) { pedirLibro(p.que, true); return; }
+        if (p.tipo.equals(Pedido.MIS_LIBROS)) { decir("Aquí están.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Libros.class), "tus audiolibros"); } }, false); return; }
+        if (p.tipo.equals(Pedido.SEGUIR_LIBRO)) {
+            final List<Libro> l = Libro.todos(Biblioteca.dir(this));
+            if (l.isEmpty()) { decir("Todavía no tienes audiolibros. Dime: dame un audiolibro de ventas.", null, false); return; }
+            decir("Seguimos con " + l.get(0).titulo + ".", new Runnable() { @Override public void run() { oirLibro(l.get(0).id); } }, false);
+            return;
+        }
         if (p.tipo.equals(Pedido.LUGARES)) verLugares(p.que);
         else if (p.tipo.equals(Pedido.HONDO)) investigar(p.que);
         else if (p.tipo.equals(Pedido.WEB)) buscarWeb(p.que);
@@ -1366,8 +1378,105 @@ public final class Voz extends Service implements Control.Dueno {
                 .setContentIntent(PendingIntent.getActivity(c, n, new Intent(c, Buscador.class).putExtra(x.error.isEmpty() ? "id" : "nada", x.id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
     }
 
+    // ---------- Audiolibros gratis ----------
+    volatile String preparando = "";
+    /** Primero busca el clasico libre; si no hay, investiga el tema y hace uno propio. */
+    void pedirLibro(final String que, final boolean voz) {
+        if (que.trim().isEmpty()) { if (voz) decir("¿De qué tema? Dime: dame un audiolibro de ventas, por ejemplo.", null, true); return; }
+        if (!preparando.isEmpty()) { if (voz) decir("Todavía estoy preparando el de " + preparando + ".", null, false); return; }
+        if (!conGemini()) { if (voz) decir("Para prepararte audiolibros, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+        preparando = que;
+        if (voz) decir("Va, lo busco. Si no hay uno gratis, te preparo uno. Haz tus cosas y te lo pongo en cuanto esté.", null, false);
+        new Thread(new Runnable() { @Override public void run() {
+            Biblioteca b = new Biblioteca(Biblioteca.dir(Voz.this), Datos.p(Voz.this).getString("gemini", ""));
+            Libro l = null;
+            String mal = "";
+            try {
+                String q = Comandos.limpiar(que);
+                for (Libro x : Libro.todos(Biblioteca.dir(Voz.this))) if (Comandos.limpiar(x.titulo).equals(q)) l = x;
+                if (l == null) try { for (Libro x : b.clasicos(que)) if (mismo(q, Comandos.limpiar(x.titulo), Comandos.limpiar(x.autor))) { b.capitulos(x); l = x; break; } } catch (IOException e) { /* se hace uno */ }
+                if (l == null) l = b.planear(que, new Investigador(almacen(Voz.this)));
+            } catch (IOException e) { mal = e.getMessage() == null ? "Intenta otra vez." : e.getMessage(); }
+            catch (RuntimeException e) { mal = "Algo falló. Intenta otra vez."; }
+            final Libro z = l; final String m = mal;
+            h.post(new Runnable() { @Override public void run() { preparando = ""; if (!cerrado) estrenar(z, m, SystemClock.elapsedRealtime()); } });
+        } }).start();
+    }
+    private void oirLibro(String id) {
+        if (musicaEstereo() && (suenaAlla || pausadaAlla) && web.conectado()) { suenaAlla = false; pausadaAlla = false; musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } }); }
+        Lector.abrir(this, id);
+    }
+    /** El titulo coincide de verdad: todas las palabras importantes que pidio estan en el titulo o el autor. */
+    static boolean mismo(String q, String titulo, String autor) {
+        int n = 0, t = 0;
+        for (String x : q.split(" ")) if (x.length() > 3 && !x.matches("para|sobre|libro|audiolibro")) { n++; if ((" " + titulo + " ").contains(" " + x + " ")) t++; else if (!(" " + autor + " ").contains(" " + x + " ")) return false; }
+        int palabras = 0;
+        for (String x : titulo.split(" ")) if (x.length() > 3) palabras++;
+        return t > 0 && n >= Math.min(2, palabras) && t * 2 >= palabras;
+    }
+    private void estrenar(final Libro l, final String mal, final long desde) {
+        boolean libre = estado == ESPERA && tel.llamada() == 0 && !Interprete.trabajando() && !grabando && Despertar.actual == null && !pausada() && !fingida && !aux.activa();
+        if (!libre && SystemClock.elapsedRealtime() - desde < 10 * 60000L) { h.postDelayed(new Runnable() { @Override public void run() { estrenar(l, mal, desde); } }, 1500); return; }
+        if (!libre) return; // queda en Mis audiolibros
+        if (l == null) { if (mudo) aviso = mal; else decir("No pude preparar el audiolibro. " + mal, null, false); return; }
+        Runnable abre = new Runnable() { @Override public void run() { oirLibro(l.id); } };
+        if (mudo) abre.run(); else decir(l.tipo.equals(Libro.CLASICO) ? "Lo encontré gratis: " + l.titulo + "." : "Ya está tu audiolibro: " + l.titulo + ". Lo hice yo con información de internet.", abre, false);
+    }
+    private boolean deLibro(String texto, Comandos.Orden o) {
+        final Lector r = Lector.actual;
+        if (r == null || r.libro() == null) return false;
+        String t = Comandos.limpiar(texto);
+        if (t.matches("(cierra|quita|apaga|termina|deten|detiene|para|cancela)( ya)?( el| mi| este)? (audio ?libro|libro)")) { r.cerrar(); descansar(null); return true; }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:ve al |pon el |ponme el |salta al |ir al )?capitulo (\\w+(?: y \\w+)?)").matcher(t);
+        if (m.matches() && !m.group(1).matches("anterior|siguiente|pasado")) { int n = Cita.numero(m.group(1)); if (n > 0) { decir(n <= r.libro().caps.size() ? "Capítulo " + n : "Este libro tiene " + r.libro().caps.size() + " capítulos.", n <= r.libro().caps.size() ? irCapitulo(n - 1) : null, false); return true; } }
+        if (!Lector.manda()) return false;
+        if (t.matches("(el |al |pon el )?(siguiente|proximo|otro) capitulo|(salta|cambia)( de| este)? capitulo")) { r.capitulo(1); descansar(null); return true; }
+        if (t.matches("(el |al |pon el |regresa al )?(capitulo anterior|capitulo pasado|anterior capitulo)")) { r.capitulo(-1); descansar(null); return true; }
+        m = java.util.regex.Pattern.compile("(adelanta|adelantale|avanza|avanzale|salta|regresa|regresale|atrasa|atrasale)(?: (.+?))?(?: (segundos?|minutos?))?").matcher(t);
+        if (m.matches()) { int n = m.group(2) == null ? 30 : Cita.numero(m.group(2)); if (n > 0) { if (m.group(3) != null && m.group(3).startsWith("min")) n *= 60; r.mover(m.group(1).matches("regresa.*|atrasa.*") ? -n : n); descansar(null); return true; } }
+        if (t.matches("(lee |leelo |ponlo |habla |mas )*(mas )?(rapido|aprisa)|(sube|aumenta)(le)?( a)?( la)? velocidad")) { r.velocidad(r.velocidad() + .25f); descansar(null); return true; }
+        if (t.matches("(lee |leelo |ponlo |habla |mas )*(mas )?(lento|despacio)|baja(le)?( a)?( la)? velocidad")) { r.velocidad(r.velocidad() - .25f); descansar(null); return true; }
+        if (t.matches("(a |pon )?velocidad normal")) { r.velocidad(1); descansar(null); return true; }
+        if (o.tipo.equals(Comandos.PAUSA)) { if (t.matches(".*\\b(cierra|apaga)\\b.*")) r.cerrar(); else r.pausar(); descansar(null); return true; }
+        if (o.tipo.equals(Comandos.SEGUIR)) { r.seguir(); descansar(null); return true; }
+        if (o.tipo.equals(Comandos.SIGUIENTE)) { r.capitulo(1); descansar(null); return true; }
+        if (o.tipo.equals(Comandos.ANTERIOR)) { r.capitulo(-1); descansar(null); return true; }
+        return false;
+    }
+    private Runnable irCapitulo(final int n) { return new Runnable() { @Override public void run() { Lector r = Lector.actual; if (r != null) { r.irA(n); r.seguir(); } } }; }
+
+    // ---------- El control flotante de la musica ----------
+    private volatile boolean viva;
+    private long ultimaVez = 0;
+    boolean musicaSuena() { return musicaEstereo() ? suenaAlla : audio.isMusicActive() && !(Lector.actual != null && Lector.actual.suena()) && estado != HABLANDO; }
+    boolean musicaViva() {
+        if (viva && musicaSuena()) ultimaVez = SystemClock.elapsedRealtime();
+        if (viva && SystemClock.elapsedRealtime() - ultimaVez > 15 * 60000L) viva = false;
+        return viva && !fingida;
+    }
+    private void revive() { viva = true; ultimaVez = SystemClock.elapsedRealtime(); }
+    String queSuena() { return pista.isEmpty() ? "Spotify" : pista + (artista.isEmpty() ? "" : "\n" + artista); }
+    void musicaBoton(String cual) {
+        if (cual.equals("pausa") && musicaSuena()) { callarMusica(); return; }
+        if (cual.equals("pausa")) revive();
+        tecla(cual.equals("pausa") ? KeyEvent.KEYCODE_MEDIA_PLAY : cual.equals("siguiente") ? KeyEvent.KEYCODE_MEDIA_NEXT : KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
+    }
+    /** Android no deja cerrar otra app, pero en pausa Spotify deja de trabajar y se cierra solo. */
+    void cerrarMusica() { viva = false; dj = false; remix = false; momento = ""; ultimaDelBloque = ""; callarMusica(); }
+    /** Si Spotify no hizo caso a la primera, se le insiste por su conexion. */
+    private void rematar(final int van) {
+        final int mio = turno;
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (cerrado || mio != turno || estado != ESPERA || !musicaSuena()) return;
+            audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE)); audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE));
+            if (web.conectado()) musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } });
+            if (van < 2) rematar(van + 1);
+        } }, 1500);
+    }
+
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
+            if (Lector.manda() && Lector.actual.tecla(k)) return;
             pausadaAlla = false;
             if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) suenaAlla = !suenaAlla; else suenaAlla = k != KeyEvent.KEYCODE_MEDIA_PAUSE;
             if (musicaEstereo() && web.conectado()) {
@@ -1383,6 +1492,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     /** Quita la musica sin que Spotify la regrese sola al terminar de hablar. */
     private void callarMusica() {
+        if (Lector.manda()) { Lector.actual.pausar(); return; }
         pausadaAlla = false;
         AudioFocusRequest f = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(foco.getAudioAttributes())
                 .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() { @Override public void onAudioFocusChange(int c) { } }, h).build();
@@ -1459,6 +1569,7 @@ public final class Voz extends Service implements Control.Dueno {
                         }
                         suenaAlla = true;
                         pausadaAlla = false;
+                        revive();
                         if (e.cuerpo.has("uris")) ultimaDelBloque = ultimo(e);
                         contesto = "Va " + e.nombre;
                     }
@@ -2114,6 +2225,7 @@ public final class Voz extends Service implements Control.Dueno {
             artista = a == null ? "" : a;
             if (id == null) id = p;
             if (id.equals(pistaId)) return;
+            if (audio.isMusicActive()) revive();
             pistaId = id;
             if (!dj || remix || antes.isEmpty()) return;
             if (++djCuenta % 2 != 0) return;

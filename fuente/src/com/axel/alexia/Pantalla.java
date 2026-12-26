@@ -131,6 +131,9 @@ public final class Pantalla extends Piezas {
         bu.addView(tv);
         bu.addView(boton("Guardar llave", new Runnable() { @Override public void run() { String x = tv.getText().toString().trim(); Datos.p(Pantalla.this).edit().putString("tavily", x).apply(); tv.setText(""); aviso(x.isEmpty() ? "Sin llave: uso el modo gratis" : "Llave guardada"); } }), alto());
         bu.addView(boton("Conseguir la llave", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.tavily.com"))); } }), alto());
+        LinearLayout lb = tarjeta(l, "Audiolibros gratis");
+        lb.addView(texto("Di: “dame un audiolibro de ventas y finanzas”, “sigue con mi audiolibro”, “adelanta 30 segundos” o “más rápido”.", 16, SUAVE));
+        lb.addView(boton("Mis audiolibros", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Libros.class)); } }), alto());
         LinearLayout avs = tarjeta(l, "Alarmas y recordatorios");
         avs.addView(texto("Di: “pon la alarma a las 7” o “recuérdame a las 5 pasar por el paquete”.", 16, SUAVE));
         avs.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Citas.class)); } }), alto());
@@ -303,6 +306,7 @@ public final class Pantalla extends Piezas {
             aviso("Listo");
         } }), alto());
         aj.addView(interruptor("Círculo flotante sobre otras apps", "flotante", true));
+        aj.addView(interruptor("Control flotante de música y audiolibros", "mando", true));
         aj.addView(gira("luz", new String[]{"Pantalla: automática (día y noche)", "Pantalla: de día", "Pantalla: de noche"}), alto());
         aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));
         final Button s = boton("", null);

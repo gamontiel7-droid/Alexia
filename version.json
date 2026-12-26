@@ -1,7 +1,7 @@
 {
- "codigo": 42,
- "nombre": "2.31",
- "archivo": "Alexia-2.31.apk",
- "sha256": "3fe21f3f6752cf15c489fd8ff8802256578e28873f3e6ce1ca494e52a6c815af",
- "cambios": "Si se acaban las búsquedas gratis, abre los resultados de Google"
+ "codigo": 43,
+ "nombre": "2.32",
+ "archivo": "Alexia-2.32.apk",
+ "sha256": "94171ae467790c5818eb04852c3a8af24c9ed37ff3603cb20ac0d392d5e4afda",
+ "cambios": "Audiolibros gratis leídos por Alexia, control flotante de música y detener por voz"
 }

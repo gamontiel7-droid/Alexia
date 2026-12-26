@@ -172,6 +172,8 @@ public final class Voz extends Service implements Control.Dueno {
         redPropia = new Propia(this);
         h.postDelayed(mirarSalida, 3000);
         h.postDelayed(cuidarOido, 9000);
+        Aqui.callar();
+        Vigia.poner(this);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -712,6 +714,7 @@ public final class Voz extends Service implements Control.Dueno {
             musica.shutdown(); // alcanza a regresar el volumen del estereo
             if (despierto != null && despierto.isHeld()) despierto.release();
         }
+        Vigia.poner(this);
         super.onDestroy();
     }
 
@@ -1185,6 +1188,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (sonar.activo && (o.tipo.equals(Comandos.ENCONTRADO) || o.tipo.equals(Comandos.CANCELAR))) { sonar.callar(); decir("Qué bueno que me encontraste.", null, false); return; }
         if (o.tipo.equals(Comandos.BUSCAME)) {
             if (mudo) { decir("Aquí estoy, me estás escribiendo.", null, false); return; }
+            // Si lo tiene en la mano, viendo a Alexia, el que busca es el otro.
+            if (Pantalla.visible && !Datos.p(this).getString("gr_codigo", "").isEmpty()) { buscar.otro(""); return; }
             acabarPlatica(); seguirVivo = false; dicho = "";
             descansar(new Runnable() { @Override public void run() { sonar.empezar(); } });
             return;

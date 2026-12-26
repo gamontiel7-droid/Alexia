@@ -11,6 +11,7 @@ import android.net.ConnectivityManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 
 import org.json.JSONObject;
 
@@ -38,16 +39,24 @@ final class Buscar {
     boolean robado() { return p().getBoolean("robado", false); }
     /** Cambio el codigo en la pantalla. */
     void recargar() { grupo = null; dicho = ""; ya(); }
+    private volatile long ultima = 0, empezo = 0;
+    /** Android la desperto: si se quedo atorada o dormida, vuelve a preguntar. */
+    void cuidar() {
+        long t = SystemClock.elapsedRealtime();
+        if (ocupado && t - empezo > 60000) ocupado = false;
+        if (t - ultima > 45000) ya();
+    }
     void ya() { h.removeCallbacks(vuelta); h.post(vuelta); }
 
     private final Runnable vuelta = new Runnable() { @Override public void run() {
         if (cerrado) return;
         h.removeCallbacks(this);
+        ultima = SystemClock.elapsedRealtime();
         final String c = p().getString("gr_codigo", "");
         if (c.isEmpty()) { h.postDelayed(this, 60000); return; }
         ubicar();
         if (!ocupado) {
-            ocupado = true;
+            ocupado = true; empezo = SystemClock.elapsedRealtime();
             final JSONObject e = estado(v, v.sonar.activo, robado() ? v.aux.liga() : "");
             final String k = clave(e);
             final long ahora = System.currentTimeMillis();
@@ -68,7 +77,7 @@ final class Buscar {
                 ocupado = false;
             } }); } catch (RuntimeException x) { ocupado = false; }
         }
-        h.postDelayed(this, v.sonar.activo || robado() ? 20000 : conDatos() ? 60000 : 30000);
+        h.postDelayed(this, v.sonar.activo || robado() ? 15000 : v.pausada() ? conDatos() ? 30000 : 15000 : conDatos() ? 60000 : 30000); // en pausa pregunta mas seguido: es el que se pierde
     } };
     /** Con datos moviles pregunta menos seguido para cuidar la pila. */
     private boolean conDatos() { try { return ((ConnectivityManager) v.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered(); } catch (RuntimeException e) { return true; } }
@@ -86,11 +95,11 @@ final class Buscar {
     }
 
     private void cumplir(JSONObject o) {
-        String a = o.optString("a");
+        String a = Vigia.que(o, System.currentTimeMillis(), p().getLong("gr_t", 0));
         long t = o.optLong("t");
-        if (a.equals("suena")) { if (Math.abs(System.currentTimeMillis() - t) < 15 * 60000L) v.sonar.empezar(); } // si estuvo sin internet, no suena horas despues
+        if (a.equals("suena")) v.sonar.empezar();
         else if (a.equals("calla")) v.sonar.callar();
-        else if (t > p().getLong("gr_t", 0) && (a.equals("robado") || a.equals("normal"))) {
+        else if (!a.isEmpty()) {
             p().edit().putLong("gr_t", t).commit();
             robado(a.equals("robado"), o.optString("m"));
         }
@@ -128,6 +137,22 @@ final class Buscar {
         p().edit().putString("ult_lugar", String.format(java.util.Locale.US, "%.6f,%.6f,%.0f,%d", l.getLatitude(), l.getLongitude(), l.getAccuracy(), l.getTime())).apply();
     }
 
+    /** Espera a que de verdad suene, y lo dice. Si no contesta, dice desde cuando y que hacer. */
+    private void seguir(final Grupo g, final List<String> a) {
+        new Thread(new Runnable() { @Override public void run() {
+            long fin = SystemClock.elapsedRealtime() + 100000;
+            List<Grupo.Equipo> l = null;
+            while (!cerrado && !a.isEmpty() && SystemClock.elapsedRealtime() < fin) {
+                SystemClock.sleep(5000);
+                try { l = g.lista(); } catch (Exception e) { continue; }
+                for (Grupo.Equipo e : l) if (e.suena && a.remove(e.id)) contar("Ya está sonando " + e.nombre + ".");
+            }
+            if (l == null || cerrado) return;
+            for (Grupo.Equipo e : l) if (a.contains(e.id)) contar(e.nombre + " no me contesta. Su último contacto fue " + Encontrar.hace(System.currentTimeMillis() - e.visto) + ". Puede estar sin internet o sin pila.");
+        } }, "seguir").start();
+    }
+    private void contar(final String t) { h.post(new Runnable() { @Override public void run() { if (!cerrado) v.contar(t); } }); }
+
     // ---------- Por voz: "haz sonar mi otro telefono" ----------
     void otro(final String nombre) {
         final String c = p().getString("gr_codigo", "");
@@ -141,8 +166,10 @@ final class Buscar {
                 int hay = 0;
                 for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v))) { hay++; if (!nombre.isEmpty() && Agenda.puntos(e.nombre, nombre) >= 60) uno = e; }
                 StringBuilder s = new StringBuilder();
-                for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v)) && (uno == null || e == uno)) { grupo.mandar(e.id, "suena", Datos.nombre(v), "", System.currentTimeMillis()); s.append(s.length() > 0 ? " y " : "").append(e.nombre); }
-                r = hay == 0 ? "No hay otro teléfono unido. Ponle el código en Ajustes." : "Ya le avisé a " + s + ". Si tiene internet, suena en menos de un minuto.";
+                final List<String> a = new java.util.ArrayList<String>();
+                for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v)) && (uno == null || e == uno)) { grupo.mandar(e.id, "suena", Datos.nombre(v), "", System.currentTimeMillis()); a.add(e.id); s.append(s.length() > 0 ? " y " : "").append(e.nombre); }
+                r = hay == 0 ? "No hay otro teléfono unido. Ponle el código en Ajustes." : "Ya le avisé a " + s + ". Te digo cuando empiece a sonar.";
+                if (!a.isEmpty()) seguir(grupo, a);
             } catch (Exception e) { r = "No pude avisarle. Revisa tu internet."; }
             final String q = r;
             h.post(new Runnable() { @Override public void run() { if (!cerrado) v.decir(q, null, false); } });

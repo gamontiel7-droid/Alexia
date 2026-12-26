@@ -1,7 +1,7 @@
 {
- "codigo": 58,
- "nombre": "2.47",
- "archivo": "Alexia-2.47.apk",
- "sha256": "39a005df971ae69db3d601bf521408e55dcf0d4957fae2becb7c1b0a7e3433d8",
- "cambios": "Recibe direcciones de cualquier teléfono con un código QR o un enlace, sin instalar nada ni vincularse. Tú aceptas o no."
+ "codigo": 59,
+ "nombre": "2.48",
+ "archivo": "Alexia-2.48.apk",
+ "sha256": "9ff80045eb74ac2d405f9d4bcb715dafd4fb03b2f30b7fc1d0d09cecc2e1ad85",
+ "cambios": "Encontrar mis teléfonos: suena aunque Alexia esté en pausa o apagada en ese teléfono, y te avisa cuando empieza a sonar"
 }

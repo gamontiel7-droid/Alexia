@@ -126,6 +126,7 @@ public final class Encontrar extends Piezas {
                 if (r != null) { aviso(r); return; }
                 Datos.p(Encontrar.this).edit().putString("gr_codigo", c).remove("gr_n").commit();
                 grupo = null; verCodigo = nuevo; cuenta = 0;
+                Vigia.poner(Encontrar.this);
                 if (Voz.actual != null) Voz.actual.buscar.recargar();
                 armar();
             } });
@@ -159,7 +160,11 @@ public final class Encontrar extends Piezas {
         if (k.toString().equals(vista)) return;
         vista = k.toString();
         equipos.removeAllViews();
-        if (Voz.actual == null) equipos.addView(texto("Alexia está apagada aquí: mientras, este teléfono no se puede encontrar.", 17, AMBAR));
+        if (!((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())) {
+            equipos.addView(texto("Para que este teléfono suene aunque esté dormido, falta este permiso:", 17, AMBAR));
+            equipos.addView(boton("Permitir que no se duerma", new Runnable() { @Override public void run() { quedate = true; vista = ""; ir(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } }), alto());
+        }
+        equipos.addView(texto("Suena aunque Alexia esté en pausa o apagada en ese teléfono. Solo necesita internet y pila.", 16, SUAVE));
         if (!nota.isEmpty()) equipos.addView(texto(nota, 17, SUAVE));
         for (final Grupo.Equipo e : lista) {
             boolean yo = e.id.equals(Datos.id(this));

@@ -3,5 +3,5 @@
  "nombre": "3.16",
  "archivo": "Estereo-3.16.apk",
  "sha256": "a8efa35f69bc2dfaf80b867850baa5af338e9c1b73f9901becccd4ba5bd1c975",
- "cambios": "Recibe direcciones de cualquier teléfono con un código QR o un enlace, sin instalar nada ni vincularse. Tú aceptas o no."
+ "cambios": "Encontrar mis teléfonos: suena aunque Alexia esté en pausa o apagada en ese teléfono, y te avisa cuando empieza a sonar"
 }

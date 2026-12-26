@@ -47,14 +47,16 @@ public final class Hallame extends Activity {
         q.setText(modo == SUENA ? "Ya te encontré" : "Entendido");
         q.setAllCaps(false); q.setTextSize(28); q.setTextColor(0xFFEEF4FF); q.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable g = new GradientDrawable(); g.setColor(modo == SUENA ? 0xFF1B8A4B : 0xFF14233F); g.setCornerRadius(dp(22)); q.setBackground(g);
-        q.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (modo == SUENA && Voz.actual != null) Voz.actual.sonar.callar(); finish(); } });
+        q.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (modo == SUENA) { if (Voz.actual != null) Voz.actual.sonar.callar(); Aqui.callar(); ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(62); } finish(); } });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, modo == SUENA ? dp(220) : dp(90)); p.topMargin = dp(36);
         l.addView(q, p);
         setContentView(l);
     }
-    private final Runnable vida = new Runnable() { @Override public void run() { if (modo == SUENA && (Voz.actual == null || !Voz.actual.sonar.activo)) { finish(); return; } h.postDelayed(this, 500); } };
-    @Override protected void onResume() { super.onResume(); h.postDelayed(vida, 700); }
+    private final Runnable vida = new Runnable() { @Override public void run() { if (modo == SUENA && Aqui.actual == null && (Voz.actual == null || !Voz.actual.sonar.activo) && !avisa()) { finish(); return; } h.postDelayed(this, 500); } };
+    @Override protected void onResume() { super.onResume(); h.postDelayed(vida, 700); if (modo == PERDIDO && Voz.actual == null && Datos.p(this).getBoolean("robado", false)) try { Voz.encender(this); } catch (RuntimeException e) { /* sin permiso */ } }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(vida); }
+    /** Suena por la notificacion, que es el ultimo recurso. */
+    private boolean avisa() { try { for (android.service.notification.StatusBarNotification n : ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).getActiveNotifications()) if (n.getId() == 62) return true; } catch (RuntimeException e) { /* no se sabe */ } return false; }
     private int dp(int x) { return Math.round(x * getResources().getDisplayMetrics().density); }
     private TextView texto(String s, int t, boolean n) { TextView v = new TextView(this); v.setText(s); v.setTextSize(t); v.setTextColor(0xFFEEF4FF); v.setGravity(Gravity.CENTER); v.setPadding(0, dp(8), 0, dp(8)); if (n) v.setTypeface(Typeface.DEFAULT_BOLD); return v; }
 }

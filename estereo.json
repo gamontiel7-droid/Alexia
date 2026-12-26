@@ -1,7 +1,7 @@
 {
- "codigo": 20,
- "nombre": "3.7",
- "archivo": "Estereo-3.7.apk",
- "sha256": "4b75cee43712c374686f809d46a211fb9fa516598d54c8980383ad0db312e4b2",
- "cambios": "Traductor hasta abajo, versión instalada en la esquina y aviso inmediato de versiones nuevas"
+ "codigo": 21,
+ "nombre": "3.8",
+ "archivo": "Estereo-3.8.apk",
+ "sha256": "786ab81a599bef392b1be5d639378e01508c459a0ab8f0a86c546c08e225c21e",
+ "cambios": "Reloj y velocidad: botones de tamaño más visibles y ya no brincan al arrastrarlos"
 }

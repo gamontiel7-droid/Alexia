@@ -92,12 +92,13 @@ final class Corta {
         barra.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); barra.setBackground(g);
         boolean esKm = n == km;
-        float w = W - 20 * u, b = (w - 30 * u) / 2;
+        float w = W - 20 * u, b = (w - 40 * u) / 3;
         TextView t = new TextView(c); t.setText(esKm ? "Velocidad: arrástrala para moverla" : "Reloj: arrástralo para moverlo"); t.setTextColor(TEXTO); t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * u); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
         en(barra, t, 0, 4 * u, w, 30 * u);
         en(barra, tecla("\u2212", 40, n, .87f), 10 * u, 38 * u, (w - 30 * u) / 2, 62 * u);
         en(barra, tecla("+", 40, n, 1.15f), 20 * u + (w - 30 * u) / 2, 38 * u, (w - 30 * u) / 2, 62 * u);
         en(barra, boton("Como estaba", new Runnable() { @Override public void run() { n.normal(); espera(); } }), 10 * u, 108 * u, b, 46 * u);
+        en(barra, boton(esKm ? "Reloj" : "Velocidad", new Runnable() { @Override public void run() { medir(n == km ? hora : km); } }), 20 * u + b, 108 * u, b, 46 * u);
         en(barra, boton("Listo", new Runnable() { @Override public void run() { quitarBarra(); } }), w - 10 * u - b, 108 * u, b, 46 * u);
         // Del lado contrario, para ver como va quedando.
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) n.getLayoutParams();
@@ -119,6 +120,8 @@ final class Corta {
         if (hora != null) {
             String t = Principal.hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(c)), k = e.velocidad();
             hora.poner(t); km.poner(k);
+            // La primera vez salen solos los botones, para que se sepa que ahi estan.
+            if (!Enlazado.p(c).getBoolean("medidas_vistas", false)) { Enlazado.p(c).edit().putBoolean("medidas_vistas", true).apply(); medir(hora); barraHasta += 18000; }
             if (barra != null && android.os.SystemClock.elapsedRealtime() > barraHasta) quitarBarra();
         }
         if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }

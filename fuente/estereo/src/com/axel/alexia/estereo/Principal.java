@@ -67,6 +67,8 @@ public final class Principal extends Activity {
     @Override protected void onResume() {
         resumida = true;
         super.onResume();
+        // Android 10 pide este permiso para entrar a la red privada del telefono (y para medir la velocidad). Se pide una vez.
+        if (Entrar.sirve(this) && !Entrar.permiso(this) && !Enlazado.p(this).getBoolean("pidio_lugar", false)) { Enlazado.p(this).edit().putBoolean("pidio_lugar", true).apply(); requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 4); }
         try { Enlazado.encender(this); } catch (RuntimeException e) { /* se intenta en la vuelta */ }
     }
     // Con la pantalla dividida se sigue viendo aunque se este tocando la otra app.
@@ -269,7 +271,7 @@ public final class Principal extends Activity {
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
         Enlazado e = Enlazado.actual;
-        if (c == 4 && e != null) { e.medir(); if (!e.conGps()) e.aviso = "Sin ese permiso no puedo medir la velocidad"; return; }
+        if (c == 4 && e != null) { e.medir(); if (!e.conGps()) e.aviso = "Sin ese permiso no hay velocidad ni red privada"; return; }
         if (c != 3 || e == null) return;
         if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) e.orden("hablar"); else e.aviso = "Sin el micrófono no puedo escucharte";
     }

@@ -169,6 +169,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(pendientes, 20000);
         h.postDelayed(cuidarLlamada, 1000);
         h.postDelayed(mirarCancion, 3000);
+        redPropia = new Propia(this);
         h.postDelayed(mirarSalida, 3000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
@@ -209,6 +210,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
     // ---------- Sonido por WiFi, sin Bluetooth ----------
     private final Salida salida = new Salida();
+    private Propia redPropia;
     private volatile boolean porWifi;
     private volatile long estereoSuena = 0; // cuando fue la ultima vez que dijo que sabe sonar
     private volatile String[] estereoNombres = new String[0];
@@ -276,6 +278,7 @@ public final class Voz extends Service implements Control.Dueno {
         boolean cambio = salida.vuelta(Datos.p(Voz.this).getInt("sonido", 0), app, propia, t);
         porWifi = salida.porWifi;
         hayInternet = internet();
+        redPropia.vuelta(Datos.p(Voz.this).getBoolean("red_propia", true) && Datos.p(Voz.this).getBoolean("estereo", true) && !pausada(), hayEstereo(), t);
         cuidarAlla(t);
         if (cambio && tel.llamada() == 0) {
             suenaAlla = false;
@@ -618,6 +621,7 @@ public final class Voz extends Service implements Control.Dueno {
             callar();
             voces.shutdownNow();
             if (tts != null) tts.shutdown();
+            if (redPropia != null) redPropia.bajar();
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
             if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
             soltarRed();
@@ -2712,7 +2716,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }

@@ -266,6 +266,7 @@ public final class Pantalla extends Piezas {
         es.addView(estereo);
         es.addView(gira("mapa", new String[]{"Mapa preferido: Waze", "Mapa preferido: Google Maps"}), alto());
         es.addView(gira("mapa_en", new String[]{"Abrir mapas: en el estéreo", "Abrir mapas: en este teléfono", "Abrir mapas: en los dos"}), alto());
+        if (Propia.sirve(this)) es.addView(interruptor("Red privada con el estéreo si se cae el WiFi (no usa internet ni Bluetooth)", "red_propia", true));
         es.addView(gira("sonido", new String[]{"Sonido: automático. Si falla el Bluetooth, por WiFi", "Sonido: siempre en el estéreo, por WiFi", "Sonido: solo por el teléfono"}), alto());
         musicaEn = boton("", new Runnable() { @Override public void run() { elegirMusica(); } });
         es.addView(musicaEn, alto());
@@ -878,7 +879,8 @@ public final class Pantalla extends Piezas {
         boolean mic = tiene(Manifest.permission.RECORD_AUDIO);
         boolean bt = Enlace.permiso(this) || !Datos.p(this).getBoolean("recibir", true);
         final boolean lla = Telefono.listo(this);
-        String clave = "" + encima + bat + mic + bt + lla;
+        final boolean rp = !Propia.sirve(this) || Propia.permiso(this) || !Datos.p(this).getBoolean("estereo", true) || !Datos.p(this).getBoolean("red_propia", true);
+        String clave = "" + encima + bat + mic + bt + lla + rp;
         if (clave.equals(pendientesAntes)) return;
         pendientesAntes = clave;
         while (pendientes.getChildCount() > 1) pendientes.removeViewAt(1);
@@ -890,6 +892,7 @@ public final class Pantalla extends Piezas {
         if (!encima) pendientes.addView(boton("Permitir abrir otras apps", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, yo)); } }), alto());
         if (!bat) pendientes.addView(boton("Mantener siempre activa", new Runnable() { @Override public void run() { ir(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, yo)); } }), alto());
         if (!bt) pendientes.addView(boton("Permitir Bluetooth para recibir direcciones", new Runnable() { @Override public void run() { requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 9); } }), alto());
+        if (!rp) pendientes.addView(boton("Permitir la red privada con el estéreo", new Runnable() { @Override public void run() { requestPermissions(new String[]{Propia.permisoQue()}, 12); } }), alto());
         if (!lla) pendientes.addView(boton("Permitir llamadas y contactos", new Runnable() { @Override public void run() {
             if (Datos.p(Pantalla.this).getBoolean("pidioLlamar", false) && !shouldShowRequestPermissionRationale(Manifest.permission.CALL_PHONE) && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) ir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, yo));
             else { Datos.p(Pantalla.this).edit().putBoolean("pidioLlamar", true).apply(); requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.ANSWER_PHONE_CALLS}, 11); }

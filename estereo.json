@@ -1,7 +1,7 @@
 {
- "codigo": 27,
- "nombre": "3.14",
- "archivo": "Estereo-3.14.apk",
- "sha256": "a6374e1e479b8d74674b791989ae4067fae669f586a393d28e98daa280a9a4ba",
- "cambios": "Alexia maneja sola el Spotify del estéreo, música descargada sin internet, segunda línea por Bluetooth, foco de colores y Waze completo"
+ "codigo": 28,
+ "nombre": "3.15",
+ "archivo": "Estereo-3.15.apk",
+ "sha256": "975807ecb60524fd32f56d6d964b0e281376fc18398855c5f9aaf8344a9ce9c4",
+ "cambios": "Red privada entre el teléfono y el estéreo, sin internet ni Bluetooth; Alexia maneja sola el Spotify del estéreo; música descargada sin internet; foco de colores; Waze completo"
 }

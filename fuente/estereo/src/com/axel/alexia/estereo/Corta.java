@@ -69,9 +69,6 @@ final class Corta {
             remix = boton(sin ? "Buscar" : "Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
             en(f, remix, 28 * u + t * .79f, 8 * u, t * .2f, 48 * u); remix.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); remix.setPadding(0, 0, 0, 0);
             if (sin) { dj.setTextSize(TypedValue.COMPLEX_UNIT_PX, 12 * u); dj.setPadding(0, 0, 0, 0); }
-            punto = new View(c);
-            GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(Senal.color(Senal.estado)); g.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF); punto.setBackground(g);
-            en(f, punto, W - 34 * u, 68 * u, 22 * u, 22 * u);
             // Platica en vivo: circulo chico a la izquierda, morado mientras esta prendida.
             vivo = boton("En\nvivo", new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige tu teléfono en pantalla completa"; } });
             vivo.setSingleLine(false); vivo.setMaxLines(2); vivo.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); vivo.setIncludeFontPadding(false); vivo.setContentDescription("Platicar en vivo");
@@ -89,6 +86,11 @@ final class Corta {
         x.setAlpha(.7f); x.setContentDescription("Quitar"); x.setOnClickListener(toque(cerrar));
         en(f, x, W - 66 * u, 8 * u, 56 * u, 48 * u);
         }
+        // El foco sale igual dividida o encima del mapa.
+        punto = new View(c);
+        GradientDrawable pg = new GradientDrawable(); pg.setShape(GradientDrawable.OVAL); pg.setColor(Senal.foco(e.enlazado(), Senal.estado)); pg.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF); punto.setBackground(pg);
+        punto.setOnClickListener(toque(new Runnable() { @Override public void run() { e.aviso = Senal.dice(e.enlazado(), Senal.estado); } }));
+        en(f, punto, W - 34 * u, 68 * u, 22 * u, 22 * u);
         letrero = new TextView(c);
         letrero.setTextColor(TEXTO); letrero.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); letrero.setGravity(Gravity.CENTER); letrero.setMaxLines(2); letrero.setEllipsize(TextUtils.TruncateAt.END); letrero.setShadowLayer(6 * u, 0, u, 0xFF000000);
         en(f, letrero, 10 * u, H - 122 * u, W - 20 * u, 54 * u);

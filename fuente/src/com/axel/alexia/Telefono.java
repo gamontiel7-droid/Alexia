@@ -256,6 +256,10 @@ final class Telefono {
                 l.put(y);
             }
             r.put("l", l).put("v", guardadosHora).put("permiso", listo(v));
+        } else if (a.equals("red")) {
+            String[] x = Propia.datos(v);
+            r.put("red", x[0]).put("clave", x[1]);
+            Datos.p(v).edit().putBoolean("rp_dada", true).apply();
         } else if (a.equals("voz")) r = v.pedazoVoz(j.optLong("id"), j.optInt("p"));
         else if (a.equals("traductor")) r = Interprete.de(v).paraEstereo(j);
         else if (a.equals("mensajes")) {

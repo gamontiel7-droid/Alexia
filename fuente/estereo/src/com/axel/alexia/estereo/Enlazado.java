@@ -84,7 +84,7 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); entrar = new Entrar(this); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
 
@@ -122,7 +122,7 @@ public final class Enlazado extends Service {
     boolean lineaLista() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return lineaPuesta() && s != null && s.contains("com.axel.alexia.linea/"); }
     void moverLinea(int x1, int x2, int y) { sendBroadcast(new Intent().setClassName("com.axel.alexia.linea", "com.axel.alexia.linea.Orden").putExtra("x1", x1).putExtra("x2", x2).putExtra("y", y)); }
 
-    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (sonido != null) sonido.soltar(); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (entrar != null) entrar.salir(); if (sonido != null) sonido.soltar(); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -171,6 +171,25 @@ public final class Enlazado extends Service {
     }
 
     private int vacias = 0;
+    private Entrar entrar;
+    private volatile boolean rpPedida;
+    /** La primera vez que se hablan, el telefono le pasa cifrada la clave de su red privada. */
+    private void pedirRed(final String quien, boolean tiene) {
+        if (!tiene || rpPedida || publica.isEmpty()) return;
+        rpPedida = true;
+        try { privado(new JSONObject().put("a", "red"), new Respuesta() { @Override public void llego(JSONObject j) {
+            if (j == null || !Entrar.buenos(j.optString("red"), j.optString("clave"))) { h.postDelayed(new Runnable() { @Override public void run() { rpPedida = false; } }, 60000); return; }
+            p(Enlazado.this).edit().putString("rp_red_" + quien, j.optString("red")).putString("rp_clave_" + quien, j.optString("clave")).apply();
+        } }); } catch (org.json.JSONException e) { /* no pasa */ }
+    }
+    /** Las otras lineas cuando no hay WiFi en comun: primero la red privada del telefono; al ultimo, Bluetooth. */
+    private Red.Telefono otraLinea(String id) {
+        if (id.isEmpty()) return null;
+        Red.Telefono t = entrar.unir(id);
+        if (t != null || ++btCuenta % 4 != 0) return t;
+        return Diente.buscar().get(id);
+    }
+    private int btCuenta = 0, turnoRed = 0;
     private void trabajar(int mia, String preferido) {
         while (mia == vuelta && !intentar(mia, preferido))
             try { Thread.sleep(++vacias < 20 ? 5000 : 15000); } catch (InterruptedException e) { return; } // al principio busca seguido
@@ -182,7 +201,13 @@ public final class Enlazado extends Service {
         boolean fondo = fase == SOLO;
         for (int i = 0; i < (fondo ? 1 : 3) && l.isEmpty() && mia == vuelta; i++) l = Red.buscar(avisos(), directas(), 1800, 8788);
         if (mia != vuelta) return true;
-        if (l.isEmpty()) for (Map.Entry<String, Red.Telefono> x : Diente.buscar().entrySet()) if (!p(this).getString("llave_" + x.getKey(), "").isEmpty()) l.put(x.getKey(), x.getValue()); // la segunda linea
+        if (l.isEmpty()) { // con el de siempre primero, y luego los demas que ya tienen permiso
+            java.util.List<String> ids = new ArrayList<String>();
+            String sp = p(this).getString("siempre", "");
+            if (!sp.isEmpty() && !p(this).getString("llave_" + sp, "").isEmpty()) ids.add(sp);
+            for (String k : p(this).getAll().keySet()) if (k.startsWith("rp_red_") && !ids.contains(k.substring(7)) && !p(this).getString("llave_" + k.substring(7), "").isEmpty()) ids.add(k.substring(7));
+            if (!ids.isEmpty()) { Red.Telefono x = otraLinea(ids.get(turnoRed++ % ids.size())); if (x != null) l.put(x.id, x); }
+        }
         if (mia != vuelta) return true;
         telefonos = new ArrayList<Red.Telefono>(l.values());
         if (l.isEmpty()) { usarSolo(false); return false; }
@@ -219,7 +244,7 @@ public final class Enlazado extends Service {
     }
 
     private void usar(int mia, Red.Telefono t) {
-        nombre = t.nombre; direccion = t.direccion; id = t.id;
+        nombre = t.nombre; direccion = t.direccion; id = t.id; rpPedida = false;
         llave = p(this).getString("llave_" + t.id, "");
         int rechazos = 0, cortes = 0;
         while (mia == vuelta) {
@@ -234,10 +259,12 @@ public final class Enlazado extends Service {
                 fase = LISTO; vacias = 0;
                 final boolean bt = Diente.es(direccion);
                 p(this).edit().putString("siempre", t.id).apply();
-                if (!bt) p(this).edit().putString("ultima", direccion).apply();
+                if (!bt && !direccion.equals(Entrar.CASA)) p(this).edit().putString("ultima", direccion).apply();
                 JSONObject j = new JSONObject(r.cuerpo);
                 leer(j);
-                if (!bt) p(this).edit().putString("dir_" + t.id, direccion).apply();
+                pedirRed(t.id, j.optInt("rp") == 1);
+                if (direccion.equals(Entrar.CASA)) { /* esa no se guarda: solo existe mientras el telefono hace su red */ }
+                else if (!bt) p(this).edit().putString("dir_" + t.id, direccion).apply();
                 else if (android.os.SystemClock.elapsedRealtime() > otroWifi) { // en cuanto vuelva la red, se regresa a ella
                     otroWifi = android.os.SystemClock.elapsedRealtime() + 12000;
                     Red.Telefono w = Red.buscar(avisos(), directas(), 900, 8788).get(t.id);
@@ -256,7 +283,7 @@ public final class Enlazado extends Service {
             catch (Exception e) {
                 sinSenal = true;
                 if (cortes >= 1 && !Diente.es(direccion)) { // no espera a perderlo todo: prueba la otra linea
-                    Red.Telefono b = Diente.buscar().get(t.id);
+                    Red.Telefono b = direccion.equals(Entrar.CASA) ? null : otraLinea(t.id);
                     if (mia != vuelta) return;
                     if (b != null) { t = b; direccion = b.direccion; cortes = 0; otroWifi = android.os.SystemClock.elapsedRealtime() + 12000; continue; }
                 }

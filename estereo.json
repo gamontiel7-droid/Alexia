@@ -1,7 +1,7 @@
 {
- "codigo": 23,
- "nombre": "3.10",
- "archivo": "Estereo-3.10.apk",
- "sha256": "ac45215342f9d084dece5f48cd71e466e67c42bd0c41d44fd3124670e3d237cd",
- "cambios": "Arreglo de la voz en teléfonos POCO y Xiaomi, y actualización más segura"
+ "codigo": 24,
+ "nombre": "3.11",
+ "archivo": "Estereo-3.11.apk",
+ "sha256": "9b993a7dc88acdf92531214100b043f1de522004345dcd82fd7a3ca84103c8af",
+ "cambios": "Estéreo: la pantalla dividida se intenta otra vez y Alexia vuelve a la izquierda"
 }

@@ -38,6 +38,8 @@ final class Mitad {
         DisplayMetrics m = e.getResources().getDisplayMetrics();
         W = m.widthPixels; H = m.heightPixels;
         u = Math.min(W / 1024f, H / 456f);
+        // Alexia va a la izquierda y Waze a la derecha, como la quiere Axel.
+        if (!Enlazado.p(e).getBoolean("lado_fijo", false)) Enlazado.p(e).edit().putBoolean("lado_fijo", true).putBoolean("izquierda", true).apply();
     }
     /** Un poco menos de la mitad, para que el carro en el mapa no quede tapado. */
     static int ancho(int total) { return Math.round(total * .42f); }
@@ -79,12 +81,17 @@ final class Mitad {
     // ---------- Division de verdad: cada app en su mitad ----------
     /** Es el modo de dos ventanas de Android. No todos los estereos lo traen; si este no pudo, se recuerda hasta la siguiente version. */
     private void dividir() {
-        cerrarPregunta();
+        cerrarPregunta(); quitar();
         if (!seIntenta()) { poner(); return; }
+        partir(++intento, 1);
+    }
+    static final int VECES = 3;
+    /** Este estereo a veces tarda: se le espera, y si no salio se intenta otra vez antes de rendirse. */
+    private void partir(final int mio, final int vez) {
         cerrarMenu();
         acomodando = SystemClock.elapsedRealtime() + 25000; anchoAntes = -1;
-        final int mio = ++intento;
         h.postDelayed(new Runnable() { @Override public void run() {
+            if (mio != intento) return;
             try {
                 Bundle b = ActivityOptions.makeBasic().toBundle();
                 int l = 0; // del lado izquierdo
@@ -92,18 +99,28 @@ final class Mitad {
                 else { b.putInt("android.activity.launchStackId", 3); b.putInt("android:activity.dockCreateMode", l); } // asi se llamaba en Android 7 y 8
                 e.startActivity(new Intent(e, Principal.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), b);
             } catch (RuntimeException x) { noSePudo(); return; }
+            esperar(mio, vez, SystemClock.elapsedRealtime() + 6000);
+        } }, 500 + 900 * (vez - 1));
+    }
+    private void esperar(final int mio, final int vez, final long hasta) {
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (mio != intento) return;
+            if (!dividida()) { if (SystemClock.elapsedRealtime() < hasta) esperar(mio, vez, hasta); else otra(mio, vez); return; }
             h.postDelayed(new Runnable() { @Override public void run() {
                 if (mio != intento) return;
-                if (!dividida()) { noSePudo(); return; }
                 e.alLado(e.ultima);
                 h.postDelayed(new Runnable() { @Override public void run() { acomodar(mio, 3); } }, 2600);
                 // Una app que no acepta media pantalla deshace la division.
-                h.postDelayed(new Runnable() { @Override public void run() { if (mio == intento && !dividida()) noSePudo(); } }, 3500);
-            } }, 1800);
-        } }, 500);
+                h.postDelayed(new Runnable() { @Override public void run() { if (mio != intento) return; if (dividida()) Enlazado.p(e).edit().putBoolean("si_divide", true).apply(); else if (!siguePartida()) otra(mio, vez); } }, 6500);
+            } }, 700);
+        } }, 300);
     }
+    private void otra(int mio, int vez) { if (sigue(vez)) partir(mio, vez + 1); else noSePudo(); }
+    static boolean sigue(int vez) { return vez < VECES; }
+    /** Si ya lo logro alguna vez, una falla no lo condena: la siguiente se vuelve a intentar. */
+    static boolean conviene(boolean yaPudo, int falloEn, int version) { return yaPudo || falloEn != version; }
     private boolean izquierda() { return Enlazado.p(e).getBoolean("izquierda", true); }
-    private boolean seIntenta() { return Build.VERSION.SDK_INT >= 24 && permitido() && Enlazado.p(e).getInt("no_divide", 0) != version(); }
+    private boolean seIntenta() { return Build.VERSION.SDK_INT >= 24 && permitido() && conviene(Enlazado.p(e).getBoolean("si_divide", false) || Enlazado.p(e).getInt("linea", 0) > 0, Enlazado.p(e).getInt("no_divide", 0), version()); }
     /** Lo que trae puesto de fabrica el estereo: si las dos ventanas estan apagadas ahi, ninguna app puede prenderlas. */
     static boolean permitido() {
         String[] n = {"config_supportsMultiWindow", "config_supportsSplitScreenMultiWindow"};
@@ -163,7 +180,7 @@ final class Mitad {
         cerrarMenu();
         h.postDelayed(new Runnable() { @Override public void run() {
             poner();
-            android.widget.Toast.makeText(e, "Este estéreo no dejó dividir solo. Pongo a Alexia encima.", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(e, seIntenta() ? "El estéreo tardó en dividir. Toca “Dividir pantalla” para intentar otra vez." : "Este estéreo no dejó dividir solo. Pongo a Alexia encima.", android.widget.Toast.LENGTH_LONG).show();
         } }, 700);
     }
     /** Quita a Alexia de su mitad; la otra app regresa a pantalla completa. */
@@ -199,7 +216,8 @@ final class Mitad {
             if (izquierda()) { l.height = alto(libre); try { w.updateViewLayout(f, l); return; } catch (RuntimeException x) { /* se queda completa */ } }
         }
         f.removeAllViews();
-        corta = new Corta(e, e, f, f.getWidth(), f.getHeight(), new Runnable() { @Override public void run() { completa(); } }, new Runnable() { @Override public void run() { quitar(); } }, new Runnable() { @Override public void run() { otroLado(); } });
+        corta = new Corta(e, e, f, f.getWidth(), f.getHeight(), new Runnable() { @Override public void run() { if (seIntenta()) dividir(); else completa(); } }, new Runnable() { @Override public void run() { quitar(); } }, new Runnable() { @Override public void run() { otroLado(); } });
+        if (seIntenta()) corta.dividir();
         velo = new View(e); velo.setBackgroundColor(0xFF000000); velo.setAlpha(0);
         f.addView(velo, new FrameLayout.LayoutParams(-1, -1));
     }

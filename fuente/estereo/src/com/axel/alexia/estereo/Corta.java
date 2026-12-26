@@ -33,6 +33,9 @@ final class Corta {
     private final int W, H;
     private FrameLayout barra;
     private long barraHasta = 0;
+    private final Button grande;
+    /** Esta encima de Waze porque la division no salio: el boton grande sirve para volver a intentarla. */
+    void dividir() { grande.setText("Dividir pantalla"); }
     private int djAntes = -1, rxAntes = -1;
 
     Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar, Runnable lado) {
@@ -50,7 +53,8 @@ final class Corta {
             return true;
         } });
         en(f, orbe, 0, 0, W, H);
-        Button b = boton("Pantalla completa", completa);
+        final Button b = boton("Pantalla completa", completa);
+        grande = b;
         if (lado == null) { // dividida de verdad: solo estos tres
             float t = W - 36 * u;
             en(f, b, 10 * u, 8 * u, t * .48f, 48 * u);

@@ -5,7 +5,7 @@ J=/tmp/r/android-platforms/android-34/android.jar; JS=/usr/share/maven-repo/com/
 aapt package -f -m -J $O/g -M AndroidManifest.xml -S res -I $J; aapt package -f -m -J $O/g -M estereo/AndroidManifest.xml -S estereo/res -I $J
 mkdir -p $O/x; for x in Orbe Aurora Simbolo Noche Quitar; do sed "s/^package com.axel.alexia.estereo;/package com.axel.alexia;/" estereo/src/com/axel/alexia/estereo/$x.java > $O/x/$x.java; done
 javac -encoding UTF-8 -nowarn -cp $J -d $O/c $(find $O/g -name '*.java') $O/x/*.java src/com/axel/alexia/*.java estereo/src/com/axel/alexia/estereo/*.java 2>$O/err || { cat $O/err; exit 1; }
-LISTA=""; for n in Alarma Analista Animo Anotar Cita Comandos Deposito Destino Dividir Libro ListaSpotify Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Solo Telefono Velocidad; do LISTA="$LISTA prueba/Prueba$n.java"; done
+LISTA=""; for n in Alarma Analista Animo Anotar Cita Comandos Deposito Destino Dividir Libro ListaSpotify Lugar Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Solo Telefono Velocidad; do LISTA="$LISTA prueba/Prueba$n.java"; done
 MAL=0
 mkdir -p $O/t/z/android/util; printf 'package android.util; public class B { public static int len(String s) throws Exception { return s.getBytes("UTF-8").length; } }' > $O/t/z/android/util/B.java
 javac -nowarn -d $O/t $O/t/z/android/util/B.java

@@ -1,7 +1,7 @@
 {
- "codigo": 48,
- "nombre": "2.37",
- "archivo": "Alexia-2.37.apk",
- "sha256": "bb635be486cc3b6c4c33e496b920db0cbbef3520ae31fad014845b659de76e28",
- "cambios": "Actualización con avance, que ya no se queda pegada, y enlace para instalar sin navegador; Ajustes con Actualización arriba y menú a tu gusto; versión hasta abajo"
+ "codigo": 49,
+ "nombre": "2.38",
+ "archivo": "Alexia-2.38.apk",
+ "sha256": "24c0d0320d3875ce872b686b7da9dc9472874cf1585ebb859bbec4a0ee5175ab",
+ "cambios": "Lugares: primero los más cercanos, calificación en grande y botón Ir que lo manda al estéreo; eliges Waze o Google Maps una vez"
 }

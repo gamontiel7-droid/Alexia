@@ -75,7 +75,7 @@ public final class Buscador extends Piezas {
         marco.addView(rollo);
         l.addView(marco, new LinearLayout.LayoutParams(-1, 0, 1));
         pie = columna();
-        ir = boton("", new Runnable() { @Override public void run() { if (lugar != null) waze(lugar); } });
+        ir = boton("", new Runnable() { @Override public void run() { if (lugar != null) vamos(lugar); } });
         ir.setTextSize(21); ir.setTypeface(Typeface.DEFAULT_BOLD); ir.setMaxLines(2);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xFF1B8A4B); g.setCornerRadius(dp(16)); ir.setBackground(g);
         LinearLayout.LayoutParams pi = new LinearLayout.LayoutParams(-1, dp(66)); pi.topMargin = dp(8);
@@ -83,7 +83,10 @@ public final class Buscador extends Piezas {
         LinearLayout d = new LinearLayout(this);
         Button co = boton("Comentarios y fotos", new Runnable() { @Override public void run() { if (web != null && web.getUrl() != null) afuera(web.getUrl()); } }), in = boton("Investígalo", new Runnable() { @Override public void run() { if (lugar != null) investigar("Opiniones, precios aproximados, horario y qué recomiendan de " + lugar.nombre + " en la Ciudad de México y alrededores", true); } });
         for (Button x : new Button[]{co, in}) { x.setTextSize(16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1); p.setMargins(dp(2), dp(6), dp(2), 0); d.addView(x, p); }
+        con = boton("", new Runnable() { @Override public void run() { elegirMapa(null); } });
+        con.setTextSize(16); LinearLayout.LayoutParams pc = new LinearLayout.LayoutParams(-1, dp(48)); pc.topMargin = dp(6);
         pie.addView(d);
+        l.addView(con, pc);
         pie.setVisibility(View.GONE);
         l.addView(pie);
         pintar(null);
@@ -141,7 +144,8 @@ public final class Buscador extends Piezas {
             h.postDelayed(new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.preguntar(); else aviso("Alexia no encendió. Ábrela una vez."); } }, 1800);
         } else if (v.fingida) aviso("Alexia está desactivada. Actívala primero."); else v.preguntar();
     }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 5 && r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) hablar(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 5 && r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) hablar();
+        if (c == 6 && alTener != null) { Runnable x = alTener; alTener = null; donde(x); } }
 
     // ---------- Pantallas ----------
     private void pintarModo() {
@@ -149,6 +153,7 @@ public final class Buscador extends Piezas {
         rollo.setVisibility(modo == RESPUESTA ? View.VISIBLE : View.GONE);
         if (web != null) web.setVisibility(modo == RESPUESTA ? View.GONE : View.VISIBLE);
         if (modo != LUGARES) { lugar = null; pie.setVisibility(View.GONE); }
+        pintarCon();
     }
     private void ver(int m) {
         String t = campo.getText().toString().trim();
@@ -157,13 +162,41 @@ public final class Buscador extends Piezas {
         pintarModo();
         if (que.isEmpty()) { if (m != RESPUESTA) aviso("Primero escribe o di qué buscas"); modo = RESPUESTA; pintarModo(); return; }
         if (m == RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; if (esperando.isEmpty() && (u == null || !u.pregunta.equals(que))) investigar(que, false); return; }
-        String[] p = Datos.p(this).getString("ult_lugar", "").split(",");
-        String u = m == GOOGLE ? Lugar.google(que) : Lugar.cerca(que, p.length == 4 ? p[0] + "," + p[1] : "");
-        if (u.equals(enWeb) && web != null) return;
-        enWeb = u;
-        abrir(u, m == LUGARES);
-        if (m == LUGARES && p.length != 4) aviso("Sin permiso de ubicación, Google busca en tu zona aproximada");
+        if (m == GOOGLE) { cargar(Lugar.google(que), false); return; }
+        final String q = que;
+        donde(new Runnable() { @Override public void run() {
+            if (modo != LUGARES || !q.equals(que)) return;
+            if (punto.isEmpty()) aviso("Sin tu ubicación no puedo ordenar por cercanía. Prende la ubicación del teléfono.");
+            cargar(Lugar.cerca(q, punto), true);
+        } });
     }
+    private void cargar(String u, boolean mapa) { if (u.equals(enWeb) && web != null) return; enWeb = u; abrir(u, mapa); }
+
+    // ---------- Donde esta, de ahorita: si no, "lo mas cercano" saldria mal ----------
+    private String punto = "";
+    private long puntoHora = 0;
+    private void tomar(android.location.Location l) { if (l != null && l.getTime() > puntoHora) { puntoHora = l.getTime(); punto = String.format(java.util.Locale.US, "%.6f,%.6f", l.getLatitude(), l.getLongitude()); } }
+    private boolean fresco() { return !punto.isEmpty() && System.currentTimeMillis() - puntoHora < 60000; }
+    private void donde(final Runnable listo) {
+        String[] p = Datos.p(this).getString("ult_lugar", "").split(",");
+        if (p.length == 4) try { long t = Long.parseLong(p[3]); if (t > puntoHora) { puntoHora = t; punto = p[0] + "," + p[1]; } } catch (NumberFormatException e) { /* sin ultima */ }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { if (!pidioLugar) { pidioLugar = true; alTener = listo; requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 6); } else listo.run(); return; }
+        final android.location.LocationManager m = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+        final String[] de = {"gps", "network"};
+        for (String x : new String[]{"gps", "network", "passive"}) try { tomar(m.getLastKnownLocation(x)); } catch (RuntimeException e) { /* ese no esta */ }
+        if (fresco()) { listo.run(); return; }
+        final boolean[] ya = {false};
+        final android.location.LocationListener o = new android.location.LocationListener() {
+            @Override public void onLocationChanged(android.location.Location l) { tomar(l); if (!ya[0]) { ya[0] = true; m.removeUpdates(this); listo.run(); } }
+            @Override public void onStatusChanged(String s, int i, Bundle b) { }
+            @Override public void onProviderEnabled(String s) { }
+            @Override public void onProviderDisabled(String s) { }
+        };
+        for (String x : de) try { m.requestLocationUpdates(x, 0, 0, o, Looper.getMainLooper()); } catch (RuntimeException e) { /* apagado */ }
+        h.postDelayed(new Runnable() { @Override public void run() { if (!ya[0]) { ya[0] = true; m.removeUpdates(o); listo.run(); } } }, 5000);
+    }
+    private boolean pidioLugar;
+    private Runnable alTener;
 
     private void abrir(String u, boolean mapa) {
         if (web == null) {
@@ -180,7 +213,11 @@ public final class Buscador extends Piezas {
             s.setDisplayZoomControls(false);
             web.setWebViewClient(new WebViewClient() {
                 // Solo paginas: ninguna puede abrir otra app por su cuenta.
-                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String x = String.valueOf(r.getUrl().getScheme()); return !x.equals("https") && !x.equals("http"); }
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                    Lugar b = modo == LUGARES ? Lugar.boton(r.getUrl().toString()) : null;
+                    if (b != null) { vamos(b); return true; }
+                    if ("alexia.invalid".equals(r.getUrl().getHost())) return true;
+                    String x = String.valueOf(r.getUrl().getScheme()); return !x.equals("https") && !x.equals("http"); }
                 @Override public void doUpdateVisitedHistory(WebView v, String x, boolean r) { revisar(x); }
                 @Override public void onPageFinished(WebView v, String x) { if (modo == LUGARES) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=424'})()", null); revisar(x); }
             });
@@ -197,6 +234,26 @@ public final class Buscador extends Piezas {
         lugar = l;
         pie.setVisibility(l == null ? View.GONE : View.VISIBLE);
         if (l != null) ir.setText("Ir a " + l.nombre);
+    }
+    private Button con;
+    private void pintarCon() { con.setVisibility(modo == LUGARES ? View.VISIBLE : View.GONE); con.setText("Ir abre: " + (Datos.p(this).getInt("mapa", 0) == 1 ? "Google Maps" : "Waze") + "  ·  cambiar"); }
+    /** Se pregunta una sola vez; despues se cambia con el boton de abajo. */
+    private void elegirMapa(final Lugar l) {
+        new android.app.AlertDialog.Builder(this).setTitle("¿Con cuál quieres ir siempre?").setItems(new String[]{"Waze", "Google Maps"}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) {
+            Datos.p(Buscador.this).edit().putInt("mapa", k).putBoolean("mapa_elegido", true).apply();
+            pintarCon();
+            if (l != null) vamos(l);
+        } }).show();
+    }
+    /** Al estereo si esta conectado; si no, en este telefono. */
+    private void vamos(Lugar l) {
+        if (!Datos.p(this).getBoolean("mapa_elegido", false)) { elegirMapa(l); return; }
+        String[] a = l.punto.split(",");
+        String u = Mapas.enlace(Datos.p(this).getInt("mapa", 0) == 1, "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])});
+        Voz v = Voz.actual;
+        if (v != null && !v.fingida) { aviso(v.ir(u) ? "Va al estéreo: " + l.nombre : "Vamos a " + l.nombre); return; }
+        if (!Mapas.esGoogle(u)) { waze(l); return; }
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Mapas.paraAbrir(u))).setPackage(Mapas.MAPS)); } catch (RuntimeException e) { ir(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
     }
     private void waze(Lugar l) {
         Uri u = Uri.parse("https://waze.com/ul?ll=" + l.punto.replace(",", "%2C") + "&navigate=yes");
@@ -252,7 +309,7 @@ public final class Buscador extends Piezas {
         String t = Investigador.trabajando;
         if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); if (u.agotado) ver(GOOGLE); } }
         else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); }
-        if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ORDENAR, null); }
+        if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ordenar(punto, Lugar.porCalificacion(que)), null); }
         h.postDelayed(this, 700);
     } };
     @Override protected void onResume() { super.onResume(); visible = true; if (web != null) web.onResume(); h.removeCallbacks(vida); h.post(vida); }

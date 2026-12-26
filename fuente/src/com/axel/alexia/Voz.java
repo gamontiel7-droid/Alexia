@@ -1354,7 +1354,7 @@ public final class Voz extends Service implements Control.Dueno {
             } }, false);
         }
     }
-    private void verLugares(final String q) { decir("Va, " + q + " cerca de ti, primero los mejor calificados.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("lugares", q), "el buscador"); } }, false); }
+    private void verLugares(final String q) { decir("Va, " + q + " cerca de ti, primero "+(Lugar.porCalificacion(q)?"los mejor calificados.":"los más cercanos."), new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("lugares", q), "el buscador"); } }, false); }
 
     private void relleno(final String t, final int mio, long ms) {
         h.postDelayed(new Runnable() { @Override public void run() {
@@ -1886,6 +1886,8 @@ public final class Voz extends Service implements Control.Dueno {
         } catch (Exception e) { return null; }
     }
 
+    /** Desde el buscador. Verdadero: se fue al estereo. */
+    boolean ir(String enlace) { boolean e = enEstereo(); irA(enlace); return e; }
     /** enlace: el que arma Mapas o Destino. */
     private void irA(String enlace) {
         if (enEstereo()) { alEstereo(enlace); if (!enTelefono()) return; }

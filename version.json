@@ -1,7 +1,7 @@
 {
- "codigo": 61,
- "nombre": "2.50",
- "archivo": "Alexia-2.50.apk",
- "sha256": "063de6a0e98cecedc9410d1cdf9fc77e55c54bafdfd960cffc393273b23782d3",
- "cambios": "Estilo de voz mayordomo elegante, con trato formal"
+ "codigo": 62,
+ "nombre": "2.51",
+ "archivo": "Alexia-2.51.apk",
+ "sha256": "61494ea3f4219f9217120a564d61b65fbf2b7f7672c6d8b1f670c4fc316f3cb4",
+ "cambios": "Buscar abre la búsqueda y ya no pone canciones: solo pone música si dices pon, toca o hablas de música"
 }

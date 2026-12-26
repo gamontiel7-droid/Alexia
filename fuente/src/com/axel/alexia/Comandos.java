@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /** Convierte lo que dice Axel en una orden. No usa internet. */
 public final class Comandos {
-    public static final String PONER = "PONER", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
+    public static final String PONER = "PONER", BUSCAR = "BUSCAR", SIGUIENTE = "SIGUIENTE", ANTERIOR = "ANTERIOR", PAUSA = "PAUSA",
             SEGUIR = "SEGUIR", SUBE = "SUBE", BAJA = "BAJA", VOLUMEN = "VOLUMEN", WAZE = "WAZE", MAPS = "MAPS", MENU = "MENU", ABRIR = "ABRIR",
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
@@ -46,6 +46,11 @@ public final class Comandos {
 
     /** Cierra una platica seguida. */
     static boolean despide(String dicho) { return es(limpiar(dicho), "(ok |okay |bueno |no |ya |si |va |listo |sale )*(gracias|muchas gracias|eso es todo|seria todo|es todo|adios|bye|hasta luego|nos vemos|luego platicamos|luego hablamos|ya no|ya estuvo|terminamos|fin de la platica|termina la platica|ya terminamos|pon la musica|regresa la musica|que siga la musica)( gracias| alexa| alexia| por hoy)*"); }
+
+    /** Habla de musica con todas sus letras. */
+    static boolean musical(String t) { return limpiar(t).matches(".*\\b(musica|musical(?:es)?|cancion(?:es)?|rolas?|rolitas?|playlists?|disco|album|albumes|spotify|spotifai|espotifai|artista|cantante|genero|remix|dj)\\b.*"); }
+    /** Pidio que suene algo: solo asi se pone musica. */
+    static boolean pideMusica(String dicho) { return musical(dicho) || limpiar(dicho).matches(".*\\b(pon|pone|ponme|ponle|ponte|poner|pongas|toca|tocame|tocar|toques|reproduce|reproduceme|reproducir|escuchar|oir|echate|cambiale|cambia|otra|suena|suene)\\b.*"); }
 
     private static Orden telefono(String t) {
         String llama = "(?:llama|llamale|llamar|marca|marcale|marcar|hablale|comunicame|quiero llamar|necesito llamar|puedes llamar|haz(?:me)? una llamada|has una llamada|telefonea)(?: por telefono)?";
@@ -153,6 +158,13 @@ public final class Comandos {
 
         if (es(t, "(pon|ponme|quiero|busca|dame|toca)( mas| otras| unas)?( canciones| musica| rolas| algo)?( mas)? (asi|parecidas?|parecido|similar|similares|como esa|como esta|como esas|como estas|de ese estilo|del mismo genero|del mismo estilo|de esas|mas de estas|mas de esas)( a esta| a esa| a esa cancion| a esta cancion)?|mas (como esta|como esa|de estas|de esas)")) return new Orden(PARECIDAS, "");
 
+        // "Pon" es musica. "Busca" es buscar, menos si dice que es musica: "busca la cancion Querida".
+        if (es(t, "(abre |abreme |ve a |entra a |abrir )?(el |la |tu |una )?(busqueda|buscador|buscar|busca|busquedas)")) return new Orden(BUSCAR, "");
+        if (!musical(t)) {
+            v = saca(t, "(?:(?:quiero|necesito|puedes|ayudame a|vamos a|hay que|me puedes) )*(?:que )?(?:busca|buscar|buscame|buscarme|busques|me busques|encuentra|encuentrame|encontrar|googlea|googlear|busqueda de|haz una busqueda de|hazme una busqueda de)(?: (?:informacion|info))?(?: (?:sobre|acerca de|de|en google|en internet))* (.+)");
+            if (v == null) v = saca(t, "(?:dame|dime|quiero|necesito)(?: la| mas)? (?:informacion|info)(?: (?:sobre|acerca de|de|del))? (.+)");
+            if (v != null) return new Orden(BUSCAR, v);
+        }
         v = saca(t, "(?:abre |abreme |en )?(?:el )?(?:spotify|spotifai|espotifai)(?: y)? (?:pon|pone|ponme|toca|busca|reproduce)(?: (?:esta cancion|la cancion|la rola|canciones|musica|la musica|algo|el disco|el album|la lista|la playlist|una cancion|unas canciones|unas rolas|rolas))?(?: (?:de|del|que se llama|llamada))? (.+)");
         if (v == null) v = saca(t, "(?:pon|pone|ponme|toca|tocame|reproduce|reproduceme|quiero oir|quiero escuchar|escuchar|busca|buscame|echate|dame)(?: (?:esta cancion|la cancion|la rola|canciones|musica|la musica|algo|el disco|el album|la lista|la playlist|una cancion|unas canciones|unas rolas|rolas))?(?: (?:de|del|que se llama|llamada))? (.+)");
         if (v != null) {

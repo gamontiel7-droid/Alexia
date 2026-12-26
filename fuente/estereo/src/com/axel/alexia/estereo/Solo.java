@@ -248,6 +248,7 @@ final class Solo {
         else if (t.equals(Comandos.PAUSA)) { intento++; tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); }
         else if (t.equals(Comandos.SEGUIR)) seguir();
         else if (t.equals(Comandos.SUBE) || t.equals(Comandos.BAJA)) e.volumen(t.equals(Comandos.SUBE));
+        else if (t.equals(Comandos.BUSCAR)) e.aviso = "Para buscar en internet usa tu teléfono. Aquí di: pon, y la canción";
         else if (t.equals(Comandos.MENU)) e.menu();
         else if (t.equals(Comandos.CANCELAR)) e.aviso = "";
         else if (t.equals(Comandos.WAZE) || t.equals(Comandos.MAPS)) {

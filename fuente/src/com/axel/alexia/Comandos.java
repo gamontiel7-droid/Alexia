@@ -12,7 +12,7 @@ public final class Comandos {
             VIDEO = "VIDEO", DOCUMENTOS = "DOCUMENTOS", DJ_SI = "DJ_SI", DJ_NO = "DJ_NO", DJ_SPOTIFY = "DJ_SPOTIFY", REMIX = "REMIX",
             CANCELAR = "CANCELAR", QUE_SUENA = "QUE_SUENA", PARECIDAS = "PARECIDAS", HORA = "HORA", CHARLA = "CHARLA",
             GUSTA = "GUSTA", NO_GUSTA = "NO_GUSTA", MIS_GUSTOS = "MIS_GUSTOS", QUE_GUSTA = "QUE_GUSTA", OLVIDA = "OLVIDA",
-            LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", BUSCAME = "BUSCAME", ENCONTRADO = "ENCONTRADO", BUSCA_OTRO = "BUSCA_OTRO", PLATICA = "PLATICA", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
+            GRABA = "GRABA", FOTO = "FOTO", CAMARA = "CAMARA", MIRA = "MIRA", TRADUCE = "TRADUCE", LLAMAR = "LLAMAR", TRABAJO_SI = "TRABAJO_SI", TRABAJO_NO = "TRABAJO_NO", QUE_FALLO = "QUE_FALLO", BUSCAME = "BUSCAME", ENCONTRADO = "ENCONTRADO", BUSCA_OTRO = "BUSCA_OTRO", PLATICA = "PLATICA", EMERGENCIA = "EMERGENCIA", COLGAR = "COLGAR", CONTESTAR = "CONTESTAR", LLAMADAS = "LLAMADAS", LEER = "LEER", RESPONDER = "RESPONDER", MENSAJE = "MENSAJE";
 
     public static final class Orden {
         public final String tipo, valor;
@@ -82,6 +82,13 @@ public final class Comandos {
         if (es(t, "(ya )?(te (encontre|halle|vi|tengo)|estas aqui)( ya)?( gracias)?|ya aqui estas|aqui estas")) return new Orden(ENCONTRADO, "");
         Matcher bo = Pattern.compile("(?:donde (?:esta|quedo|deje|anda)|busca(?:me)?|encuentra(?:me)?|(?:haz|has|pon a) sonar|localiza(?:me)?|suena)(?: a)? (?:mi |el |al )(?:otro )?(?:telefono|celular|cel|movil)(?: (.+))?|(?:haz|has|pon a) sonar (?:a |mi |el |al )*(.+)").matcher(t);
         if (bo.matches()) return new Orden(BUSCA_OTRO, bo.group(1) != null ? bo.group(1) : bo.group(2));
+        if (es(t, "(empieza a |ponte a |puedes )?(graba|grabar|grabame|grabalo|grabe)( un| el)?( video| videito| clip)?( corto| rapido| ya| ahora| esto)?|(toma|tomame|haz|hazme) (un )?video")) return new Orden(GRABA, "");
+        if (es(t, "(toma|tomame|tomale|saca|sacame|haz|hazme)( una| la| otra)? (foto|fotografia|selfie)( .*)?")) return new Orden(FOTO, "");
+        if (es(t, "(abre|abreme|activa|prende|pon)( la| mi)? camara|camara")) return new Orden(CAMARA, "");
+        if (es(t, "(dime )?(que|quien|cual) (es|son) (esto|estos|estas|lo que (estoy viendo|ves|tengo enfrente))( que (ves|tengo|estoy|esta) .*| de aqui| de aca| en la foto| en la imagen)?|(mira|ve|checa|analiza|identifica|reconoce) (esto|esta imagen|esta foto|la imagen|la foto)|que (ves|estas viendo|hay aqui)|busca (esto|esta imagen|esta foto)( en google)?")) return new Orden(MIRA, "");
+        String tr = saca(t, "(?:(?:abre|abreme|activa|pon|ponme|prende|inicia|usa|quiero)(?: el| un| la)? ?)?(?:modo )?(?:traductor|traduccion)(?: (?:a|al|en|de|para))*(?: ([a-z]+))?");
+        if (tr == null) tr = saca(t, "(?:empieza a |ponte a |puedes )?(?:traduce|traduceme|traducir|traducirme)(?: esto| lo que (?:digan|diga|dice|dicen|oigas))?(?: (?:a|al|en|del) ([a-z]+))?");
+        if (tr != null) return new Orden(TRADUCE, tr);
         Orden tel = telefono(t);
         if (tel != null) return tel;
 

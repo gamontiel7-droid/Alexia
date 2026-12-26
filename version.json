@@ -1,7 +1,7 @@
 {
- "codigo": 31,
- "nombre": "2.20",
- "archivo": "Alexia-2.20.apk",
- "sha256": "64dea192cd876e1aeb714e5c959c7bc46bc05f4910f83a72cb39ccdde5e32253",
- "cambios": "Pantalla dividida con DJ y Remix, Alexia cambia de tamaño con la línea, y PIN para Llamadas en Ajustes > Seguridad > Contraseñas"
+ "codigo": 32,
+ "nombre": "2.21",
+ "archivo": "Alexia-2.21.apk",
+ "sha256": "4e91c6585ec19ffe71f83a25bb2afb8edd54bb33f14f16bd410c483a878fc721",
+ "cambios": "Cámara, traductor, qué es esto, depósitos de Mercado Pago, Alexia en lugar de Google y gastos que sí se guardan. Estéreo: reloj, kilómetros, tamaño guardado y direcciones siempre del lado de Waze"
 }

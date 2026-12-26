@@ -168,8 +168,9 @@ public final class Pantalla extends Piezas {
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
 
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
-        an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Actívalo cuando Productividad ya tenga el enlace con Alexia; antes de eso no se guarda nada.", 16, SUAVE));
+        an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Solo está guardado cuando oyes “Listo, quedó guardado”.", 16, SUAVE));
         an.addView(interruptor("Mandar a Productividad", "anotar", false));
+        notaUltima = texto("", 16, SUAVE); an.addView(notaUltima);
         final String[] dv = {"donde estaba", "Waze", "la pantalla de inicio", "ningún lado: ver Productividad"};
         final Button al = boton("", null);
         al.setText("Al guardar, regresar a " + dv[Datos.p(this).getInt("al_guardar", 0)]);
@@ -196,8 +197,10 @@ public final class Pantalla extends Piezas {
         ll.addView(texto("Di: “Alexa, llama a…” y el nombre. En el estéreo, toca Llamadas para ver tus contactos y el teclado.", 16, SUAVE));
         ll.addView(gira("llamada_por", new String[]{"Hablar con: el micrófono del teléfono", "Hablar con: el micrófono del estéreo"}), alto());
         ll.addView(texto("Con el micrófono del teléfono, la voz de la otra persona sale por el altavoz del teléfono. Android no deja separar las dos cosas.", 16, SUAVE));
-        ll.addView(texto("Para leer tus WhatsApp hace falta el complemento Alexia Mensajes. Nada se envía solo: queda escrito y tú tocas enviar.", 16, SUAVE));
+        ll.addView(texto("El complemento Alexia Mensajes sirve para leer tus WhatsApp y para avisarte de los depósitos de Mercado Pago. Nada se envía solo: queda escrito y tú tocas enviar.", 16, SUAVE));
         ll.addView(boton("Descargar Alexia Mensajes", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/gamontiel7-droid/Alexia/raw/main/Mensajes.apk"))); } }), alto());
+        ll.addView(interruptor("Avisar los depósitos de Mercado Pago", "mp", true));
+        ll.addView(interruptor("Decir también la cantidad", "mp_monto", false));
 
 
         LinearLayout pr = tarjeta(l, "Probar escribiendo");
@@ -259,6 +262,15 @@ public final class Pantalla extends Piezas {
         me.addView(boton("Poner o quitar el remix", new Runnable() { @Override public void run() {
             if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.orden("remix");
         } }), alto());
+
+        LinearLayout go = tarjeta(l, "Usar a Alexia en lugar de Google");
+        go.addView(texto("Deja apretado el botón de inicio, o desliza desde una esquina, y sale Alexia.\n1. Toca el botón de abajo.\n2. Entra a “App de asistente digital” y elige Alexia.\nNo borres la app Google: Alexia usa su servicio para entender tu voz.", 16, SUAVE));
+        go.addView(boton("Elegir a Alexia", new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)); } catch (RuntimeException x) { ir(new Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")); } } }), alto());
+
+        LinearLayout cm = tarjeta(l, "Cámara y traductor");
+        cm.addView(texto("Di: “Alexa, graba”, “toma una foto”, “qué es esto” o “abre el traductor”.\nTus fotos y videos se guardan junto a los de tu cámara. Google Fotos los sube solo a tu nube si tiene encendida la copia de seguridad.", 16, SUAVE));
+        cm.addView(boton("Revisar la copia en Google Fotos", new Runnable() { @Override public void run() { abrirApp("com.google.android.apps.photos", "Google Fotos"); } }), alto());
+        cm.addView(texto("En Google Fotos toca tu foto, y ahí “Copia de seguridad”.", 16, SUAVE));
 
         LinearLayout aj = tarjeta(l, "Otros ajustes");
         aj.addView(interruptor("Círculo flotante sobre otras apps", "flotante", true));
@@ -538,6 +550,13 @@ public final class Pantalla extends Piezas {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
     private void revisarEnlace() {
         Intent i = getIntent();
+        // Se abrio dejando apretado el boton de inicio, en lugar del asistente de Google.
+        if (i != null && (Intent.ACTION_ASSIST.equals(i.getAction()) || "android.intent.action.VOICE_COMMAND".equals(i.getAction()))) {
+            setIntent(new Intent());
+            verAjustes(false); escribir(false);
+            h.postDelayed(new Runnable() { @Override public void run() { if (visible) { if (Voz.actual == null) tocarCirculo(); else Voz.actual.activar(); } } }, 500);
+            return;
+        }
         Uri u = i == null ? null : i.getData();
         if (u == null || !"alexia-axel".equals(u.getScheme()) || !"voz".equals(u.getHost())) return;
         setIntent(new Intent());
@@ -717,7 +736,9 @@ public final class Pantalla extends Piezas {
     }
 
 
+    private TextView notaUltima;
     private final Runnable refresco = new Runnable() { @Override public void run() {
+        String nu = Datos.p(Pantalla.this).getString("nota_ultima", ""); if (!nu.isEmpty()) nu = "Lo último: " + nu; if (!nu.contentEquals(notaUltima.getText())) notaUltima.setText(nu);
         Voz v = Voz.actual;
         if (hoja.getVisibility() != View.VISIBLE && android.os.SystemClock.elapsedRealtime() > otroVecino) { otroVecino = android.os.SystemClock.elapsedRealtime() + 5000; Vecinos.buscar(Pantalla.this); }
         if (escribir.getVisibility() == View.VISIBLE) escribir.vuelta(v);

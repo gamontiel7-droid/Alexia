@@ -25,8 +25,13 @@ final class Anotar {
         else if (t.matches("^(gane|cobre|me pagaron|recibi) .+") || t.matches(ini + "\\b(ingresos?|ganancias?|propinas?)\\b.*")) a.tipo = "ingreso";
         else if (t.matches(ini + "\\b(compras|lista del super|lista de compras)\\b.*")) a.tipo = "compra";
         else if (t.matches(ini + "\\b(tareas?|pendientes?|recordatorios?)\\b.*")) a.tipo = "tarea";
+        else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?:que )?(?:me )?(gaste|pague|compre)\\b.*")) a.tipo = "gasto";
+        else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?:que )?(?:me )?(gane|cobre|pagaron|dieron|depositaron|recibi)\\b.*")) a.tipo = "ingreso";
+        // "Anota 200 de gasolina": trae cantidad pero no dijo si es gasto o ingreso.
+        else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?!que\\b).*") && !t.matches(".*\\b(a las?|al|mas|menos|por|entre|volumen|playlist|cancion|canciones|lista|minutos?|horas?|numero|telefono|gusta|gustan)\\b.*") && cantidad(crudo, t))
+            a.tipo = t.matches(".*\\b(gasolina|magna|premium|diesel|gas|comida|desayuno|almuerzo|cena|tacos?|tortas?|cafe|refrescos?|agua|estacionamiento|casetas?|peaje|lavado|llantas?|aceite|refacciones|taller|mecanico|renta|luz|internet|recarga|saldo|super|mandado|despensa|farmacia|medicinas?|ropa|zapatos|multa|verificacion|seguro|tenencia|propina para|colegiatura|escuela)\\b.*") ? "gasto" : t.matches(".*\\b(propinas?|viajes?|ventas?|vendi|sueldo|cliente|clientes)\\b.*") ? "ingreso" : "";
         else return null;
-        boolean dinero = a.tipo.equals("gasto") || a.tipo.equals("ingreso");
+        boolean dinero = a.tipo.isEmpty() || a.tipo.equals("gasto") || a.tipo.equals("ingreso");
         String c = t;
         if (dinero) {
             if (num.find()) {
@@ -61,7 +66,7 @@ final class Anotar {
         }
         c = " " + c + " ";
         c = c.replaceAll("^ (" + VERBO + "|gaste|me gaste|pague|gane|cobre|me pagaron|recibi) ", " ");
-        c = c.replaceAll("^ ?(que )?(gaste|pague|gane|cobre) ", " ");
+        c = c.replaceAll("^ ?(que )?(me )?(gaste|pague|gane|cobre|compre|pagaron|dieron|depositaron|recibi) ", " ");
         c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del )*(gastos?|ingresos?|ganancias?|compras|super|tareas?|pendientes?|recordatorios?) ", " ");
         if (dinero) c = c.replaceAll(" (pesos|varos|mxn|peso)(?= )", " ");
         String antes;
@@ -71,6 +76,22 @@ final class Anotar {
         if (a.concepto.length() > 120) a.concepto = a.concepto.substring(0, 120);
         return a;
     }
+
+    private static boolean cantidad(String crudo, String t) {
+        if (Pattern.compile("(^|\\s)\\d{1,7}([.,]\\d{1,2})?(\\s|$|[.,])").matcher(crudo).find()) return true;
+        for (String p : t.split(" ")) if (!p.equals("un") && !p.equals("y") && (p.equals("mil") || valor(p) > 0)) return true;
+        return false;
+    }
+    /** Gasto o ingreso, cuando se pregunto. */
+    static String cual(String dicho) {
+        String t = Comandos.limpiar(dicho);
+        return t.matches(".*\\b(gastos?|gaste|salio|pague|salida)\\b.*") ? "gasto" : t.matches(".*\\b(ingresos?|gane|entrada|entro|cobre|ganancia)\\b.*") ? "ingreso" : "";
+    }
+    /** Lo que Gemini entendio en sus palabras: "gasto 200 gasolina efectivo". La cantidad debe venir en lo que dijo Axel. */
+    static Anotar deGemini(String valor) { return valor.trim().toLowerCase(Locale.ROOT).matches("(gasto|ingreso|compras?|tarea)\\b.*") ? de("anota " + valor.trim().replaceFirst("(?i)^compra\\b", "compras")) : null; }
+    /** Dice que guardo algo. Solo se le cree a Productividad. */
+    static boolean presume(String s) { return Comandos.limpiar(s).matches(".*\\b(guarde|guardado|guardada|guardo|anote|anotado|anotada|anoto|registre|registrado|registrada|registro|apunte|apuntado|apuntada|agregue|agregado|agregada|ya quedo|queda)\\b.*"); }
+    static boolean suena(String s) { String t = Comandos.limpiar(s); return t.matches(".*\\b(guard|anot|apunt|registr|agreg|gast|pag|cobr|gan|ingres)\\w*.*") && cantidad(s.toLowerCase(Locale.ROOT), t); }
 
     private static double valor(String s) {
         if (s.equals("ciento")) return 100;
@@ -84,6 +105,7 @@ final class Anotar {
 
     /** Que falta para poder guardarlo; vacio si esta completo. */
     String falta() {
+        if (tipo.isEmpty()) return montoTexto() + " pesos" + (concepto.isEmpty() ? "" : " de " + concepto) + ". ¿Es gasto o ingreso?";
         if ((tipo.equals("gasto") || tipo.equals("ingreso")) && monto <= 0) return "¿De cuánto fue?";
         if (concepto.isEmpty()) return tipo.equals("gasto") ? "¿En qué fue?" : tipo.equals("ingreso") ? "" : "¿Qué anoto?";
         return "";

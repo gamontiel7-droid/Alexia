@@ -82,6 +82,7 @@ final class Mitad {
         cerrarPregunta();
         if (!seIntenta()) { poner(); return; }
         cerrarMenu();
+        acomodando = SystemClock.elapsedRealtime() + 25000; anchoAntes = -1;
         final int mio = ++intento;
         h.postDelayed(new Runnable() { @Override public void run() {
             try {
@@ -95,6 +96,7 @@ final class Mitad {
                 if (mio != intento) return;
                 if (!dividida()) { noSePudo(); return; }
                 e.alLado(e.ultima);
+                h.postDelayed(new Runnable() { @Override public void run() { acomodar(mio, 3); } }, 2600);
                 // Una app que no acepta media pantalla deshace la division.
                 h.postDelayed(new Runnable() { @Override public void run() { if (mio == intento && !dividida()) noSePudo(); } }, 3500);
             } }, 1800);
@@ -124,6 +126,36 @@ final class Mitad {
     }
     private int intento = 0; // si Axel la cierra o la agranda, ya no se revisa
     void cerrarTodo() { intento++; cerrarMenu(); }
+    private long partidaHasta = 0;
+    /** Alexia puede estar tapada en su mitad: se recuerda que hace poco estaba dividida. */
+    boolean siguePartida() { return SystemClock.elapsedRealtime() < partidaHasta; }
+    void vista() { if (dividida()) partidaHasta = SystemClock.elapsedRealtime() + 8000; }
+
+    // El tamaño que dejo Axel, para ponerlo igual la siguiente vez.
+    private long acomodando = 0;
+    private int anchoAntes = -1;
+    private long anchoHora = 0;
+    static boolean parecido(int a, int b, int total) { return Math.abs(a - b) <= total * .02f; }
+    /** La llama la pantalla seguido. Solo guarda cuando el lleva 2 segundos sin mover la linea. */
+    void tamano(int ancho) {
+        long t = SystemClock.elapsedRealtime();
+        if (!dividida() || ancho <= 0) { anchoAntes = -1; return; }
+        if (ancho != anchoAntes) { if (anchoAntes < 0 && t > acomodando) { acomodando = t + 25000; final int mio = intento; h.postDelayed(new Runnable() { @Override public void run() { acomodar(mio, 3); } }, 3000); } anchoAntes = ancho; anchoHora = t; return; }
+        if (t < acomodando || t - anchoHora < 2000) return;
+        int g = Enlazado.p(e).getInt("linea", 0);
+        if (!parecido(g, ancho, W)) Enlazado.p(e).edit().putInt("linea", ancho).apply();
+    }
+    private void acomodar(final int mio, final int veces) {
+        final Principal p = Principal.esta;
+        final int g = Enlazado.p(e).getInt("linea", 0);
+        if (mio != intento || p == null || !dividida()) return;
+        int a = p.ancho();
+        if (g <= 0 || veces == 0 || parecido(g, a, W) || !e.lineaLista()) { acomodando = SystemClock.elapsedRealtime() + 1500; return; }
+        int[] l = p.lugar();
+        int m = Math.round(5 * e.getResources().getDisplayMetrics().density); // la mitad del grueso de la linea
+        e.moverLinea(l[0] + a + m, l[0] + g + m, l[1] + p.alto() / 2);
+        h.postDelayed(new Runnable() { @Override public void run() { acomodar(mio, veces - 1); } }, 1900 + Math.abs(g - a) * 8);
+    }
     static boolean dividida() { Principal p = Principal.esta; return p != null && Build.VERSION.SDK_INT >= 24 && p.isInMultiWindowMode(); }
     private int version() { return Actualizador.actual(e); }
     private void noSePudo() {

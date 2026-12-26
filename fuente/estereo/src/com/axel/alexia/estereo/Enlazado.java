@@ -67,10 +67,50 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); medirKm(); }
         return START_STICKY;
     }
-    @Override public void onDestroy() { vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+
+    // ---------- Kilometros del dia ----------
+    private Kilometros km;
+    private String kmDia = "";
+    private double kmGuardado = 0;
+    private final android.location.LocationListener gps = new android.location.LocationListener() {
+        @Override public void onLocationChanged(android.location.Location l) {
+            diaNuevo();
+            if (l.hasAccuracy() && km.punto(l.getLatitude(), l.getLongitude(), l.getAccuracy(), l.hasSpeed() ? l.getSpeed() : -1, l.getElapsedRealtimeNanos() / 1000000) && km.metros - kmGuardado > 150) guardarKm();
+        }
+        @Override public void onStatusChanged(String p, int s, android.os.Bundle b) { }
+        @Override public void onProviderEnabled(String p) { }
+        @Override public void onProviderDisabled(String p) { }
+    };
+    private boolean midiendo;
+    boolean conGps() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+    /** Solo cuenta la distancia aqui; los lugares no se guardan ni se mandan. */
+    void medirKm() {
+        if (km == null) { km = new Kilometros(); kmDia = p(this).getString("km_dia", ""); kmGuardado = km.metros = p(this).getFloat("km", 0); }
+        diaNuevo();
+        if (midiendo || !conGps()) return;
+        try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 2000, 0, gps, Looper.getMainLooper()); midiendo = true; } catch (RuntimeException e) { /* sin GPS */ }
+    }
+    private void diaNuevo() { String d = Kilometros.dia(java.util.Calendar.getInstance()); if (!d.equals(kmDia)) { kmDia = d; km.metros = 0; guardarKm(); } }
+    private void guardarKm() { kmGuardado = km.metros; p(this).edit().putFloat("km", (float) km.metros).putString("km_dia", kmDia).apply(); }
+    String kilometros() { return !conGps() ? "km: toca para activar" : Kilometros.texto(km == null ? 0 : km.metros); }
+    void tocarKm(boolean cero) {
+        if (!conGps()) { Principal q = Principal.esta; if (q != null) q.requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 4); return; }
+        medirKm();
+        if (cero) { km.metros = 0; guardarKm(); aviso = "Kilómetros en cero"; } else aviso = "Kilómetros de hoy. Déjalo apretado para ponerlo en cero.";
+        final String a = aviso;
+        h.postDelayed(new Runnable() { @Override public void run() { if (aviso.equals(a)) aviso = ""; } }, 5000);
+    }
+
+    // ---------- Tamaño de la pantalla dividida ----------
+    /** El complemento Alexia Linea mueve la linea de en medio con un "dedo", porque Android no deja que una app la mueva. */
+    boolean lineaPuesta() { try { getPackageManager().getPackageInfo("com.axel.alexia.linea", 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException x) { return false; } }
+    boolean lineaLista() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return lineaPuesta() && s != null && s.contains("com.axel.alexia.linea/"); }
+    void moverLinea(int x1, int x2, int y) { sendBroadcast(new Intent().setClassName("com.axel.alexia.linea", "com.axel.alexia.linea.Orden").putExtra("x1", x1).putExtra("x2", x2).putExtra("y", y)); }
+
+    @Override public void onDestroy() { try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(gps); } catch (RuntimeException e) { /* no estaba */ } if (km != null) guardarKm(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -262,6 +302,7 @@ public final class Enlazado extends Service {
         if (i == null) i = getPackageManager().getLaunchIntentForPackage(Mapas.MAPS);
         if (i != null) try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)); } catch (RuntimeException e) { /* queda la que estaba */ }
     }
+    void tamano(int ancho) { mitad.vista(); mitad.tamano(ancho); }
     void agrandar() { mitad.agrandar(); }
     volatile boolean pin; // el telefono pide PIN para ver las llamadas
 
@@ -269,10 +310,19 @@ public final class Enlazado extends Service {
         if (Build.VERSION.SDK_INT >= 29 && !Principal.visible && !puede(this)) { aviso = "Toca “Dar permiso” para que los mapas se abran solos"; return false; }
         if (i.getPackage() != null || i.getComponent() != null) { String q = i.getPackage() != null ? i.getPackage() : i.getComponent().getPackageName(); if (q.equals(Mapas.WAZE) || q.equals(Mapas.MAPS) || q.equals(Mapas.SPOTIFY)) ultima = q; }
         boolean yo = i.getComponent() != null && i.getComponent().getPackageName().equals(getPackageName());
-        if (Mitad.dividida() && !yo) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT); // se abre en la otra mitad
-        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!Mitad.dividida() || yo) { startActivity(i); return true; }
+        // Siempre en la mitad de Waze. "Al lado" no sirve: es al lado de la ultima que se toco, y podia caer sobre Alexia.
+        android.os.Bundle b = android.app.ActivityOptions.makeBasic().toBundle();
+        if (Build.VERSION.SDK_INT >= 28) b.putInt("android.activity.windowingMode", 4); else b.putInt("android.activity.launchStackId", 1);
+        try { startActivity(i, b); } catch (SecurityException x) { startActivity(i); }
+        h.removeCallbacks(destapar);
+        h.postDelayed(destapar, 4000);
         return true;
     }
+
+    /** Si aun asi el mapa cayo sobre Alexia, ella regresa a su mitad. */
+    private final Runnable destapar = new Runnable() { @Override public void run() { if (!Principal.visible && mitad.siguePartida()) menu(); } };
 
     void navegar(String d) {
         String[] a = Mapas.leer(d);

@@ -1,0 +1,5 @@
+package com.axel.alexia;
+/** Ruido de motor con frases encima: debe cortar una por una. */
+public class PruebaTramos { public static void main(String[] a){ java.util.Random r=new java.util.Random(7); for(int ruido: new int[]{40,250,700}){ Tramos t=new Tramos(); int frases=0; StringBuilder d=new StringBuilder(); double[][] habla={{2,3.5},{5,5.12},{7,9},{11.5,27}}; for(int k=0;k<50*31;k++){ short[] b=new short[320]; double s=k*.02; boolean si=false; for(double[] h:habla) si|=s>=h[0]&&s<h[1]&&!(s-h[0]>1&&(s-h[0])%1.2<.16); for(int i=0;i<320;i++) b[i]=(short)(r.nextGaussian()*ruido+(si?6000*Math.sin((k*320+i)*.09)*(.6+.4*Math.sin(s*20)):0)); short[] f=t.oir(b); if(f!=null){frases++; d.append(String.format(" %.1fs",f.length/16000.0));} } System.out.println("ruido "+ruido+": "+frases+" tramos"+d); }
+ byte[] w=Tramos.wav(new short[16000]); System.out.println("wav "+w.length+" "+new String(w,0,4)+new String(w,8,4)+" derecho "+Camara_derecho(90,0,false)+" "+Camara_derecho(90,90,false)+" "+Camara_derecho(270,90,true)); }
+ static int Camara_derecho(int s,int g,boolean f){ return (s+(f?-g:g)+360)%360; } }

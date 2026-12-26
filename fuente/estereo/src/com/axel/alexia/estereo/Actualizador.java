@@ -79,10 +79,29 @@ public final class Actualizador extends BroadcastReceiver {
         buscar(c, true);
     }
 
-    static void instalar(final Context c) {
-        if (ocupado || !hay(c)) return;
+    /** El complemento chico que recuerda el tamaño de la pantalla dividida. */
+    static void linea(final Context c) {
+        if (ocupado) return;
+        if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) { todo(c); return; }
         ocupado = true;
+        decir("Descargando Alexia Línea…");
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                JSONObject j = new JSONObject(new String(bajar(BASE + "linea.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
+                ocupado = false;
+                instalar(app, "com.axel.alexia.linea", "Linea.apk", j.getString("sha256"));
+            } catch (Exception e) { ocupado = false; decir("No pude descargarla. Revisa tu internet e intenta otra vez."); }
+        } }).start();
+    }
+
+    static void instalar(Context c) {
+        if (ocupado || !hay(c)) return;
         decir("Descargando la versión " + nombre + "…");
+        instalar(c, c.getPackageName(), archivo, huella);
+    }
+    private static void instalar(final Context c, final String paquete, final String archivo, final String huella) {
+        ocupado = true;
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
@@ -92,7 +111,7 @@ public final class Actualizador extends BroadcastReceiver {
                 if (!s.toString().equalsIgnoreCase(huella)) { decir("La descarga no llegó completa. Intenta en 5 minutos."); ocupado = false; return; }
                 PackageInstaller pi = app.getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                p.setAppPackageName(app.getPackageName());
+                p.setAppPackageName(paquete);
                 p.setSize(b.length);
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 PackageInstaller.Session ses = pi.openSession(pi.createSession(p));
@@ -136,6 +155,7 @@ public final class Actualizador extends BroadcastReceiver {
                 catch (RuntimeException x) { decir("Android no abrió la instalación. Intenta otra vez."); }
             } });
         } else if (e == PackageInstaller.STATUS_FAILURE_ABORTED) decir("Cancelaste la actualización");
+        else if (e == PackageInstaller.STATUS_SUCCESS && "com.axel.alexia.linea".equals(i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME))) decir("Instalada. Toca otra vez “Recordar tamaño” para activarla.");
         else if (e != PackageInstaller.STATUS_SUCCESS) decir("No se instaló (" + e + "). Tu versión de antes sigue igual.");
     }
 }

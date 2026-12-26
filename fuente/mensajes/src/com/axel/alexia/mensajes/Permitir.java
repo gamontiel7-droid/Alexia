@@ -24,7 +24,7 @@ public final class Permitir extends Activity {
         setContentView(s);
         texto(l, "Alexia Mensajes", 28);
         estado = texto(l, "", 20);
-        texto(l, "Pasa tus WhatsApp a Alexia para que te los lea. Android da acceso a todos los avisos, pero esta app solo usa los de WhatsApp. No tiene internet y no guarda nada.", 17);
+        texto(l, "Pasa tus WhatsApp a Alexia para que te los lea, y le avisa cuando te llega un depósito de Mercado Pago. Android da acceso a todos los avisos, pero esta app solo usa esos dos. No tiene internet y no guarda nada.", 17);
         boton(l, "1. Dar permiso", new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         texto(l, "Busca Alexia Mensajes en la lista y actívala. Si Android dice “Ajuste restringido”, solo continúa si tú bajaste esta app: abre el paso 2, toca los tres puntos de arriba, “Permitir ajustes restringidos”, y regresa al paso 1.", 17);
         boton(l, "2. Datos de esta app", new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));

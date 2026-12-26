@@ -16,6 +16,8 @@ public final class Mensajes extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         Voz v = Voz.actual;
         if (v == null || v.pausada()) return;
+        String d = i.getStringExtra("deposito");
+        if (d != null) { if (d.matches("[0-9]{0,9}(\\.[0-9]{1,2})?")) v.deposito(d); return; }
         Uno u = new Uno();
         u.de = corto(i.getStringExtra("de"), 60); u.grupo = corto(i.getStringExtra("grupo"), 60); u.texto = corto(i.getStringExtra("texto"), 1500);
         u.app = "com.whatsapp.w4b".equals(i.getStringExtra("app")) ? "com.whatsapp.w4b" : "com.whatsapp";

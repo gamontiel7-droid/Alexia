@@ -22,6 +22,14 @@ final class Inicio extends FrameLayout {
     /** Teclado: las teclas van al reves para que queden vacias. */
     private static final float[][] TECLADO = {{3, 11, 45, 11, 45, 38, 3, 38}, {8, 16, 8, 21, 13, 21, 13, 16}, {17, 16, 17, 21, 22, 21, 22, 16}, {26, 16, 26, 21, 31, 21, 31, 16}, {35, 16, 35, 21, 40, 21, 40, 16},
             {8, 24, 8, 29, 13, 29, 13, 24}, {17, 24, 17, 29, 22, 29, 22, 24}, {26, 24, 26, 29, 31, 29, 31, 24}, {35, 24, 35, 29, 40, 29, 40, 24}, {14, 32, 14, 35, 34, 35, 34, 32}};
+    /** Camara con el lente vacio, y dos globos de dialogo. */
+    static final float[][] CAMARA = camara(), TRADUCTOR = {{3, 6, 29, 6, 29, 25, 16, 25, 9, 32, 9, 25, 3, 25}, {8, 11, 8, 14, 24, 14, 24, 11}, {8, 17, 8, 20, 19, 20, 19, 17}, {33, 16, 45, 16, 45, 35, 39, 35, 39, 42, 32, 35, 19, 35, 19, 29, 33, 29}};
+    private static float[][] camara() {
+        float[] l = new float[48], d = new float[40];
+        for (int i = 0; i < 24; i++) { double g = -i * Math.PI / 12; l[i * 2] = 24 + 9 * (float) Math.cos(g); l[i * 2 + 1] = 26 + 9 * (float) Math.sin(g); }
+        for (int i = 0; i < 20; i++) { double g = i * Math.PI / 10; d[i * 2] = 24 + 5 * (float) Math.cos(g); d[i * 2 + 1] = 26 + 5 * (float) Math.sin(g); }
+        return new float[][]{{4, 13, 14, 13, 18, 7, 30, 7, 34, 13, 44, 13, 44, 40, 4, 40}, l, d};
+    }
     private final Pantalla p;
     private int W, H;
     private float u;
@@ -73,6 +81,11 @@ final class Inicio extends FrameLayout {
         en(this, engrane, W - 62 * u, y0 + 10 * u, 50 * u, 50 * u);
         Simbolo te = new Simbolo(p, TECLADO); te.setBackground(fondo(VIDRIO)); te.setContentDescription("Escribirle a Alexia"); te.setOnClickListener(toque(new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.escribir(true); } }));
         en(this, te, W - 62 * u, y0 + 68 * u, 50 * u, 50 * u);
+        // En las esquinas que deja libres el circulo: camara arriba y traductor abajo.
+        Simbolo ca = new Simbolo(p, CAMARA); ca.setBackground(fondo(VIDRIO)); ca.setContentDescription("Cámara"); ca.setOnClickListener(toque(new Runnable() { @Override public void run() { Camara.pedido = Camara.NADA; p.ir(new Intent(p, Camara.class)); } }));
+        en(this, ca, 12 * u, y0 + 68 * u, 50 * u, 50 * u);
+        Simbolo tr = new Simbolo(p, TRADUCTOR); tr.setBackground(fondo(VIDRIO)); tr.setContentDescription("Traductor"); tr.setOnClickListener(toque(new Runnable() { @Override public void run() { Traductor.empezar = android.os.SystemClock.elapsedRealtime(); p.ir(new Intent(p, Traductor.class)); } }));
+        en(this, tr, 12 * u, cy + r * 1.24f - 50 * u, 50 * u, 50 * u);
         marca = new View(p); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(AMBAR); marca.setBackground(mg); marca.setVisibility(GONE);
         en(this, marca, W - 20 * u, y0 + 8 * u, 13 * u, 13 * u);
         float bajo = H - abajo();

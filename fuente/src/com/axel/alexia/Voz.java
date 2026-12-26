@@ -531,6 +531,14 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private boolean grabando;
+    /** La camara y el traductor usan el microfono: mientras, no espera su nombre. */
+    void prestarMicro(boolean si) {
+        if (cerrado) return;
+        if (si) { if (estado != ESPERA) cancelar(); grabando = true; pararOido(); }
+        else { grabando = false; if (estado != OYENDO) arrancarOido(); }
+    }
+    /** Que hacer al abrirse; lo pone solo Alexia, nunca otra app. */
+    private void abrirCamara(final int que, String t) { decir(t, new Runnable() { @Override public void run() { Camara.pedido = que; Camara.pedidoHora = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Camara.class), "la cámara"); } }, false); }
     /** Suelta el microfono mientras la pantalla graba un nombre; al terminar escucha el que quede elegido. */
     void grabarNombre(boolean si) {
         if (si) cancelar();
@@ -727,7 +735,10 @@ public final class Voz extends Service implements Control.Dueno {
             return;
         }
         if (rec != null) rec.destroy();
-        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        // Si Alexia es la asistente del telefono, Android puede quedarse sin servicio de voz elegido: se busca el de Google.
+        android.content.ComponentName cn = null;
+        if (intentos >= 2) for (ResolveInfo x : getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"), 0)) if (x.serviceInfo.packageName.startsWith("com.google.android") && (cn == null || x.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox"))) cn = new android.content.ComponentName(x.serviceInfo.packageName, x.serviceInfo.name);
+        rec = cn == null ? SpeechRecognizer.createSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this, cn);
         rec.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle b) { }
             @Override public void onBeginningOfSpeech() { }
@@ -897,6 +908,11 @@ public final class Voz extends Service implements Control.Dueno {
             tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
             h.postDelayed(tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS), 500);
         } });
+        else if (t.equals(Comandos.GRABA)) abrirCamara(Camara.GRABAR, "Grabo");
+        else if (t.equals(Comandos.FOTO)) abrirCamara(Camara.TOMAR, "Va la foto");
+        else if (t.equals(Comandos.CAMARA)) abrirCamara(Camara.NADA, "Abro la cámara");
+        else if (t.equals(Comandos.MIRA)) abrirCamara(Camara.MIRAR, "A ver");
+        else if (t.equals(Comandos.TRADUCE)) { final String id = Traductor.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().putString("tr_idioma", id).apply(); decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
         else if (t.equals(Comandos.PAUSA)) { callarMusica(); descansar(null); }
         else if (t.equals(Comandos.SEGUIR)) descansar(tecla(KeyEvent.KEYCODE_MEDIA_PLAY));
         else if (t.equals(Comandos.SUBE)) { volumen(1); descansar(null); }
@@ -1077,6 +1093,14 @@ public final class Voz extends Service implements Control.Dueno {
                     if (q.tipo.equals(Comandos.PONER) && web.conectado()) { decir("Va " + q.valor, poner(q.valor, true), false); return; }
                     aviso = r.error; decir(r.error, null, platica == 2); return;
                 }
+                if (r.accion.equals("anotar")) {
+                    Anotar n = Anotar.deGemini(r.valor);
+                    // La cantidad tiene que estar en lo que dijo; si no, se pregunta.
+                    if (n != null && n.monto > 0) { Anotar m = Anotar.de("anota gasto de " + texto); if (m == null || m.monto != n.monto) n.monto = -1; }
+                    if (n != null && anotar(texto, n, false)) return;
+                    decir("No lo guardé. Dime: anota gasto, la cantidad y en qué fue.", null, false); return;
+                }
+                if (Anotar.presume(r.decir) && Anotar.suena(texto)) { decir("Todavía no lo guardo. Dime: anota gasto, o anota ingreso, la cantidad y en qué fue.", null, true); return; }
                 Runnable a = null;
                 if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
                 else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -1381,6 +1405,7 @@ public final class Voz extends Service implements Control.Dueno {
                 if (r < 0) return false;
                 if (r == 1) h.post(new Runnable() { @Override public void run() {
                     contarle(Entregas.frase(e));
+                    ultimaNota((e.equals("error") ? "No se guardó: " : "Guardado ✔ ") + notaDe);
                     if (!e.equals("error") || !porMandar.isEmpty()) { siguienteNota(); if (!e.equals("error")) h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, 700); }
                 } });
                 return true;
@@ -1394,12 +1419,19 @@ public final class Voz extends Service implements Control.Dueno {
         else h.postDelayed(new Runnable() { @Override public void run() { contarle(m); } }, 1500);
     }
 
+    /** Lee en voz alta algo que se pidio en otra pantalla. */
+    void leer(String t) { mudo = false; contarle(t); }
+
     private Anotar porCompletar;
     private long porCompletarHora = 0;
 
-    private boolean anotar(String texto, Comandos.Orden o) {
-        Anotar n = Anotar.de(texto);
-        if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !o.tipo.equals(Comandos.CANCELAR)) {
+    private boolean anotar(String texto, Comandos.Orden o) { return anotar(texto, Anotar.de(texto), o.tipo.equals(Comandos.CANCELAR)); }
+    private boolean anotar(String texto, Anotar n, boolean cancela) {
+        if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !cancela && porCompletar.tipo.isEmpty() && !Anotar.cual(texto).isEmpty()) {
+            n = porCompletar;
+            n.tipo = Anotar.cual(texto);
+        }
+        else if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !cancela && !porCompletar.tipo.isEmpty()) {
             // Contesta lo que faltaba: "200 pesos", "gasolina"...
             Anotar r = Anotar.de("anota " + porCompletar.tipo + " de " + texto);
             n = porCompletar;
@@ -1420,15 +1452,33 @@ public final class Voz extends Service implements Control.Dueno {
         final Anotar a = n;
         final String dicho = texto;
         Runnable mandar = new Runnable() { @Override public void run() { mandarNota(a, dicho); } };
-        if (entregas.ocupada()) { porMandar.add(mandar); decir(a.resumen() + ". Lo mando en cuanto me conteste el anterior.", null, false); }
-        else decir(a.resumen() + ". Un momento.", mandar, false);
+        if (entregas.ocupada()) { porMandar.add(mandar); decir("Voy a guardar: " + a.resumen() + ". Primero termino el anterior.", null, false); }
+        else decir("Voy a guardar: " + a.resumen() + ".", mandar, false);
         return true;
+    }
+
+    // ---------- Depositos de Mercado Pago ----------
+    private long depositoHora = 0;
+    void deposito(String monto) {
+        if (!Datos.p(this).getBoolean("mp", true) || SystemClock.elapsedRealtime() - depositoHora < 4000) return; // a veces llega dos veces
+        depositoHora = SystemClock.elapsedRealtime();
+        contarle(Deposito.frase(Datos.p(this).getBoolean("mp_monto", false) ? monto : ""));
     }
 
     private final Entregas entregas = new Entregas();
     private final java.util.ArrayDeque<Runnable> porMandar = new java.util.ArrayDeque<Runnable>();
 
-    private void mandarNota(Anotar a, String dicho) {
+    private void ultimaNota(String s) { Datos.p(this).edit().putString("nota_ultima", s + " · " + android.text.format.DateFormat.format("HH:mm", new java.util.Date())).apply(); }
+    private int bloqueado = 0;
+
+    private void mandarNota(final Anotar a, final String dicho) {
+        // Con el telefono bloqueado Chrome no llega a guardar: se espera a que lo desbloquees.
+        if (!cerrado && !Pantalla.visible && ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked() && bloqueado < 200) {
+            if (bloqueado++ == 0) { ultimaNota("Esperando que desbloquees: " + a.resumen()); contarle("Desbloquea tu teléfono y lo guardo."); }
+            h.postDelayed(new Runnable() { @Override public void run() { mandarNota(a, dicho); } }, 3000);
+            return;
+        }
+        bloqueado = 0;
         if (entregas.ocupada()) { final Anotar b = a; final String d = dicho; porMandar.add(new Runnable() { @Override public void run() { mandarNota(b, d); } }); return; }
         final String id = Datos.azar();
         try {
@@ -1438,17 +1488,20 @@ public final class Voz extends Service implements Control.Dueno {
             String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
             if (!volviendo) desdeAlexia = Pantalla.visible;
             volviendo = true;
-            if (!lanzar(verProductividad("/#alexia=" + b), "Productividad")) { avisar("No lo mandé: " + aviso); volviendo = false; siguienteNota(); return; }
+            ultimaNota("Sin confirmar: " + a.resumen());
+            notaDe = a.resumen();
+            if (!lanzar(verProductividad("/#alexia=" + b), "Productividad")) { avisar("No se guardó. " + aviso); volviendo = false; siguienteNota(); return; }
             entregas.mandada(id);
             h.postDelayed(new Runnable() { @Override public void run() {
                 if (!entregas.vencio(id)) return;
                 volviendo = false;
-                contarle("No pude confirmar, revisa Productividad");
+                contarle("Ojo, no quedó confirmado. Revisa Productividad: si pregunta, toca Permitir.");
                 if (!porMandar.isEmpty()) siguienteNota(); // si no hay otra, deja Productividad a la vista
             } }, Entregas.ESPERA);
-        } catch (Exception e) { avisar("No lo mandé a Productividad. Intenta otra vez."); siguienteNota(); }
+        } catch (Exception e) { avisar("No se guardó en Productividad. Intenta otra vez."); siguienteNota(); }
     }
 
+    private String notaDe = "";
     private boolean volviendo, desdeAlexia;
 
     /** Productividad instalada como app (usa la misma sesion de Chrome). Si no esta instalada, se abre en Chrome. */

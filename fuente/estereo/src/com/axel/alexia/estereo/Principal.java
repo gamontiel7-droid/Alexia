@@ -71,6 +71,9 @@ public final class Principal extends Activity {
     @Override protected void onStart() { super.onStart(); visible = true; esta = this; vista = ""; h.removeCallbacks(refresco); h.post(refresco); }
     @Override protected void onStop() { super.onStop(); if (esta == this) { visible = false; esta = null; } h.removeCallbacks(refresco); }
     private Corta corta;
+    int ancho() { return raiz.getWidth(); }
+    int alto() { return raiz.getHeight(); }
+    int[] lugar() { int[] l = new int[2]; raiz.getLocationOnScreen(l); return l; }
     private int divAntes = -1;
     /** Dividida, el estereo siempre muestra su barra de la hora: hay que dejarle su lugar. */
     private void barraDeArriba() {
@@ -107,6 +110,7 @@ public final class Principal extends Activity {
     private final Runnable refresco = new Runnable() { @Override public void run() {
         luz(); barraDeArriba();
         Enlazado e = Enlazado.actual;
+        if (e != null) e.tamano(raiz.getWidth());
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
@@ -213,6 +217,12 @@ public final class Principal extends Activity {
             lz[0].setText(LUZ[k]);
         } });
         b.addView(lz[0], fila());
+        final boolean li = e.lineaLista();
+        b.addView(boton(li ? "✔ Recuerda el tamaño" : "Recordar tamaño dividido", NORMAL, TEXTO, 18, new Runnable() { @Override public void run() {
+            if (e.lineaLista()) { e.aviso = "Listo: usa el último tamaño que dejes"; return; }
+            if (!e.lineaPuesta()) { Actualizador.linea(Principal.this); return; }
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); e.aviso = "Busca Alexia Línea y actívala"; } catch (RuntimeException x) { e.aviso = "Este estéreo no abrió Accesibilidad"; }
+        } }), fila());
         b.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { e.aviso = "Este estéreo no abrió el WiFi"; } } }), fila());
         b.addView(boton("Regresar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.regresar(); } }), fila());
         TextView dv = texto(Mitad.diagnostico(), 14, SUAVE); dv.setGravity(Gravity.CENTER); b.addView(dv);
@@ -224,6 +234,7 @@ public final class Principal extends Activity {
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
         Enlazado e = Enlazado.actual;
+        if (c == 4 && e != null) { e.medirKm(); if (!e.conGps()) e.aviso = "Sin ese permiso no puedo medir los kilómetros"; return; }
         if (c != 3 || e == null) return;
         if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) e.orden("hablar"); else e.aviso = "Sin el micrófono no puedo escucharte";
     }

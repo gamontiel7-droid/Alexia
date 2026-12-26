@@ -1,7 +1,7 @@
 {
- "codigo": 15,
- "nombre": "3.2",
- "archivo": "Estereo-3.2.apk",
- "sha256": "8a75d0dbe9842049fdc7921ddc546bb6568f8279c50af2944005cadc0de8c355",
- "cambios": "Pantalla dividida con DJ y Remix, Alexia cambia de tamaño con la línea, y PIN para Llamadas en Ajustes > Seguridad > Contraseñas"
+ "codigo": 16,
+ "nombre": "3.3",
+ "archivo": "Estereo-3.3.apk",
+ "sha256": "1e4dd1457dbd7223ade5e48ff87439ba35dcd8c2d0b71d519aab3a43d0876b28",
+ "cambios": "Cámara, traductor, qué es esto, depósitos de Mercado Pago, Alexia en lugar de Google y gastos que sí se guardan. Estéreo: reloj, kilómetros, tamaño guardado y direcciones siempre del lado de Waze"
 }

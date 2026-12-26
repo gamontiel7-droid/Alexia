@@ -28,8 +28,9 @@ final class Gemini {
         + "Si el contexto dice platica seguida, es una conversacion: sigue el hilo, contesta como persona y no cierres siempre con una pregunta. Si lo que oiste claramente es platica con otra persona y no contigo, deja decir vacio y accion nada. "
         + "Cuando pida musica propones canciones reales y las pones. "
         + "Si no estas seguro de un dato, no lo digas. Nunca digas la palabra Alexa. No hables de Uber ni inDrive. "
-        + "Contesta SOLO un JSON con: decir (texto), accion (una de: poner, siguiente, pausa, seguir, nada), "
-        + "valor (para poner: artista o genero en pocas palabras), "
+        + "Tu NO puedes guardar ni anotar nada por tu cuenta: nunca digas que ya guardaste, anotaste o registraste algo. Si te da un gasto, ingreso, compra o tarea para guardar, usa accion anotar con decir vacio. "
+        + "Contesta SOLO un JSON con: decir (texto), accion (una de: poner, siguiente, pausa, seguir, anotar, nada), "
+        + "valor (para poner: artista o genero en pocas palabras; para anotar: gasto, ingreso, compra o tarea, luego la cantidad tal como la dijo, en que fue y como pago; si no dijo la cantidad no la inventes), "
         + "canciones (para poner: bloque de 8 canciones reales y conocidas del estilo pedido, cada una como \"Titulo - Artista\", variadas y sin repetir las anteriores; "
         + "en modo remix son 10, sin platicar entre ellas, ordenadas para mezclarse como en una fiesta: ritmo y energia parecidos entre una y la siguiente, subiendo poco a poco; "
         + "si pidio una cancion exacta, esa va primero y las demas son parecidas), esperar (true solo si haces una pregunta y necesitas su respuesta). "
@@ -105,6 +106,43 @@ final class Gemini {
             r.error = "Algo falló al contestar (" + e.getClass().getSimpleName() + ").";
         }
         return r;
+    }
+
+    /** Una pregunta suelta con imagen o sonido; no entra a la platica. Devuelve {respuesta, error}. */
+    static String[] suelto(String llave, String pide, String tipo, byte[] datos, boolean json) {
+        String error = "No pude contestar.";
+        try {
+            JSONArray partes = new JSONArray();
+            if (datos != null) partes.put(new JSONObject().put("inline_data", new JSONObject().put("mime_type", tipo).put("data", android.util.Base64.encodeToString(datos, android.util.Base64.NO_WRAP))));
+            partes.put(new JSONObject().put("text", pide));
+            JSONObject cuerpo = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", partes)));
+            if (json) cuerpo.put("generationConfig", new JSONObject().put("responseMimeType", "application/json").put("temperature", 0));
+            byte[] b = cuerpo.toString().getBytes("UTF-8");
+            for (String m : MODELOS) {
+                HttpURLConnection c = (HttpURLConnection) new URL(BASE + m + ":generateContent").openConnection();
+                try {
+                    c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(25000); c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    c.setRequestProperty("x-goog-api-key", llave);
+                    c.getOutputStream().write(b);
+                    int cod = c.getResponseCode();
+                    if (cod != 200) {
+                        InputStream er = c.getErrorStream();
+                        String x = er == null ? "" : todo(er);
+                        if (cod == 401 || cod == 403 || x.contains("API_KEY_INVALID") || x.contains("API key")) return new String[]{"", "Gemini no aceptó la llave. Revísala en Ajustes, Plática y DJ."};
+                        error = cod == 429 ? "Se acabaron las preguntas gratis de Gemini por ahora. Intenta en un rato." : cod >= 500 ? SATURADO : "Gemini no contestó. Código " + cod + ".";
+                        continue;
+                    }
+                    JSONArray p = new JSONObject(todo(c.getInputStream())).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+                    StringBuilder s = new StringBuilder();
+                    for (int i = 0; i < p.length(); i++) if (!p.getJSONObject(i).optBoolean("thought")) s.append(p.getJSONObject(i).optString("text"));
+                    if (s.length() > 0) return new String[]{s.toString().trim(), ""};
+                } catch (java.net.UnknownHostException e) { return new String[]{"", "No tengo internet para contestarte."};
+                } catch (java.net.SocketTimeoutException e) { error = "Gemini tardó demasiado en contestar.";
+                } finally { c.disconnect(); }
+            }
+        } catch (Exception e) { error = "Algo falló al contestar (" + e.getClass().getSimpleName() + ")."; }
+        return new String[]{"", error};
     }
 
     private static String corto(String s) { return s.length() > 1300 ? s.substring(0, 1300) : s; }

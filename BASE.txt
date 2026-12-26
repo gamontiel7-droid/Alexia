@@ -1,0 +1,4 @@
+Bases que ya funcionaban (confirmadas por Axel). Para regresar: herramientas/volver.sh telefono|estereo COMMIT
+telefono 2.34  c6d4119
+estereo  3.10  5845529
+Reglas: un cambio a la vez; correr probar.sh antes de publicar; si algo falla en el aparato, se vuelve a la base y desde ahi se arregla.

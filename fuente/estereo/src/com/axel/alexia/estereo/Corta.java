@@ -58,10 +58,15 @@ final class Corta {
         if (lado == null) { // dividida de verdad: solo estos tres
             float t = W - 36 * u;
             en(f, b, 10 * u, 8 * u, t * .48f, 48 * u);
-            dj = boton("DJ", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("dj"); } });
+            final boolean sin = e.fase == Enlazado.SOLO;
+            dj = boton(sin ? "Géneros" : "DJ", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("dj"); } });
             en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
-            remix = boton("Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
+            remix = boton(sin ? "Buscar" : "Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
             en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
+            if (sin) { dj.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); dj.setPadding(0, 0, 0, 0); }
+            punto = new View(c);
+            GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(Senal.color(Senal.estado)); g.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF); punto.setBackground(g);
+            en(f, punto, W - 34 * u, 68 * u, 22 * u, 22 * u);
             // Platica en vivo: circulo chico a la izquierda, morado mientras esta prendida.
             vivo = boton("En\nvivo", new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige tu teléfono en pantalla completa"; } });
             vivo.setSingleLine(false); vivo.setMaxLines(2); vivo.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); vivo.setIncludeFontPadding(false); vivo.setContentDescription("Platicar en vivo");
@@ -127,7 +132,13 @@ final class Corta {
     /** Lo mas grande que quepa entre el boton de arriba y la cancion, sin tocar orillas. Crece y se achica con el ancho. */
     static float radio(int W, int H, boolean extra) { float u = medida(W, H, extra); return Math.min(W * .31f, (H - (extra ? 290 : 190) * u) / 2) / 1.24f; }
 
+    private View punto;
+    private int puntoAntes = -1;
     void vuelta() {
+        if (punto != null) {
+            Senal.medir(Solo.hayRed(c), android.os.SystemClock.elapsedRealtime());
+            if (Senal.estado != puntoAntes) { puntoAntes = Senal.estado; ((GradientDrawable) punto.getBackground()).setColor(Senal.color(puntoAntes)); punto.setContentDescription(Senal.nombre(puntoAntes)); }
+        }
         pausa.musica(e.sonando());
         if (hora != null) {
             String t = Principal.hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(c)), k = e.velocidad();
@@ -140,7 +151,7 @@ final class Corta {
         if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }
         if (remix != null && rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO, u)); }
         orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
-        String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion;
+        String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion.isEmpty() && e.fase == Enlazado.SOLO ? Principal.linea() : e.cancion;
         if (!t.contentEquals(letrero.getText())) letrero.setText(t);
     }
     static View.OnClickListener toque(final Runnable r) { return new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } }; }

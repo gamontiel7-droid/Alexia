@@ -227,7 +227,7 @@ public final class Enlazado extends Service {
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
                 sinSenal = true;
-                if (++cortes >= 4) { if (mia == vuelta) { fase = BUSCANDO; trabajar(mia, t.id); } return; }
+                if (++cortes >= 4) { if (mia == vuelta) { usarSolo(false); final String se = "Se fue tu teléfono. Sigo aquí sola y lo busco."; aviso = se; h.postDelayed(new Runnable() { @Override public void run() { if (aviso.equals(se)) aviso = ""; } }, 8000); trabajar(mia, t.id); } return; }
                 try { Thread.sleep(1500); } catch (InterruptedException x) { return; }
             }
         }
@@ -438,7 +438,11 @@ public final class Enlazado extends Service {
         } }); } catch (RuntimeException e) { /* cerrando */ }
     }
 
+    /** Se hace en este estereo aunque no haya telefono. */
+    void aqui(final String o) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); }
+    static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
+        if (sinSenal && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;

@@ -1,6 +1,0 @@
-package com.axel.alexia.estereo;
-/** Viaje simulado con error de GPS, paradas y un brinco. */
-public class PruebaKm { public static void main(String[] a){ java.util.Random r=new java.util.Random(3); double g=111195; 
- for(int err: new int[]{3,8}){ Kilometros k=new Kilometros(); double x=0; long t=0; for(int i=0;i<1800;i++){ t+=2000; double v=i%300<200?11:0; x+=v*2; k.punto(19.4+(x+r.nextGaussian()*err)/g,-99.1+r.nextGaussian()*err/g/.943,err*1.5f,(float)Math.max(0,v+r.nextGaussian()*.25),t);} System.out.printf("error %d m: real %.1f km, medido %s%n",err,x/1000,Kilometros.texto(k.metros)); }
- Kilometros k=new Kilometros(); for(int i=0;i<1800;i++) k.punto(19.4+r.nextGaussian()*5/g,-99.1+r.nextGaussian()*5/g,8,(float)Math.abs(r.nextGaussian()*.25),i*2000L); System.out.println("una hora parado: "+Kilometros.texto(k.metros)); double m=k.metros; k.punto(20.4,-99.1,5,-1,3602000L); System.out.println("brinco de 100 km ignorado: "+(k.metros==m));
- java.util.Calendar c=java.util.Calendar.getInstance(); c.set(2026,11,26,1,30); String d=Kilometros.dia(c); c.set(2026,11,25,20,0); System.out.println("la 1:30 am es del mismo dia: "+d.equals(Kilometros.dia(c))); } }

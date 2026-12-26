@@ -115,6 +115,9 @@ final class Inicio extends FrameLayout {
         String[] n = {"Anterior", "Pausa", "Siguiente"}, o = {"anterior", "pausa", "siguiente"};
         float an = 110 * u, x0 = mx - (3 * an + 2 * 12 * u) / 2;
         for (int i = 0; i < 3; i++) { final String q = o[i]; Simbolo z = new Simbolo(p, s[i]); z.setBackground(fondo(VIDRIO)); z.setContentDescription(n[i]); if (i == 1) pausa = z; z.setOnClickListener(toque(new Runnable() { @Override public void run() { p.orden(q); } })); en(this, z, x0 + i * (an + 12 * u), fila, an, 58 * u); }
+        // Version instalada, muy chica, hasta abajo.
+        TextView ve = letra(11, 0xFFB6C5DE); ve.setText("v" + Actualizador.version(p)); ve.setSingleLine(true); ve.setIncludeFontPadding(false);
+        en(this, ve, 0, bajo - 15 * u, W, 14 * u);
         // Se despliega hacia abajo al tocar la hora.
         cajon = new FrameLayout(p);
         cajon.setClickable(true);

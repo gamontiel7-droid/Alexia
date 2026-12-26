@@ -1,7 +1,7 @@
 {
- "codigo": 24,
- "nombre": "3.11",
- "archivo": "Estereo-3.11.apk",
- "sha256": "9b993a7dc88acdf92531214100b043f1de522004345dcd82fd7a3ca84103c8af",
- "cambios": "Estéreo: la pantalla dividida se intenta otra vez y Alexia vuelve a la izquierda"
+ "codigo": 25,
+ "nombre": "3.12",
+ "archivo": "Estereo-3.12.apk",
+ "sha256": "927732a7a60cf4ef9704eb802f5da28c497970777d06ed1a3acbc65da24c1d39",
+ "cambios": "Actualización con avance, que ya no se queda pegada, y enlace para instalar sin navegador; Ajustes con Actualización arriba y menú a tu gusto; versión hasta abajo"
 }

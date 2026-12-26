@@ -1,7 +1,7 @@
 {
- "codigo": 47,
- "nombre": "2.36",
- "archivo": "Alexia-2.36.apk",
- "sha256": "369c51d86cb8cf9379b2f342d52a8b15a45c2a0630ab04eeba4cfff7b319cc4f",
- "cambios": "Estéreo: la pantalla dividida se intenta otra vez y Alexia vuelve a la izquierda"
+ "codigo": 48,
+ "nombre": "2.37",
+ "archivo": "Alexia-2.37.apk",
+ "sha256": "bb635be486cc3b6c4c33e496b920db0cbbef3520ae31fad014845b659de76e28",
+ "cambios": "Actualización con avance, que ya no se queda pegada, y enlace para instalar sin navegador; Ajustes con Actualización arriba y menú a tu gusto; versión hasta abajo"
 }

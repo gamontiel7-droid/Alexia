@@ -37,7 +37,7 @@ final class Solo {
         f.addAction("com.spotify.music.metadatachanged");
         e.registerReceiver(suena, f);
     }
-    void cerrar() { callar(); try { e.unregisterReceiver(suena); } catch (RuntimeException x) { /* no estaba */ } }
+    void cerrar() { callar(); soltar.run(); try { e.unregisterReceiver(suena); } catch (RuntimeException x) { /* no estaba */ } }
 
     private final BroadcastReceiver suena = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         String p = i.getStringExtra("track"), a = i.getStringExtra("artist");
@@ -55,8 +55,12 @@ final class Solo {
         else if (o.equals("cancelar")) { callar(); e.aviso = ""; }
         else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
         else if (o.equals("siguiente")) tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
-        else if (o.equals("pausa")) { if (((AudioManager) e.getSystemService(Context.AUDIO_SERVICE)).isMusicActive()) tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); else seguir(); }
-        else if (o.equals("remix") || o.equals("dj")) e.aviso = "DJ y Remix necesitan tu teléfono con Alexia";
+        else if (o.equals("pausa")) { intento++; if (sonando()) tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); else seguir(); }
+        else if (o.equals("remix")) Principal.panel = "musicateclado";
+        else if (o.equals("dj")) Principal.panel = "musica";
+        else if (o.equals("seguir")) seguir();
+        else if (o.equals("descargadas")) descargadas();
+        else if (o.startsWith("poner:")) poner(o.substring(6));
     }
 
     private void tecla(int k) {
@@ -66,37 +70,75 @@ final class Solo {
         m.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, k, 0));
     }
 
-    /** Sigue con lo ultimo. Si Spotify estaba cerrado lo abre: sin internet, en tus canciones guardadas, donde suenan las descargadas. */
-    private void seguir() {
+    // ---------- Darle play a Spotify ----------
+
+    private int intento = 0;
+    private android.media.browse.MediaBrowser puente;
+    private final Runnable soltar = new Runnable() { @Override public void run() { if (puente != null) { try { puente.disconnect(); } catch (RuntimeException x) { /* ya */ } puente = null; } } };
+    /** El play va derecho a Spotify. El general de Android le cae a la ultima app que sono, que en un estereo suele ser el radio. */
+    private void playSpotify() {
+        h.removeCallbacks(soltar);
+        try {
+            java.util.List<android.content.pm.ResolveInfo> l = e.getPackageManager().queryIntentServices(new Intent("android.media.browse.MediaBrowserService").setPackage(Mapas.SPOTIFY), 0);
+            if (!l.isEmpty() && puente == null) {
+                puente = new android.media.browse.MediaBrowser(e, new android.content.ComponentName(Mapas.SPOTIFY, l.get(0).serviceInfo.name), new android.media.browse.MediaBrowser.ConnectionCallback(), null);
+                puente.connect();
+            }
+        } catch (RuntimeException x) { puente = null; }
+        h.postDelayed(soltar, 20000);
+        try {
+            for (android.content.pm.ResolveInfo x : e.getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(Mapas.SPOTIFY), 0)) {
+                android.content.ComponentName c = new android.content.ComponentName(Mapas.SPOTIFY, x.activityInfo.name);
+                for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP})
+                    e.sendOrderedBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(c).addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PLAY)), null);
+                return;
+            }
+        } catch (RuntimeException x) { /* se usa el general */ }
         tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
+    }
+    private boolean instalado() { return e.getPackageManager().getLaunchIntentForPackage(Mapas.SPOTIFY) != null; }
+    /** Sigue con lo ultimo, sin abrir Spotify si se puede. Si en 4 segundos no suena, lo abre, le da play y regresa. */
+    private void seguir() {
+        if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; }
+        final int yo = ++intento;
+        e.aviso = "Poniendo tu música…";
+        playSpotify();
         h.postDelayed(new Runnable() { @Override public void run() {
-            if (sonando()) return;
+            if (yo != intento) return;
+            if (sonando()) { e.aviso = ""; return; }
             if (hayRed(e)) e.abrir(Mapas.SPOTIFY, "Spotify"); else guardadas();
-            h.postDelayed(new Runnable() { @Override public void run() { if (!sonando()) tecla(KeyEvent.KEYCODE_MEDIA_PLAY); regresar(); } }, 5000);
-        } }, 1800);
+            insistir(yo, 4);
+        } }, 4000);
+    }
+    /** Este estereo es lento para abrir Spotify: le da play cada 3 segundos hasta que suene, y entonces regresa. */
+    private void insistir(final int yo, final int faltan) {
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (yo != intento) return;
+            if (sonando()) { e.aviso = ""; e.menu(); return; }
+            if (faltan == 0) { e.aviso = hayRed(e) ? "Spotify no arrancó. Elige algo ahí una vez y ya queda." : "No encontré canciones descargadas. Descárgalas en el Spotify de este estéreo."; return; }
+            playSpotify();
+            insistir(yo, faltan - 1);
+        } }, 3000);
     }
     private boolean sonando() { return ((AudioManager) e.getSystemService(Context.AUDIO_SERVICE)).isMusicActive(); }
     private void guardadas() {
         try { e.lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:collection:tracks")).setPackage(Mapas.SPOTIFY)); }
         catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
     }
-    /** Vuelve al menu solo si ya suena; si no, deja Spotify a la vista para que elijas. */
-    private void regresar() { h.postDelayed(new Runnable() { @Override public void run() { if (sonando()) e.menu(); } }, 2500); }
+    /** Abre tus canciones guardadas. Con internet no se toca nada mas, para que elijas. */
+    private void descargadas() { if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; } int yo = ++intento; guardadas(); if (!sonando()) insistir(yo, 4); }
 
     private void poner(String que) {
-        if (!hayRed(e)) {
-            e.aviso = "Sin internet: pongo lo que tengas descargado";
-            guardadas();
-            h.postDelayed(new Runnable() { @Override public void run() { if (!sonando()) tecla(KeyEvent.KEYCODE_MEDIA_PLAY); regresar(); } }, 4500);
-            return;
-        }
+        if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; }
+        if (!hayRed(e) || Senal.estado == Senal.SIN) { seguir(); e.aviso = "Sin internet: pongo lo que tengas descargado"; return; }
+        final int yo = ++intento;
+        final boolean ya = sonando();
         e.aviso = "Va " + que;
-        try {
-            e.lanzar(new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(Mapas.SPOTIFY).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra("query", que));
-            regresar(6000);
-        } catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
+        try { e.lanzar(new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(Mapas.SPOTIFY).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra("query", que).putExtra(android.app.SearchManager.QUERY, que)); }
+        catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
+        // Si ya sonaba algo no se puede saber si cambio: se deja un momento y regresa.
+        h.postDelayed(new Runnable() { @Override public void run() { if (yo != intento) return; if (ya || sonando()) { e.aviso = ""; if (sonando()) e.menu(); } else insistir(yo, 4); } }, 8000);
     }
-    private void regresar(int ms) { h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, ms); }
 
     // ---------- Escuchar con el microfono del estereo ----------
 
@@ -150,7 +192,7 @@ final class Solo {
         if (t.equals(Comandos.PONER) || t.equals(Comandos.REMIX) || t.equals(Comandos.DJ_SI)) { if (v.isEmpty()) seguir(); else poner(t.equals(Comandos.PONER) ? v : v + " mix"); }
         else if (t.equals(Comandos.SIGUIENTE)) orden("siguiente");
         else if (t.equals(Comandos.ANTERIOR)) orden("anterior");
-        else if (t.equals(Comandos.PAUSA)) tecla(KeyEvent.KEYCODE_MEDIA_PAUSE);
+        else if (t.equals(Comandos.PAUSA)) { intento++; tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); }
         else if (t.equals(Comandos.SEGUIR)) seguir();
         else if (t.equals(Comandos.SUBE) || t.equals(Comandos.BAJA)) e.volumen(t.equals(Comandos.SUBE));
         else if (t.equals(Comandos.MENU)) e.menu();

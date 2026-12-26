@@ -136,16 +136,18 @@ public final class Principal extends Activity {
         if (e != null) e.tamano(raiz.getWidth());
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
-        if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
+        if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre + (e.fase == Enlazado.SOLO);
         if (v.startsWith("listo") && angosta()) v = "corta" + tapado() + v.substring(5);
         if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
-        if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel + (panel.equals("traductor") ? raiz.getWidth() + "x" + raiz.getHeight() + "-" + tapado() : "");
+        final boolean mus = panel.startsWith("musica");
+        if (!panel.isEmpty() && e != null && (e.fase == Enlazado.LISTO || mus && e.fase == Enlazado.SOLO) && raiz.getWidth() > 0) v = "panel" + panel + (mus ? "" + raiz.getWidth() : panel.equals("traductor") ? raiz.getWidth() + "x" + raiz.getHeight() + "-" + tapado() : "");
         if (traduce != null && !v.startsWith("paneltraductor")) { traduce.cerrar(); traduce = null; }
-        else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
+        else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO && !(mus && e.fase == Enlazado.SOLO)) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
         if (corta != null) { corta.vuelta(); if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.navegar(d); } }
         cederMapa(e);
         if (abierto != null) abierto.vuelta();
+        if (musica != null) musica.vuelta();
         if (traduce != null) traduce.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
@@ -158,7 +160,7 @@ public final class Principal extends Activity {
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
-            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
+            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.fase == Enlazado.SOLO && e.modo == 0 ? linea() : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
             poner(abajo, e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
@@ -175,6 +177,8 @@ public final class Principal extends Activity {
         h.postDelayed(this, 300);
     } };
 
+    /** Sin telefono: que se puede hacer ahorita. */
+    static String linea() { return Senal.estado == Senal.SIN ? "Sin internet · suena lo descargado" : Senal.estado == Senal.NO_SE ? "" : "En línea · toca Buscar o Géneros"; }
     private void poner(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     private Button nuevoActualizar() { acAntes = -1; actualizar = boton("", NORMAL, SUAVE, 18, new Runnable() { @Override public void run() { Actualizador.todo(Principal.this); } }); return actualizar; }
@@ -184,6 +188,7 @@ public final class Principal extends Activity {
         abierto = null;
         traduce = null;
         codigo = null;
+        musica = null;
         corta = null;
         actualizar = null;
         punto = null;
@@ -191,6 +196,7 @@ public final class Principal extends Activity {
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         if (v.equals("panelcodigo")) { codigo = new Codigo(this, e, raiz); return; }
         if (v.startsWith("paneltraductor")) { traduce = new Traduce(this, e, raiz, tapado()); return; }
+        if (v.startsWith("panelmusica")) { musica = new Musica(this, e, raiz, tapado(), v.startsWith("panelmusicateclado")); return; }
         if (v.startsWith("panel")) { abierto = new Llamadas(this, e, raiz, v.equals("panelmensajes")); return; }
         if (v.startsWith("corta")) {
             raiz.setPadding(0, 0, 0, 0);
@@ -258,6 +264,7 @@ public final class Principal extends Activity {
         raiz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
     }
     private TextView subtitulo;
+    private Musica musica;
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
@@ -323,8 +330,9 @@ public final class Principal extends Activity {
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) { moviendo = false; e.fondo(b.getProgress()); }
         });
         en(fondoCaja, barra, 6 * u, 30 * u, 272 * u, 42 * u);
-        remix = orden(e, "Remix", "remix", VIDRIO, TEXTO, 0);
-        dj = orden(e, "DJ", "dj", VIDRIO, TEXTO, 0);
+        final boolean sin = e.fase == Enlazado.SOLO; // sin telefono, estos dos son para poner musica
+        remix = orden(e, sin ? "Buscar" : "Remix", "remix", VIDRIO, TEXTO, 0);
+        dj = orden(e, sin ? "Géneros" : "DJ", "dj", VIDRIO, TEXTO, 0);
         Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });
         Button lla = boton("Llamadas", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
             e.aviso = "";

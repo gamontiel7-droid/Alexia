@@ -109,6 +109,32 @@ public final class Pantalla extends Piezas {
         } }), new LinearLayout.LayoutParams(0, dp(56), 1));
         l.addView(fila);
 
+        LinearLayout ac = tarjeta(l, "Actualización");
+        if (Build.VERSION.SDK_INT >= 31) ac.addView(interruptor("Actualizarse sola al abrirla", "act_sola", true));
+        version = texto("", 17, SUAVE);
+        ac.addView(version);
+        actualizar = boton("", new Runnable() { @Override public void run() {
+            if (Actualizador.bajando()) { Actualizador.cancelar(); return; }
+            if (!Actualizador.hay(Pantalla.this)) { Actualizador.buscar(Pantalla.this, true); return; }
+            if (!permisoInstalar()) return;
+            Actualizador.instalar(Pantalla.this);
+        } });
+        ac.addView(actualizar, alto());
+        enlace = boton("", new Runnable() { @Override public void run() {
+            if (!permisoInstalar()) return;
+            if (Actualizador.enlaceListo(Pantalla.this)) Actualizador.abrirEnlace(Pantalla.this);
+            else if (!Actualizador.hay(Pantalla.this)) Actualizador.buscar(Pantalla.this, true);
+            else Actualizador.enlace(Pantalla.this);
+        } });
+        ac.addView(enlace, alto());
+        ac.addView(boton("Actualizar el estéreo", new Runnable() { @Override public void run() {
+            if (!Voz.hayApp()) { aviso("El estéreo no está conectado, o le falta la versión 2.1"); return; }
+            Voz.actual.actualizarEstereo();
+            aviso("Mira el estéreo. Si hay versión nueva, toca Instalar ahí.");
+        } }), alto());
+
+        l.addView(boton("Ordenar este menú a mi gusto", new Runnable() { @Override public void run() { ordenarMenu(); } }), alto());
+
         pendientes = tarjeta(l, "Falta por activar");
 
         LinearLayout sg = tarjeta(l, "Seguridad");
@@ -141,27 +167,6 @@ public final class Pantalla extends Piezas {
         LinearLayout avs = tarjeta(l, "Alarmas y recordatorios");
         avs.addView(texto("Di: “pon la alarma a las 7” o “recuérdame a las 5 pasar por el paquete”.", 16, SUAVE));
         avs.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Citas.class)); } }), alto());
-        LinearLayout ac = tarjeta(l, "Actualización");
-        if (Build.VERSION.SDK_INT >= 31) ac.addView(interruptor("Actualizarse sola al abrirla", "act_sola", true));
-        version = texto("", 17, SUAVE);
-        ac.addView(version);
-        actualizar = boton("", new Runnable() { @Override public void run() {
-            if (!Actualizador.hay(Pantalla.this)) { Actualizador.buscar(Pantalla.this, true); return; }
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                aviso("Activa el permiso para Alexia, regresa y toca Actualizar otra vez");
-                ir(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-                return;
-            }
-            Actualizador.instalar(Pantalla.this);
-        } });
-        ac.addView(actualizar, alto());
-        ac.addView(boton("Descargar con Chrome", new Runnable() { @Override public void run() { aviso("Al terminar, abre el archivo descargado y toca Instalar"); ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Actualizador.liga()))); } }), alto());
-        ac.addView(boton("Actualizar el estéreo", new Runnable() { @Override public void run() {
-            if (!Voz.hayApp()) { aviso("El estéreo no está conectado, o le falta la versión 2.1"); return; }
-            Voz.actual.actualizarEstereo();
-            aviso("Mira el estéreo. Si hay versión nueva, toca Instalar ahí.");
-        } }), alto());
-
         LinearLayout no = tarjeta(l, "Nombre al que responde");
         nombreTexto = texto("", 18, TEXTO);
         no.addView(nombreTexto);
@@ -337,6 +342,13 @@ public final class Pantalla extends Piezas {
             d.show();
         } }), alto());
         aj.addView(interruptor("Regresar a Waze después de poner música", "volver", true));
+
+        lista = l;
+        for (int i = l.indexOfChild(pendientes) + 1; i < l.getChildCount(); i++) {
+            View v = l.getChildAt(i);
+            cuadros.put(((TextView) ((LinearLayout) v).getChildAt(0)).getText().toString(), v);
+        }
+        acomodar();
 
         mostrarFalla();
     }
@@ -839,6 +851,14 @@ public final class Pantalla extends Piezas {
         if (!nv.contentEquals(version.getText())) version.setText(nv);
         String tb = Actualizador.textoBoton(Pantalla.this);
         if (!tb.contentEquals(actualizar.getText())) actualizar.setText(tb);
+        int en = !Actualizador.hay(Pantalla.this) || Actualizador.bajando() ? 0 : Actualizador.enlaceListo(Pantalla.this) ? 2 : 1;
+        if (en != enlaceAntes) {
+            enlaceAntes = en;
+            enlace.setVisibility(en == 0 ? View.GONE : View.VISIBLE);
+            enlace.setText(en == 2 ? "Toca aquí para instalar" : "Generar enlace para instalar");
+            enlace.setTextColor(en == 2 ? AMBAR : TEXTO);
+            enlace.setPaintFlags(en == 2 ? enlace.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG : enlace.getPaintFlags() & ~android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        }
         verPendientes();
         h.postDelayed(this, hoja.getVisibility() == View.VISIBLE ? 700 : 300);
     } };
@@ -866,6 +886,63 @@ public final class Pantalla extends Piezas {
             else { Datos.p(Pantalla.this).edit().putBoolean("pidioLlamar", true).apply(); requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_CONTACTS, Manifest.permission.ANSWER_PHONE_CALLS}, 11); }
         } }), alto());
         pendientes.setVisibility(pendientes.getChildCount() > 1 ? View.VISIBLE : View.GONE);
+    }
+
+    private Button enlace;
+    private int enlaceAntes = -1;
+    private boolean permisoInstalar() {
+        if (getPackageManager().canRequestPackageInstalls()) return true;
+        aviso("Activa el permiso para Alexia, regresa y toca otra vez");
+        ir(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+        return false;
+    }
+
+    // ---------- Acomodar el menu ----------
+    private LinearLayout lista;
+    private final java.util.LinkedHashMap<String, View> cuadros = new java.util.LinkedHashMap<String, View>();
+    private List<String> orden() { return Orden.aplicar(new java.util.ArrayList<String>(cuadros.keySet()), Datos.p(this).getString("orden_menu", "")); }
+    private void acomodar() {
+        for (View v : cuadros.values()) lista.removeView(v);
+        for (String x : orden()) lista.addView(cuadros.get(x));
+    }
+    private void ordenarMenu() {
+        final List<String> o = orden();
+        final LinearLayout c = columna();
+        c.setPadding(dp(14), dp(8), dp(14), dp(8));
+        ScrollView sc = new ScrollView(this);
+        sc.setBackgroundColor(FONDO);
+        sc.addView(c);
+        pintarOrden(c, o);
+        new AlertDialog.Builder(this).setTitle("Lo que más usas, arriba").setView(sc)
+            .setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                Datos.p(Pantalla.this).edit().putString("orden_menu", Orden.guardar(o)).apply(); acomodar(); aviso("Menú acomodado");
+            } })
+            .setNeutralButton("Como venía", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                Datos.p(Pantalla.this).edit().remove("orden_menu").apply(); acomodar(); aviso("Menú como venía");
+            } })
+            .setNegativeButton("Cancelar", null).show();
+    }
+    private void pintarOrden(final LinearLayout c, final List<String> o) {
+        c.removeAllViews();
+        String[] sim = {"⤒", "↑", "↓"}, dice = {"hasta arriba", "subir", "bajar"};
+        for (int i = 0; i < o.size(); i++) {
+            final int n = i;
+            LinearLayout f = new LinearLayout(this);
+            f.setGravity(Gravity.CENTER_VERTICAL);
+            f.addView(texto(o.get(i), 17, TEXTO), new LinearLayout.LayoutParams(0, -2, 1));
+            for (int k = 0; k < 3; k++) {
+                final int a = k == 0 ? 0 : k == 1 ? n - 1 : n + 1;
+                Button b = boton(sim[k], new Runnable() { @Override public void run() { Orden.mover(o, n, a); pintarOrden(c, o); } });
+                b.setContentDescription(o.get(i) + ": " + dice[k]);
+                b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(0, 0, 0, 0);
+                b.setEnabled(k == 2 ? n < o.size() - 1 : n > 0);
+                b.setAlpha(b.isEnabled() ? 1f : 0.3f);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(50), dp(56));
+                p.leftMargin = dp(6); p.topMargin = dp(6);
+                f.addView(b, p);
+            }
+            c.addView(f);
+        }
     }
 
     private void mostrarFalla() {

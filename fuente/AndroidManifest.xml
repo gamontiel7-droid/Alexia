@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="47" android:versionName="2.36">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="48" android:versionName="2.37">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -93,6 +93,7 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
         </receiver>
         <receiver android:name=".Mensajes" android:exported="true" android:permission="com.axel.alexia.MENSAJES"/>
+        <provider android:name=".Paquete" android:authorities="com.axel.alexia.paquete" android:exported="false" android:grantUriPermissions="true"/>
         <receiver android:name=".Actualizador" android:exported="false"/>
     </application>
 </manifest>

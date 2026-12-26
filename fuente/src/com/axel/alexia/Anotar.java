@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 
 /** Entiende "guarda en gastos 200 de gasolina en efectivo" y lo prepara para Productividad. */
 final class Anotar {
-    String tipo = "", concepto = "", pago = "";
+    String tipo = "", concepto = "", pago = "", categoria = "";
+    boolean dinero() { return tipo.equals("gasto") || tipo.equals("ingreso"); }
     double monto = -1;
 
     private static final String VERBO = "(?:guarda(?:me|lo)?|anota(?:me)?|apunta(?:me)?|registra(?:me)?|agrega(?:me)?|añade(?:me)?|mete(?:me)?|pon(?:me)?|suma(?:me)?)";
@@ -128,6 +129,7 @@ final class Anotar {
     String falta() {
         if (tipo.isEmpty()) return montoTexto() + " pesos" + (concepto.isEmpty() ? "" : " de " + concepto) + ". ¿Es gasto o ingreso?";
         if ((tipo.equals("gasto") || tipo.equals("ingreso")) && monto <= 0) return "¿De cuánto fue?";
+        if (dinero() && !categoria.isEmpty()) return "";
         if (concepto.isEmpty()) return tipo.equals("gasto") ? "¿En qué fue?" : tipo.equals("ingreso") ? "" : "¿Qué anoto?";
         return "";
     }
@@ -136,6 +138,6 @@ final class Anotar {
         if (tipo.equals("compra")) return "Compras: " + concepto;
         if (tipo.equals("tarea")) return "Tarea: " + concepto;
         if (tipo.equals("nota")) return "Nota: " + (concepto.length() > 50 ? concepto.substring(0, 50).replace('\n', ' ') + "…" : concepto);
-        return (tipo.equals("gasto") ? "Gasto" : "Ingreso") + " de " + montoTexto() + " pesos" + (concepto.isEmpty() ? "" : ", " + concepto) + (pago.isEmpty() ? "" : ", " + pago);
+        return (tipo.equals("gasto") ? "Gasto" : "Ingreso") + " de " + montoTexto() + " pesos" + (categoria.isEmpty() ? "" : ", en " + categoria) + (concepto.isEmpty() || concepto.equals(categoria) ? "" : ", " + concepto) + (pago.isEmpty() ? "" : ", " + pago);
     }
 }

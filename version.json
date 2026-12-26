@@ -1,7 +1,7 @@
 {
- "codigo": 52,
- "nombre": "2.41",
- "archivo": "Alexia-2.41.apk",
- "sha256": "2faa707a86f00597f5e094b30a6e3afab00372c64420f761d826ae678b1daa1c",
- "cambios": "Red privada entre el teléfono y el estéreo, sin internet ni Bluetooth; Alexia maneja sola el Spotify del estéreo; música descargada sin internet; foco de colores; Waze completo"
+ "codigo": 53,
+ "nombre": "2.42",
+ "archivo": "Alexia-2.42.apk",
+ "sha256": "2723d0550b7db30b9049205bac16cb2140b102110c4f919d999ea799342224f5",
+ "cambios": "Ingresos y gastos completos: Alexia pregunta si falta el pago o la subcategoría, y puedes agregar categorías nuevas"
 }

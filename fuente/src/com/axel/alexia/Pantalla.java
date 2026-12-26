@@ -213,6 +213,16 @@ public final class Pantalla extends Piezas {
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
         an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”, “necesito comprar leche, pan y huevo” o “nueva tarea: pagar la luz mañana a las 5”.\nSolo está guardado cuando oyes “Listo, quedó guardado”. Sin internet lo guardo aquí y lo mando después.", 16, SUAVE));
         an.addView(interruptor("Mandar a Productividad", "anotar", false));
+        an.addView(texto("Si a un ingreso o gasto le falta la cantidad, el pago o la subcategoría, te lo pregunto. Escribe aquí tus subcategorías igual que en Productividad, separadas con comas. Si a una le dices de otra forma: Ue = uber efectivo", 16, SUAVE));
+        for (final String tp : new String[]{"ingreso", "gasto"}) an.addView(boton("Subcategorías de " + tp, new Runnable() { @Override public void run() {
+            final Categorias c = new Categorias(Voz.almacen(Pantalla.this));
+            final EditText e = campo("");
+            e.setSingleLine(false); e.setText(c.texto(tp)); e.setPadding(dp(20), dp(16), dp(20), dp(16));
+            new AlertDialog.Builder(Pantalla.this).setTitle("Subcategorías de " + tp).setView(e).setNegativeButton("Cancelar", null).setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
+                if (Categorias.leer(e.getText().toString()).isEmpty()) { aviso("Escribe al menos una"); return; }
+                c.guardar(tp, e.getText().toString()); aviso("Guardadas: " + c.nombres(tp));
+            } }).show();
+        } }), alto());
         an.addView(interruptor("Mis recordatorios también van a Tareas", "rec_tareas", true));
         notaCola = texto("", 16, AMBAR); an.addView(notaCola);
         an.addView(boton("Mandar lo pendiente", new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null) aviso("Primero enciende a Alexia"); else if (v.cola().cuantas() == 0) aviso("No hay nada pendiente"); else v.mandarPendientes(); } }), alto());

@@ -1074,6 +1074,8 @@ public final class Voz extends Service implements Control.Dueno {
             return;
         }
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
+        if (esperaDato(o) && !(o.tipo.equals(Comandos.PONER) && Categorias.buscar(cats().de(porCompletar.tipo.equals("ingreso") ? "ingreso" : "gasto"), o.valor) == null)) { if (completar(texto)) return; }
+        if (deCategorias(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -1757,11 +1759,20 @@ public final class Voz extends Service implements Control.Dueno {
     }
     /** Todo lo encontrado, cada cosa en su lugar. */
     void guardarVarias(List<Anotar> l, String dicho) {
+        List<Anotar> listas = new ArrayList<Anotar>();
+        faltan.clear();
         for (Anotar n : l) {
             if (n.tipo.equals("compra")) for (String x : Anotar.productos(n.concepto)) { Anotar a = new Anotar(); a.tipo = "compra"; a.concepto = x; encolar(a, dicho, false); }
-            else { if (n.tipo.equals("tarea")) fechar(n); encolar(n, dicho, false); }
+            else {
+                if (n.tipo.equals("tarea")) fechar(n);
+                acomodar(n);
+                if (n.dinero() && !queFalta(n).isEmpty()) { faltan.add(new Object[]{n, dicho}); continue; } // esa se pregunta
+                encolar(n, dicho, false);
+            }
+            listas.add(n);
         }
-        decir("Voy a guardar: " + Analista.resumen(l) + "." + sinRed(), mandarYa(), false);
+        if (listas.isEmpty()) { otraQueFalta().run(); return; }
+        decir("Voy a guardar: " + Analista.resumen(listas) + "." + sinRed(), faltan.isEmpty() ? mandarYa() : otraQueFalta(), false);
     }
     /** Pregunta una vez cada rato si Productividad ya sabe recibir notas; en cuanto sepa, se mandan solas. */
     private long pregunteNotas = -99999999;
@@ -2112,6 +2123,12 @@ public final class Voz extends Service implements Control.Dueno {
                 } });
                 return true;
             }
+            @Override public void categorias(String d) {
+                try {
+                    JSONObject j = new JSONObject(new String(android.util.Base64.decode(d, android.util.Base64.URL_SAFE), "UTF-8"));
+                    for (String[] k : new String[][]{{"in", "ingreso"}, {"out", "gasto"}}) { org.json.JSONArray l = j.optJSONArray(k[0]); List<String> r = new ArrayList<String>(); for (int i = 0; l != null && i < l.length(); i++) r.add(l.optString(i)); cats().recibir(k[1], r); }
+                } catch (Exception e) { /* se quedan las que habia */ }
+            }
             @Override public byte[] audio(String id, String clave) {
                 if (!Apunte.valido(id) || !java.security.MessageDigest.isEqual(clave.getBytes(), Datos.claveEnlace(Voz.this).getBytes())) return null;
                 try { return Libro.todo(new java.io.FileInputStream(Apunte.sonido(Voz.this, id)), 12 << 20); } catch (IOException e) { return null; }
@@ -2184,25 +2201,93 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private Anotar porCompletar;
+    private int preguntas = 0;
+    private String catNueva = "", nuevaPara = "", porDicho = "";
+    private long catHora = 0;
+    private final java.util.ArrayDeque<Object[]> faltan = new java.util.ArrayDeque<Object[]>(); // cuando dijo varias y a alguna le falta algo
+    private Categorias cats() { return new Categorias(almacen(this)); }
+    private void acomodar(Anotar n) {
+        if (!n.dinero() || !n.categoria.isEmpty() || n.concepto.isEmpty()) return;
+        String[] c = Categorias.buscar(cats().de(n.tipo), n.concepto);
+        if (c != null) { n.categoria = c[0]; n.concepto = c[1]; }
+    }
+    /** Que le falta a un ingreso o gasto: cantidad, con que se pago y en cual subcategoria va. */
+    private String queFalta(Anotar n) {
+        if (!n.dinero()) return n.falta();
+        if (n.monto <= 0) return "¿De cuánto fue?";
+        boolean p = n.pago.isEmpty(), c = n.categoria.isEmpty();
+        String l = cats().nombres(n.tipo);
+        if (!p && !c) return "";
+        if (p && !c) return "¿Fue en efectivo o con tarjeta?";
+        String no = n.concepto.isEmpty() ? "" : "No tengo categoría para " + n.concepto + ". ";
+        return no + (p ? "¿Fue en efectivo o con tarjeta, y en cuál va: " : "¿En cuál va: ") + l + "?" + (n.concepto.isEmpty() ? "" : " O dime: nueva.");
+    }
+    private void preguntarFalta(Anotar n, String f, String dicho) { porCompletar = n; porDicho = dicho; porCompletarHora = SystemClock.elapsedRealtime(); preguntas++; decir(f, null, true); }
+    /** Contesta lo que faltaba. Verdadero: ya se atendio. */
+    private boolean completar(String texto) {
+        Anotar n = porCompletar;
+        String t = Comandos.limpiar(texto);
+        if (!nuevaPara.isEmpty()) { // se pregunto si la agrega como categoria nueva
+            String x = nuevaPara; nuevaPara = "";
+            int si = Permiso.respuesta(texto);
+            if (si == 1) { cats().agregar(n.tipo, x); n.categoria = Categorias.bonito(x); if (Comandos.limpiar(n.concepto).equals(Comandos.limpiar(x))) n.concepto = ""; seguirAnotando(n, porDicho); return true; }
+            if (si == 0) { seguirAnotando(n, porDicho); return true; }
+        }
+        if (n.tipo.isEmpty()) { String c = Anotar.cual(texto); if (c.isEmpty()) return false; n.tipo = c; }
+        Anotar r = Anotar.de("anota " + n.tipo + " de " + texto);
+        String resto = r == null ? t : r.concepto;
+        if (r != null) { if (n.monto <= 0) n.monto = r.monto; if (n.pago.isEmpty()) n.pago = r.pago; }
+        if (!n.dinero()) { if (n.concepto.isEmpty()) n.concepto = resto; seguirAnotando(n, texto); return true; }
+        if (n.categoria.isEmpty() && !resto.isEmpty()) {
+            String[] c = Categorias.buscar(cats().de(n.tipo), resto);
+            if (c != null) { n.categoria = c[0]; if (n.concepto.isEmpty()) n.concepto = c[1]; }
+            else if (resto.matches("(?:una |la )?(?:categoria )?nueva(?: categoria)?|agregala|si agregala|creala") && !n.concepto.isEmpty()) { cats().agregar(n.tipo, n.concepto); n.categoria = Categorias.bonito(n.concepto); n.concepto = ""; }
+            else if (resto.matches("(?:en )?(?:ninguna|sin categoria|asi|asi nomas|da igual|la que sea|otros?)") && !n.concepto.isEmpty()) n.categoria = Categorias.bonito(n.concepto);
+            else if (n.monto > 0 && resto.split(" ").length <= 4) { nuevaPara = resto.replaceFirst("^(?:nueva|agrega) ", ""); porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); preguntas++; decir("No tengo la categoría " + nuevaPara + ". ¿La agrego nueva en " + n.tipo + "s?", null, true); return true; }
+        }
+        seguirAnotando(n, porDicho.isEmpty() ? texto : porDicho);
+        return true;
+    }
+    private void seguirAnotando(Anotar n, String dicho) {
+        acomodar(n);
+        String f = queFalta(n);
+        if (!f.isEmpty() && preguntas < 5) { preguntarFalta(n, f, dicho); return; }
+        porCompletar = null; preguntas = 0;
+        if (!f.isEmpty()) { decir("No te entendí lo que falta, así que no lo guardé. Dímelo completo, por ejemplo: guarda ingreso de 300 en efectivo en " + cats().de(n.dinero() ? n.tipo : "ingreso").keySet().iterator().next() + ".", null, false); return; }
+        guardarUna(n, dicho);
+    }
+    private boolean esperaDato(Comandos.Orden o) {
+        return porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 45000 && !o.tipo.equals(Comandos.CANCELAR) && !o.tipo.equals(Comandos.WAZE) && !o.tipo.equals(Comandos.MAPS) && !o.tipo.equals(Comandos.PAUSA) && !o.tipo.equals(Comandos.SIGUIENTE) && !o.tipo.equals(Comandos.SUBE) && !o.tipo.equals(Comandos.BAJA);
+    }
+    /** "Agrega la categoria Llantas en gastos", "que categorias tengo", "cuando diga uber efectivo es Ue". */
+    private boolean deCategorias(String texto) {
+        String[] q = Categorias.orden(texto);
+        if (q == null && !catNueva.isEmpty() && SystemClock.elapsedRealtime() - catHora < 40000 && !Anotar.cual(texto).isEmpty()) q = new String[]{"agregar", catNueva, Anotar.cual(texto)};
+        catNueva = "";
+        if (q == null) return false;
+        Categorias c = cats();
+        if (q[0].equals("cuales")) { decir((q[2].equals("gasto") ? "" : "En ingresos: " + c.nombres("ingreso") + ". ") + (q[2].equals("ingreso") ? "" : "En gastos: " + c.nombres("gasto") + "."), null, false); return true; }
+        if (q[0].equals("agregar")) {
+            if (q[2].isEmpty()) { catNueva = q[1]; catHora = SystemClock.elapsedRealtime(); decir("¿" + Categorias.bonito(q[1]) + " es de ingresos o de gastos?", null, true); return true; }
+            if (Categorias.igual(c.de(q[2]), q[1]) != null) { decir("Esa categoría ya está en " + q[2] + "s.", null, false); return true; }
+            c.agregar(q[2], q[1]);
+            decir("Listo, agregué " + Categorias.bonito(q[1]) + " en " + q[2] + "s.", null, false);
+            return true;
+        }
+        String[] tipos = q[2].isEmpty() ? new String[]{"ingreso", "gasto"} : new String[]{q[2]};
+        boolean bien = false;
+        if (q[0].equals("borrar")) { for (String x : tipos) bien |= c.quitar(x, q[1]); decir(bien ? "Listo, ya no uso esa categoría. Lo que ya guardaste no se borra." : "No encontré esa categoría.", null, false); return true; }
+        String[] p = q[1].split("\\|", 2);
+        for (String x : tipos) if (!bien) bien = c.apodo(x, p[0], p[1]);
+        decir(bien ? "Va. Cuando digas " + p[0] + ", lo pongo en " + p[1] + "." : "No encontré la categoría " + p[1] + ".", null, false);
+        return true;
+    }
     private long porCompletarHora = 0;
 
     private boolean anotar(String texto, Comandos.Orden o) { return anotar(texto, Anotar.de(texto), o.tipo.equals(Comandos.CANCELAR)); }
     private boolean anotar(String texto, Anotar n, boolean cancela) {
-        if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !cancela && porCompletar.tipo.isEmpty() && !Anotar.cual(texto).isEmpty()) {
-            n = porCompletar;
-            n.tipo = Anotar.cual(texto);
-        }
-        else if (n == null && porCompletar != null && SystemClock.elapsedRealtime() - porCompletarHora < 40000 && !cancela && !porCompletar.tipo.isEmpty()) {
-            // Contesta lo que faltaba: "200 pesos", "gasolina"...
-            Anotar r = Anotar.de("anota " + porCompletar.tipo + " de " + texto);
-            n = porCompletar;
-            if (r != null) {
-                if (n.monto <= 0) n.monto = r.monto;
-                if (n.concepto.isEmpty()) n.concepto = r.concepto;
-                if (n.pago.isEmpty()) n.pago = r.pago;
-            }
-        }
-        porCompletar = null;
+        porCompletar = null; preguntas = 0; nuevaPara = "";
+        if (cancela) faltan.clear();
         if (n == null) {
             if (cola().cuantas() > 0 && Comandos.limpiar(texto).matches("(manda|envia|guarda|pasa)(le)? (ya )?(lo|los|las) (pendientes?|que falta)( a productividad)?")) { int k = cola().cuantas(); decir(k == 1 ? "Va, mando lo que falta." : "Va, mando los " + k + " que faltan." + sinRed(), mandarYa(), false); return true; }
             return false;
@@ -2211,10 +2296,9 @@ public final class Voz extends Service implements Control.Dueno {
             decir("Entendí: " + n.resumen() + ". No lo guardé, porque falta activar el enlace con Productividad.", null, false);
             return true;
         }
-        String f = n.falta();
-        if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
-        if (conGemini() && internet() && !mudo && Analista.varias(texto)) { separar(n, texto); return true; }
-        guardarUna(n, texto);
+        if (conGemini() && internet() && !mudo && n.falta().isEmpty() && Analista.varias(texto)) { separar(n, texto); return true; }
+        if (n.tipo.isEmpty()) { preguntarFalta(n, n.falta(), texto); return true; }
+        seguirAnotando(n, texto);
         return true;
     }
     /** Dijo varias cosas juntas: se separan y se guarda cada una. Si algo no cuadra, se guarda como siempre. */
@@ -2226,15 +2310,16 @@ public final class Voz extends Service implements Control.Dueno {
             List<Anotar> l = new ArrayList<Anotar>();
             try { l = Analista.acciones(Analista.json(Gemini.suelto(llave, Analista.deTexto(texto), "", null, true)[0]).optJSONArray("acciones"), texto); } catch (Exception e) { /* como siempre */ }
             final List<Anotar> z = l;
-            h.post(new Runnable() { @Override public void run() { if (mio != turno) return; if (z.size() >= 2) guardarVarias(z, texto); else guardarUna(n, texto); } });
+            h.post(new Runnable() { @Override public void run() { if (mio != turno) return; if (z.size() >= 2) guardarVarias(z, texto); else seguirAnotando(n, texto); } });
         } });
     }
     private void guardarUna(Anotar n, String texto) {
-        n.concepto = Anotar.original(n.concepto, texto);
+        if (!n.concepto.isEmpty()) n.concepto = Anotar.original(n.concepto, texto);
         if (n.tipo.equals("compra")) comprar(n, texto);
         else if (n.tipo.equals("tarea")) tarea(n, texto);
-        else { encolar(n, texto, false); decir("Voy a guardar: " + n.resumen() + "." + sinRed(), mandarYa(), false); }
+        else { encolar(n, texto, false); decir("Voy a guardar: " + n.resumen() + "." + sinRed(), faltan.isEmpty() ? mandarYa() : otraQueFalta(), false); }
     }
+    private Runnable otraQueFalta() { return new Runnable() { @Override public void run() { Object[] x = faltan.poll(); if (x == null) mandarYa().run(); else { preguntas = 0; Anotar n = (Anotar) x[0]; preguntarFalta(n, "Me falta un dato de " + n.resumen() + ". " + queFalta(n), (String) x[1]); } } }; }
     private void encolar(Anotar n, String dicho, boolean callada) { cola().poner(Datos.azar(), n, dicho, System.currentTimeMillis(), callada); }
     private String sinRed() { return internet() ? "" : " No hay internet: lo guardé aquí y lo paso a Productividad cuando vuelva."; }
     private Runnable mandarYa() { return new Runnable() { @Override public void run() { insiste = true; mandarCola(); } }; }

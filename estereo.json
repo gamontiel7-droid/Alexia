@@ -1,7 +1,7 @@
 {
- "codigo": 25,
- "nombre": "3.12",
- "archivo": "Estereo-3.12.apk",
- "sha256": "927732a7a60cf4ef9704eb802f5da28c497970777d06ed1a3acbc65da24c1d39",
- "cambios": "Lugares: primero los más cercanos, calificación en grande y botón Ir que lo manda al estéreo; eliges Waze o Google Maps una vez"
+ "codigo": 26,
+ "nombre": "3.13",
+ "archivo": "Estereo-3.13.apk",
+ "sha256": "908623dfb5f8df14f69789a5bb50d7d05c8e54cf0e80e076e80850c32d3a0fd0",
+ "cambios": "Sonido por WiFi: si se cae el Bluetooth, la música y la voz de Alexia siguen en el estéreo"
 }

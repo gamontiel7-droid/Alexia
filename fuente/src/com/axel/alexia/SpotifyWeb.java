@@ -280,6 +280,14 @@ class SpotifyWeb {
         return r;
     }
 
+    /** El primero que se llame como alguno de estos, sin fijarse en mayusculas ni acentos. */
+    String aparatoDe(String[] nombres) throws Exception {
+        JSONArray l = new JSONObject(pedir("GET", "/me/player/devices", null)).getJSONArray("devices");
+        for (String n : nombres) { String y = Comandos.limpiar(n); if (y.length() > 2) for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); if (!x.isNull("id") && !x.optBoolean("is_restricted") && Comandos.limpiar(x.optString("name")).equals(y)) return x.optString("id"); } }
+        return null;
+    }
+    /** Pasa a otro aparato lo que venia sonando, en el mismo punto. */
+    void pasar(String aparato) throws Exception { pedir("PUT", "/me/player", new JSONObject().put("device_ids", new JSONArray().put(aparato)).put("play", true).toString()); }
     String aparatoPorNombre(String nombre) throws Exception {
         JSONArray l = new JSONObject(pedir("GET", "/me/player/devices", null)).getJSONArray("devices");
         for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); if (!x.isNull("id") && !x.optBoolean("is_restricted") && x.optString("name").equals(nombre)) return x.optString("id"); }

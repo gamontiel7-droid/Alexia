@@ -49,6 +49,23 @@ public final class Enlazado extends Service {
     private volatile String publica = "";
     volatile boolean buscando;
     private Solo solo;
+    Sonido sonido;
+    volatile boolean porWifi;
+    private volatile boolean telWifi; // el telefono ya sabe mandar el sonido por WiFi
+    private String misNombres;
+    /** Como puede llamarse este estereo en Spotify, para que el telefono lo reconozca. */
+    private String cuento() {
+        if (!telWifi) return "";
+        if (misNombres == null) {
+            StringBuilder n = new StringBuilder();
+            String[] l = {null, null, Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL, Build.DEVICE};
+            try { l[0] = Settings.Global.getString(getContentResolver(), "device_name"); } catch (RuntimeException e) { /* no lo tiene */ }
+            try { l[1] = Settings.Secure.getString(getContentResolver(), "bluetooth_name"); } catch (RuntimeException e) { /* no lo deja ver */ }
+            for (String x : l) if (x != null && !x.trim().isEmpty() && ("|" + n + "|").indexOf("|" + x.trim() + "|") < 0) n.append(n.length() == 0 ? "" : "|").append(x.trim().replace("|", " "));
+            try { misNombres = java.net.URLEncoder.encode(n.length() > 290 ? n.substring(0, 290) : n.toString(), "UTF-8"); } catch (java.io.UnsupportedEncodingException e) { misNombres = ""; }
+        }
+        return "&w=1&s=" + (((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive() ? 1 : 0) + "&n=" + misNombres;
+    }
     private Mitad mitad;
     private long hazn = 0;
     volatile List<Red.Telefono> telefonos = new ArrayList<Red.Telefono>();
@@ -67,7 +84,7 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
 
@@ -105,7 +122,7 @@ public final class Enlazado extends Service {
     boolean lineaLista() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return lineaPuesta() && s != null && s.contains("com.axel.alexia.linea/"); }
     void moverLinea(int x1, int x2, int y) { sendBroadcast(new Intent().setClassName("com.axel.alexia.linea", "com.axel.alexia.linea.Orden").putExtra("x1", x1).putExtra("x2", x2).putExtra("y", y)); }
 
-    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (sonido != null) sonido.soltar(); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -124,7 +141,7 @@ public final class Enlazado extends Service {
     void usarSolo(boolean elegido) {
         if (elegido) { vuelta++; p(this).edit().putBoolean("solo", true).apply(); }
         if (fase == SOLO) return;
-        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; llamada = 0; mensajes = 0; auxilio = 0; platica = false; publica = "";
+        nombre = "Este estéreo"; llave = ""; cancion = ""; estado = ""; oyendo = false; dj = false; remix = false; modo = 0; sinSenal = false; musicaAqui = true; porWifi = false; telWifi = false; llamada = 0; mensajes = 0; auxilio = 0; platica = false; publica = "";
         fase = SOLO;
     }
 
@@ -205,7 +222,7 @@ public final class Enlazado extends Service {
         while (mia == vuelta) {
             try {
                 if (llave.isEmpty()) { if (!pedirPermiso(mia, t)) return; }
-                Red.Resultado r = Red.pedir("GET", direccion, "/estado?app=2", llave);
+                Red.Resultado r = Red.pedir("GET", direccion, "/estado?app=2" + cuento(), llave);
                 if (mia != vuelta) return;
                 if (r.codigo == 401) { if (++rechazos >= 2) { llave = ""; p(this).edit().remove("llave_" + t.id).apply(); } continue; }
                 if (r.codigo != 200) throw new java.io.IOException("codigo");
@@ -223,7 +240,7 @@ public final class Enlazado extends Service {
                     if (mia != vuelta) return;
                     if (x != null && !x.id.equals(t.id)) { t = x; nombre = t.nombre; direccion = t.direccion; id = t.id; llave = p(this).getString("llave_" + t.id, ""); hazn = 0; abierto = ""; continue; }
                 }
-                Thread.sleep(oyendo || modo != 0 || auxilio > 0 ? 500 : 1000);
+                Thread.sleep(porWifi && modo > 1 ? 250 : oyendo || modo != 0 || auxilio > 0 ? 500 : 1000);
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
                 sinSenal = true;
@@ -258,6 +275,11 @@ public final class Enlazado extends Service {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
         modo = j.optInt("modo", oyendo ? 1 : 0);
+        telWifi = j.optInt("wifi") == 1;
+        porWifi = j.optBoolean("porwifi");
+        final long vz = j.optLong("voz");
+        final int mo = modo; final boolean pl = j.optBoolean("platica"), pw = porWifi;
+        h.post(new Runnable() { @Override public void run() { if (sonido != null && fase == LISTO) sonido.fijar(pw, mo, pl, vz); } });
         musicaAqui = j.optBoolean("musica_aqui"); suenaAlla = j.optBoolean("suena", true);
         int ax = auxilio;
         auxilio = j.optInt("auxilio");
@@ -281,6 +303,8 @@ public final class Enlazado extends Service {
         if (z.equals("waze")) abrir(Mapas.WAZE, "Waze");
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");
+        else if (z.startsWith("m:")) solo.orden(z.substring(2));
+        else if (z.startsWith("p:") && z.length() > 2) solo.orden("poner:" + z.substring(2));
         else if (z.equals("menu")) { Principal.panel = ""; menu(); }
         else if (z.equals("llamadas") || z.equals("mensajes") || z.equals("traductor")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
         else if (z.equals("actualiza")) { menu(); h.postDelayed(new Runnable() { @Override public void run() { Actualizador.todo(Principal.visible && Principal.esta != null ? Principal.esta : Enlazado.this); } }, 1500); }
@@ -408,6 +432,7 @@ public final class Enlazado extends Service {
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         if (Principal.visible) bolaQuitada = false;
+        if (fase != LISTO && sonido != null) sonido.soltar();
         if (midiendo && android.os.SystemClock.elapsedRealtime() - pideVel > 10000) soltarGps();
         bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .8f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
@@ -442,7 +467,7 @@ public final class Enlazado extends Service {
     void aqui(final String o) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); }
     static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
-        if (sinSenal && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
+        if ((sinSenal || porWifi && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;
@@ -450,6 +475,12 @@ public final class Enlazado extends Service {
             try { Red.Resultado r = Red.pedir("POST", d, "/orden?o=" + o, k); if (r.codigo == 200) { JSONObject j = new JSONObject(r.cuerpo); estado = j.optString("estado"); oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix"); modo = j.optInt("modo", oyendo ? 1 : 0); } }
             catch (Exception e) { sinSenal = true; }
         } }); } catch (RuntimeException e) { /* cerrando */ }
+    }
+
+    /** Un aviso corto al telefono, sin esperar respuesta. */
+    void alTelefono(final String o) {
+        final String d = direccion, k = llave;
+        try { ordenes.execute(new Runnable() { @Override public void run() { for (int i = 0; i < 3; i++) try { if (Red.pedir("POST", d, "/orden?o=" + o, k).codigo > 0) return; } catch (Exception e) { /* otra vez */ } } }); } catch (RuntimeException e) { /* cerrando */ }
     }
 
     private List<InetAddress> avisos() {

@@ -258,6 +258,7 @@ public final class Pantalla extends Piezas {
         es.addView(estereo);
         es.addView(gira("mapa", new String[]{"Mapa preferido: Waze", "Mapa preferido: Google Maps"}), alto());
         es.addView(gira("mapa_en", new String[]{"Abrir mapas: en el estéreo", "Abrir mapas: en este teléfono", "Abrir mapas: en los dos"}), alto());
+        es.addView(gira("sonido", new String[]{"Sonido: automático. Si falla el Bluetooth, por WiFi", "Sonido: siempre en el estéreo, por WiFi", "Sonido: solo por el teléfono"}), alto());
         musicaEn = boton("", new Runnable() { @Override public void run() { elegirMusica(); } });
         es.addView(musicaEn, alto());
         pintarMusica();

@@ -1,7 +1,7 @@
 {
- "codigo": 49,
- "nombre": "2.38",
- "archivo": "Alexia-2.38.apk",
- "sha256": "24c0d0320d3875ce872b686b7da9dc9472874cf1585ebb859bbec4a0ee5175ab",
- "cambios": "Lugares: primero los más cercanos, calificación en grande y botón Ir que lo manda al estéreo; eliges Waze o Google Maps una vez"
+ "codigo": 50,
+ "nombre": "2.39",
+ "archivo": "Alexia-2.39.apk",
+ "sha256": "11d7521cf828255e5a72b9d41811095d4ba4eacf907c26a1751a5a5d4041631c",
+ "cambios": "Sonido por WiFi: si se cae el Bluetooth, la música y la voz de Alexia siguen en el estéreo"
 }

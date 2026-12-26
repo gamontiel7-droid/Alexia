@@ -169,6 +169,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(pendientes, 20000);
         h.postDelayed(cuidarLlamada, 1000);
         h.postDelayed(mirarCancion, 3000);
+        h.postDelayed(mirarSalida, 3000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -206,6 +207,90 @@ public final class Voz extends Service implements Control.Dueno {
         nm.notify(8, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("Este teléfono está marcado como perdido").setContentText("Comparte su ubicación con su dueño").setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(this, 12, new Intent(this, Hallame.class).putExtra("modo", Hallame.PERDIDO), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
     }
+    // ---------- Sonido por WiFi, sin Bluetooth ----------
+    private final Salida salida = new Salida();
+    private volatile boolean porWifi;
+    private volatile long estereoSuena = 0; // cuando fue la ultima vez que dijo que sabe sonar
+    private volatile String[] estereoNombres = new String[0];
+    private long sonabaAqui = 0, sinConnect = 0;
+    boolean porWifi() { return porWifi && hayApp(); }
+    @Override public void estereo(boolean suena, String nombres) {
+        estereoSuena = SystemClock.elapsedRealtime();
+        estereoNombres = nombres.length() > 300 ? new String[0] : nombres.split("\\|");
+        if (porWifi && estado == ESPERA && SystemClock.elapsedRealtime() - hazHora > 4000) suenaAlla = suena;
+    }
+    private boolean salidaPropia() {
+        try { for (android.media.AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (Salida.esPropia(d.getType())) return true; } catch (RuntimeException e) { return true; }
+        return false;
+    }
+    /** Si el Bluetooth se cae y el estereo sigue por WiFi, la musica y la voz se pasan alla solas. */
+    private final Runnable mirarSalida = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        long t = SystemClock.elapsedRealtime();
+        boolean app = hayApp() && t - estereoSuena < 15000 && estereoSuena > 0 && !pausada(), propia = salidaPropia();
+        if (propia && audio.isMusicActive() && estado == ESPERA) sonabaAqui = t;
+        boolean seCayo = salida.huboPropia;
+        boolean cambio = salida.vuelta(Datos.p(Voz.this).getInt("sonido", 0), app, propia, t);
+        porWifi = salida.porWifi;
+        if (cambio && tel.llamada() == 0) {
+            suenaAlla = false;
+            if (seCayo) aviso = "Se cayó el Bluetooth. Sigo en el estéreo por WiFi.";
+            if (seCayo && sonabaAqui > 0 && t - sonabaAqui < 15000 && Datos.p(Voz.this).getInt("sonido", 0) == 0) pasarAlla();
+        }
+        h.postDelayed(this, 1500);
+    } };
+    private void pasarAlla() {
+        suenaAlla = true;
+        musica.execute(new Runnable() { @Override public void run() {
+            try { if (web.conectado()) { String ap = aparatoEstereo(); if (ap != null) { web.pasar(ap); return; } } } catch (Exception e) { /* queda el otro camino */ }
+            hazEnEstereo("m:seguir");
+        } });
+    }
+    /** La busca y la pone el Spotify del estereo, sin pasar por la conexion oficial. */
+    private void ponerAlla(String que) { suenaAlla = true; hazEnEstereo("p:" + (que.length() > 120 ? que.substring(0, 120) : que)); }
+
+    // La voz: se hace el audio aqui, viaja cifrado y suena en el estereo.
+    private volatile long vozN = 0;
+    private volatile byte[] vozAudio;
+    private volatile boolean vozTomada;
+    private volatile float vozTono = 1, vozPaso = 1;
+    private int vozF = 0;
+    private String vozTexto = "";
+    private boolean vozAlla(final String t, final int f) {
+        if (!porWifi() || !ttsListo || f < 0) return false;
+        final File g = new File(getCacheDir(), "wifi.wav");
+        vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo());
+        vozTexto = t;
+        if (tts.synthesizeToFile(t, new Bundle(), g, "w" + f) != TextToSpeech.SUCCESS) return false;
+        h.postDelayed(new Runnable() { @Override public void run() { if (f == frase && estado == HABLANDO && vozN == 0 && vozF != f) { tts.stop(); vozF = f; vozAqui(t, f); } } }, 3500 + t.length() * 12L);
+        return true;
+    }
+    private void hechoAlla(final String id, final boolean bien) { h.post(new Runnable() { @Override public void run() {
+        if (estado != HABLANDO || !id.equals("w" + frase) || vozF == frase) return;
+        if (!bien || !publicarVoz(new File(getCacheDir(), "wifi.wav"), vozTexto, frase, 1, 1)) { vozF = frase; vozAqui(vozTexto, frase); }
+    } }); }
+    private boolean publicarVoz(File a, final String t, final int f, float tono, float paso) {
+        if (!porWifi() || a.length() < 200 || a.length() > 12 << 20) return false;
+        byte[] b = new byte[(int) a.length()];
+        try { java.io.DataInputStream d = new java.io.DataInputStream(new java.io.FileInputStream(a)); try { d.readFully(b); } finally { d.close(); } } catch (java.io.IOException e) { return false; }
+        vozAudio = b; vozTono = tono; vozPaso = paso; vozTomada = false; vozF = f;
+        final long n = System.currentTimeMillis();
+        vozN = n;
+        h.postDelayed(new Runnable() { @Override public void run() { if (vozN == n && !vozTomada && f == frase && estado == HABLANDO) { vozN = 0; vozAqui(t, f); } } }, 3000); // el estereo no vino por ella
+        return true;
+    }
+    org.json.JSONObject pedazoVoz(long id, int k) throws Exception {
+        byte[] b = vozAudio;
+        if (id == 0 || id != vozN || b == null) return new JSONObject().put("n", 0);
+        vozTomada = true;
+        return new JSONObject().put("n", Salida.pedazos(b.length)).put("d", android.util.Base64.encodeToString(Salida.pedazo(b, k), android.util.Base64.NO_WRAP)).put("tono", vozTono).put("paso", vozPaso);
+    }
+    private void vozTermino(long n, boolean bien) {
+        if (n == 0 || n != vozN) return;
+        vozN = 0; vozAudio = null;
+        if (bien) fin("f" + vozF); else if (vozF == frase && estado == HABLANDO) vozAqui(vozTexto, vozF);
+    }
+
     String pista() { return pista; }
     String artista() { return artista; }
     /** Pregunta a Spotify que suena, solo si alguien esta viendo la pantalla. */
@@ -623,7 +708,7 @@ public final class Voz extends Service implements Control.Dueno {
     private float[] limites() {
         int s = Datos.p(this).getInt("sensible", 1);
         float[] l = LIMITES[s < 0 || s > 2 ? 1 : s];
-        return s != 0 && audio.isMusicActive() ? new float[]{Math.max(l[0], 0.25f), l[1], Math.max(l[2], 0.99f), Math.max(l[3], 0.95f)} : l;
+        return s != 0 && (audio.isMusicActive() || porWifi && suenaAlla) ? new float[]{Math.max(l[0], 0.25f), l[1], Math.max(l[2], 0.99f), Math.max(l[3], 0.95f)} : l;
     }
 
     // ---------- Escuchar la orden ----------
@@ -638,7 +723,7 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile int volAntes = -1;
     /** En vivo el Spotify del estereo sigue sonando, muy bajito. Si no deja bajarle, se queda en pausa. */
     private void bajarAlla() {
-        if (!musicaEstereo() || !web.conectado() || !pausadaAlla) return;
+        if (porWifi() || !musicaEstereo() || !web.conectado() || !pausadaAlla) return; // por WiFi el estereo le baja solo
         musica.execute(new Runnable() { @Override public void run() {
             try {
                 int v = web.volumen();
@@ -660,6 +745,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void aplicarFondo() {
         if (platica != 2 || cerrado) return;
         final int n = fondo();
+        if (porWifi()) return;
         if (musicaEstereo()) {
             musica.execute(new Runnable() { @Override public void run() { try { if (volAntes >= 0 && platica == 2) web.volumen(volAntes * n / 100); } catch (Exception e) { /* se queda como estaba */ } } });
             return;
@@ -706,7 +792,7 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile boolean pausadaAlla;
     /** El audio del telefono se pausa solo; el Spotify del estereo hay que pedirselo. */
     private void pausarAlla() {
-        if (platica == 2 || pausadaAlla || !musicaEstereo() || !suenaAlla || !web.conectado()) return;
+        if (porWifi() || platica == 2 || pausadaAlla || !musicaEstereo() || !suenaAlla || !web.conectado()) return;
         pausadaAlla = true;
         musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* sigue sonando */ } } });
     }
@@ -1448,7 +1534,7 @@ public final class Voz extends Service implements Control.Dueno {
         } }).start();
     }
     private void oirLibro(String id) {
-        if (musicaEstereo() && (suenaAlla || pausadaAlla) && web.conectado()) { suenaAlla = false; pausadaAlla = false; musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } }); }
+        if (musicaEstereo() && (suenaAlla || pausadaAlla) && (web.conectado() || porWifi())) { suenaAlla = false; pausadaAlla = false; if (porWifi()) hazEnEstereo("m:parar"); else musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } }); }
         Lector.abrir(this, id);
     }
     /** El titulo coincide de verdad: todas las palabras importantes que pidio estan en el titulo o el autor. */
@@ -1634,6 +1720,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (Lector.manda() && Lector.actual.tecla(k)) return;
             pausadaAlla = false;
             if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) suenaAlla = !suenaAlla; else suenaAlla = k != KeyEvent.KEYCODE_MEDIA_PAUSE;
+            if (porWifi()) { hazEnEstereo(k == KeyEvent.KEYCODE_MEDIA_NEXT ? "m:siguiente" : k == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "m:anterior" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "m:parar" : k == KeyEvent.KEYCODE_MEDIA_PLAY ? "m:seguir" : "m:pausa"); return; }
             if (musicaEstereo() && web.conectado()) {
                 final String b = k == KeyEvent.KEYCODE_MEDIA_NEXT ? "next" : k == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "previous" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "pause" : k == KeyEvent.KEYCODE_MEDIA_PLAY ? "play" : "cambiar";
                 musica.execute(new Runnable() { @Override public void run() { try { web.boton(b); } catch (Exception e) { h.post(new Runnable() { @Override public void run() { aviso = "Spotify no obedeció en el estéreo"; } }); } } });
@@ -1667,6 +1754,7 @@ public final class Voz extends Service implements Control.Dueno {
     private Runnable poner(final String que, final boolean varias) {
         return new Runnable() { @Override public void run() {
             ultimaDelBloque = "";
+            if (!web.conectado() && porWifi()) { ponerAlla(que); return; }
             if (!web.conectado()) { buscarEnApp(que).run(); aviso = "Para que Spotify le dé play solo, ábreme y toca Conectar Spotify."; return; }
             tocar(null, que, varias);
         } };
@@ -1686,6 +1774,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void tocar(final List<String> cs, final String que, final boolean varias, final SpotifyWeb.Eleccion hecha, final String guardar) {
         musica.execute(new Runnable() { @Override public void run() {
             String mal = null;
+            final String busca = que != null && !que.isEmpty() ? que : cs != null && !cs.isEmpty() ? cs.get(0) : "";
             try {
                 SpotifyWeb.Eleccion e = hecha != null ? hecha : cs == null || cs.isEmpty() ? null : web.bloque(cs, gustos);
                 if (e != null && hecha == null && guardar != null) listas().sumar(guardar, e.pistas, true);
@@ -1694,6 +1783,7 @@ public final class Voz extends Service implements Control.Dueno {
                 else {
                     String ap = aparatoEstereo();
                     final boolean alla = ap != null;
+                    if (ap == null && porWifi()) { ponerAlla(busca.isEmpty() ? e.nombre : busca); contesto = "Va " + e.nombre; web.sinFalla(); return; }
                     if (ap == null) ap = miAparato(false);
                     // Si no se sabe cual es, se le da play un momento aqui: el que quede activo es este telefono.
                     if (ap == null) { h.post(tecla(KeyEvent.KEYCODE_MEDIA_PLAY)); Thread.sleep(2500); ap = miAparato(audio.isMusicActive()); }
@@ -1737,6 +1827,7 @@ public final class Voz extends Service implements Control.Dueno {
                 mal = "Algo falló al poner la música. Mira el detalle en Conectar Spotify.";
                 Datos.p(Voz.this).edit().putString("sp_falla", "Interno: " + e.getClass().getSimpleName() + " " + (e.getMessage() == null ? "" : e.getMessage().length() > 120 ? e.getMessage().substring(0, 120) : e.getMessage())).commit();
             }
+            if (mal != null && porWifi() && !busca.isEmpty()) { ponerAlla(busca); return; } // sin la conexion oficial, el estereo la busca o pone lo descargado
             if (mal == null) web.sinFalla(); else avisar(mal);
         } });
     }
@@ -1753,12 +1844,19 @@ public final class Voz extends Service implements Control.Dueno {
     /** El Spotify del estereo, si se eligio para la musica. Si esta cerrado, lo abre y espera. null: suena en el telefono. */
     private String aparatoEstereo() throws Exception {
         String n = Datos.p(this).getString("musica_en", "");
-        if (n.isEmpty() || !hayApp()) return null;
-        String id = web.aparatoPorNombre(n);
+        if (!musicaEstereo()) return null;
+        java.util.List<String> l = new ArrayList<String>();
+        if (!n.isEmpty()) l.add(n);
+        if (porWifi()) l.addAll(java.util.Arrays.asList(estereoNombres));
+        String[] a = l.toArray(new String[0]);
+        String id = web.aparatoDe(a);
         if (id != null) return id;
+        if (porWifi() && SystemClock.elapsedRealtime() < sinConnect) return null;
+        if (porWifi()) { hazEnEstereo("m:despierta"); for (int i = 0; i < 3 && id == null; i++) { Thread.sleep(2000); id = web.aparatoDe(a); } if (id != null) return id; } // sin tapar el mapa
         hazEnEstereo("spotify");
-        for (int i = 0; i < 6 && id == null; i++) { Thread.sleep(2500); id = web.aparatoPorNombre(n); }
-        if (id == null) avisar("Spotify no abrió en el estéreo. La pongo en el teléfono.");
+        for (int i = 0; i < 6 && id == null; i++) { Thread.sleep(2500); id = web.aparatoDe(a); }
+        if (id == null && porWifi()) sinConnect = SystemClock.elapsedRealtime() + 10 * 60000L; // no se reconoce: por un rato se le pide directo al estereo
+        else if (id == null) avisar("Spotify no abrió en el estéreo. La pongo en el teléfono.");
         else hazEnEstereo("menu");
         return id;
     }
@@ -1790,7 +1888,7 @@ public final class Voz extends Service implements Control.Dueno {
             musica.execute(new Runnable() { @Override public void run() {
                 try {
                     SpotifyWeb.Eleccion e = web.bloque(r.canciones, gustos);
-                    String ap = musicaEstereo() ? web.aparatoPorNombre(Datos.p(Voz.this).getString("musica_en", "")) : miAparato(false);
+                    String ap = musicaEstereo() ? aparatoEstereo() : miAparato(false);
                     if (e != null && ap != null && (dj || !momento.isEmpty())) { web.formar(e, ap); ultimaDelBloque = ultimo(e); if (!momento.isEmpty()) listas().sumar(Animo.clave(momento), e.pistas, true); }
                 } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
                 pidiendoBloque = false;
@@ -2266,8 +2364,8 @@ public final class Voz extends Service implements Control.Dueno {
         });
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
-            @Override public void onDone(String id) { fin(id); }
-            @Override public void onError(String id) { fin(id); }
+            @Override public void onDone(String id) { if (id.startsWith("w")) hechoAlla(id, true); else fin(id); }
+            @Override public void onError(String id) { if (id.startsWith("w")) hechoAlla(id, false); else fin(id); }
         });
     }
 
@@ -2305,7 +2403,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (dv == null) delTelefono(t, f); else deDalevoz(dv, t, voz, f);
         if (estado != HABLANDO) return;
         arrancarOido(); // asi puedes interrumpirla diciendo su nombre
-        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, (long) (10000 + t.length() * 130L / ritmo()));
+        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, (long) ((porWifi() ? 16000 : 10000) + t.length() * 130L / ritmo()));
     }
 
     // Tono en semitonos y velocidad en por ciento; valen igual para las dos voces.
@@ -2333,7 +2431,8 @@ public final class Voz extends Service implements Control.Dueno {
         for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(n)) { tts.setVoice(v); vozPuesta = n; return; }
     }
 
-    private void delTelefono(String t, int f) {
+    private void delTelefono(String t, int f) { if (!vozAlla(t, f)) vozAqui(t, f); }
+    private void vozAqui(String t, int f) {
         if (ttsListo) {
             vozPropia();
             tts.setPitch(tonoVoz());
@@ -2379,6 +2478,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     private void sonar(File a, final String t, final int f) {
         callar();
+        if (f >= 0) { vozTexto = t; if (publicarVoz(a, t, f, tonoVoz(), ritmo())) return; }
         final MediaPlayer m = new MediaPlayer();
         suena = m;
         try {
@@ -2416,6 +2516,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private void callar() {
+        vozN = 0;
         if (tts != null) tts.stop();
         MediaPlayer m = suena;
         suena = null;
@@ -2521,7 +2622,7 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile long hazHora = 0, hazn = 0;
     void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
-    boolean musicaEstereo() { return hayApp() && !Datos.p(this).getString("musica_en", "").isEmpty(); }
+    boolean musicaEstereo() { return porWifi() || hayApp() && Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty(); }
 
     void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }
 
@@ -2542,19 +2643,20 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }
 
     @Override public boolean orden(final String o) {
-        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app|platicar|fondo\\d{1,3}")) return false;
+        if (!o.matches("hablar|cancelar|anterior|pausa|siguiente|sube|baja|dj|remix|spotify|waze|maps|productividad|visto|app|platicar|voz(?:fin|mal)\\d{1,15}|fondo\\d{1,3}")) return false;
         if (o.equals("app")) { appVista = SystemClock.elapsedRealtime(); return true; }
         if (o.equals("visto")) { destinoEstereo = ""; return true; }
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
-            if (o.equals("hablar")) activar();
+            if (o.startsWith("voz")) vozTermino(Long.parseLong(o.substring(6)), o.startsWith("vozfin"));
+            else if (o.equals("hablar")) activar();
             else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
             else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));
             else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); mudo = false; if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }

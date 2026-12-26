@@ -58,6 +58,8 @@ final class Solo {
         else if (o.equals("pausa")) { intento++; if (sonando()) tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); else seguir(); }
         else if (o.equals("remix")) Principal.panel = "musicateclado";
         else if (o.equals("dj")) Principal.panel = "musica";
+        else if (o.equals("parar")) { intento++; e.sonido.parar(new Runnable() { @Override public void run() { tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); } }); }
+        else if (o.equals("despierta")) despertar();
         else if (o.equals("seguir")) seguir();
         else if (o.equals("descargadas")) descargadas();
         else if (o.startsWith("poner:")) poner(o.substring(6));
@@ -76,7 +78,8 @@ final class Solo {
     private android.media.browse.MediaBrowser puente;
     private final Runnable soltar = new Runnable() { @Override public void run() { if (puente != null) { try { puente.disconnect(); } catch (RuntimeException x) { /* ya */ } puente = null; } } };
     /** El play va derecho a Spotify. El general de Android le cae a la ultima app que sono, que en un estereo suele ser el radio. */
-    private void playSpotify() {
+    private void playSpotify() { despertar(); darPlay(); }
+    private void despertar() {
         h.removeCallbacks(soltar);
         try {
             java.util.List<android.content.pm.ResolveInfo> l = e.getPackageManager().queryIntentServices(new Intent("android.media.browse.MediaBrowserService").setPackage(Mapas.SPOTIFY), 0);
@@ -86,6 +89,8 @@ final class Solo {
             }
         } catch (RuntimeException x) { puente = null; }
         h.postDelayed(soltar, 20000);
+    }
+    private void darPlay() {
         try {
             for (android.content.pm.ResolveInfo x : e.getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(Mapas.SPOTIFY), 0)) {
                 android.content.ComponentName c = new android.content.ComponentName(Mapas.SPOTIFY, x.activityInfo.name);

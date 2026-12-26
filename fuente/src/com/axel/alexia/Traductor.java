@@ -81,7 +81,7 @@ public final class Traductor extends Piezas {
         l.addView(rollo, p);
         estado = texto("", 18, SUAVE); estado.setGravity(Gravity.CENTER);
         l.addView(estado);
-        voz = boton("", new Runnable() { @Override public void run() { boolean si = !Datos.p(Traductor.this).getBoolean("tr_voz", true); Datos.p(Traductor.this).edit().putBoolean("tr_voz", si).apply(); if (!si && tts != null) { tts.stop(); hablando = false; } pintar(); } });
+        voz = boton("", new Runnable() { @Override public void run() { boolean si = !platica(); Datos.p(Traductor.this).edit().putBoolean("tr_platica", si).apply(); if (!si) callar(); pintar(); } });
         l.addView(voz, alto());
         grande = boton("", new Runnable() { @Override public void run() { if (hilo == null) iniciar(); else parar(); } });
         grande.setTextSize(24); grande.setMinHeight(dp(92));
@@ -94,6 +94,9 @@ public final class Traductor extends Piezas {
         });
         pintar();
     }
+    /** Ida y vuelta: dice en voz alta cada traduccion. Si no, solo la escribe. */
+    private boolean platica() { return Datos.p(this).getBoolean("tr_platica", false); }
+    private void callar() { frase++; hablando = false; if (tts != null) tts.stop(); }
     private void callo(final String id) { h.postDelayed(new Runnable() { @Override public void run() { if (id.equals("t" + frase)) { hablando = false; pintar(); } } }, 250); }
 
     @Override protected void onResume() {
@@ -101,13 +104,14 @@ public final class Traductor extends Piezas {
         visible = true;
         if (empezar > 0 && SystemClock.elapsedRealtime() - empezar < 8000) { empezar = 0; iniciar(); }
     }
-    @Override protected void onStop() { super.onStop(); visible = false; parar(); }
+    @Override protected void onStop() { super.onStop(); visible = false; parar(); callar(); }
     @Override protected void onDestroy() { super.onDestroy(); red.shutdownNow(); if (tts != null) tts.shutdown(); }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { super.onRequestPermissionsResult(c, p, r); if (tiene(Manifest.permission.RECORD_AUDIO)) iniciar(); }
 
     private void pintar() {
         idioma.setText("Español  ⇄  " + (!fijo().isEmpty() ? nombre(cual()) : oido() ? nombre(cual()) + " (detectado)" : "Detectar solo"));
-        voz.setText(Datos.p(this).getBoolean("tr_voz", true) ? "Decir la traducción: sí" : "Decir la traducción: no, solo letras");
+        voz.setText(platica() ? "Plática ida y vuelta: la digo en voz alta" : "Solo escrito: toca Hablar en cada frase");
+        android.graphics.drawable.GradientDrawable gv = new android.graphics.drawable.GradientDrawable(); gv.setColor(platica() ? 0xFF6C3BD1 : 0xFF2A3B5C); gv.setCornerRadius(dp(14)); voz.setBackground(gv);
         boolean si = hilo != null;
         grande.setText(si ? "Detener" : "Empezar a traducir");
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(si ? 0xFFB3261E : 0xFF1B8A4B); g.setCornerRadius(dp(20)); grande.setBackground(g);
@@ -181,8 +185,9 @@ public final class Traductor extends Piezas {
             if (!o.isEmpty() && !t.isEmpty()) {
                 String d = otro(j.optString("de"));
                 if (auto && !mio && !d.isEmpty()) Datos.p(this).edit().putString("tr_oido", d).apply(); // desde aqui, tu español va a ese idioma
-                hoja(o, t, mio);
-                if (hilo != null && Datos.p(this).getBoolean("tr_voz", true)) decir(t, mio ? new Locale(id) : new Locale("es", "MX"));
+                Locale l = mio ? new Locale(id) : new Locale("es", "MX");
+                hoja(o, t, mio, l);
+                if (hilo != null && platica()) decir(t, l);
             }
         } catch (Exception e) { /* no se entendio esa frase */ }
         pintar();
@@ -194,12 +199,15 @@ public final class Traductor extends Piezas {
         if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "t" + f) != TextToSpeech.SUCCESS) { hablando = false; return; }
         h.postDelayed(new Runnable() { @Override public void run() { if (f == frase) { hablando = false; pintar(); } } }, 6000 + t.length() * 120L);
     }
-    private void hoja(String o, String t, boolean mio) {
+    private void hoja(String o, final String t, boolean mio, final Locale l) {
         LinearLayout c = columna();
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(mio ? 0xFF1F5FA8 : TARJETA); g.setCornerRadius(dp(16)); c.setBackground(g);
         c.setPadding(dp(14), dp(8), dp(14), dp(10));
         c.addView(texto(o, 15, mio ? 0xFFDBE9FF : SUAVE));
         TextView v = texto(t, 23, TEXTO); v.setTextIsSelectable(true); c.addView(v);
+        Button b = boton("▶  Hablar", new Runnable() { @Override public void run() { if (hablando) callar(); else decir(t, l); pintar(); } });
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(dp(150), -2); q.topMargin = dp(6);
+        c.addView(b, q);
         LinearLayout.LayoutParams p = alto();
         if (mio) p.leftMargin = dp(28); else p.rightMargin = dp(28);
         hojas.addView(c, p);

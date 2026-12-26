@@ -1,7 +1,7 @@
 {
- "codigo": 33,
- "nombre": "2.22",
- "archivo": "Alexia-2.22.apk",
- "sha256": "8e5da561cd207846ece78e37e503dcafbd85fcad6060f662a41e30b1aacd3674",
- "cambios": "El traductor detecta el idioma solo, y puedes mover los botones de teclado, cámara y traductor"
+ "codigo": 34,
+ "nombre": "2.23",
+ "archivo": "Alexia-2.23.apk",
+ "sha256": "c2babe468a8eec5a9657752afb1a59b570b614d074b5f85302d43dfafebcb88a",
+ "cambios": "Traductor: botón Hablar en cada frase y modo plática ida y vuelta"
 }

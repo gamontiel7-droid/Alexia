@@ -145,6 +145,7 @@ public final class Despertar extends Service {
         if (mia != vez || ultimoDicho == mia) return;
         ultimoDicho = mia;
         if (melodia != null) melodia.volumen(1);
+        if (!alarma() && musica != null && !musica.isEmpty() && fase == Despertador.YA && !pedida) { pedida = true; ponerSpotify(mia); h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez && !spotify) terminar(true); } }, 28000); return; } // un recordatorio con cancion la pone y se quita
         if (!alarma()) { h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez) terminar(true); } }, 1500); return; }
         if (tipo.equals(Cita.ALARMA) && !pedida) { pedida = true; ponerSpotify(mia); }
         // Si no se levanta, se lo vuelve a decir cada minuto y medio.
@@ -166,17 +167,25 @@ public final class Despertar extends Service {
                     String que = musica == null || musica.isEmpty() ? Datos.p(Despertar.this).getString("des_musica", "") : musica;
                     if (que.trim().isEmpty()) que = "música para despertar con buena vibra";
                     // Si ya junto canciones para ese momento, usa esas; si no, busca una lista.
-                    List<String[]> mias = new Listas(Despertar.this).canciones(musica == null || musica.isEmpty() ? "mañana" : Animo.clave(musica));
-                    SpotifyWeb.Eleccion e = mias.size() >= 8 ? SpotifyWeb.conocidas(mias, 30) : web.elegir(que, true);
+                    // "Con la cancion Querida": esa, no una lista parecida.
+                    boolean esa = musica != null && !musica.isEmpty() && Animo.momento("pon musica " + musica).isEmpty();
+                    List<String[]> mias = esa ? new java.util.ArrayList<String[]>() : new Listas(Despertar.this).canciones(musica == null || musica.isEmpty() ? "mañana" : Animo.clave(musica));
+                    SpotifyWeb.Eleccion e = mias.size() >= 8 ? SpotifyWeb.conocidas(mias, 30) : web.elegir(que, !esa);
                     String[] yo = {Datos.nombre(Despertar.this), Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL};
                     String ap = web.aparato(yo, false);
                     if (ap == null) { despertarSpotify(); for (int k = 0; k < 5 && ap == null && mia == vez; k++) { Thread.sleep(1800); ap = web.aparato(yo, false); } }
                     if (e != null && ap != null && mia == vez) { subirMusica(); web.tocar(e, ap); bien = esperarMusica(mia, 8); }
                 }
             } catch (Exception e) { /* se intenta con lo descargado */ }
+            // Sin la conexion de Spotify, o si fallo: se le pide a su app que busque y toque esa cancion.
+            if (!bien && mia == vez && internet() && musica != null && !musica.isEmpty()) try {
+                subirMusica();
+                startActivity(new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage("com.spotify.music").putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra(android.app.SearchManager.QUERY, musica).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                bien = esperarMusica(mia, 12);
+            } catch (Exception e) { /* queda lo descargado */ }
             // Sin internet, o si fallo: Spotify sigue con lo ultimo que tenia, y eso suena si esta descargado.
             if (!bien && mia == vez) { subirMusica(); despertarSpotify(); try { Thread.sleep(1500); if (!audio.isMusicActive()) { audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)); audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY)); } bien = esperarMusica(mia, 7); } catch (InterruptedException e) { return; } }
-            if (bien && mia == vez) h.post(new Runnable() { @Override public void run() { if (mia != vez || melodia == null) return; spotify = true; melodia.callar(); melodia = null; try { vibra.cancel(); } catch (RuntimeException e) { /* nada */ } vigilar(mia); } });
+            if (bien && mia == vez) h.post(new Runnable() { @Override public void run() { if (mia != vez) return; if (!alarma()) { spotify = true; volMusica = -1; terminar(false); return; } if (melodia == null) return; spotify = true; melodia.callar(); melodia = null; try { vibra.cancel(); } catch (RuntimeException e) { /* nada */ } vigilar(mia); } });
         } }).start();
     }
     private boolean esperarMusica(int mia, int seg) throws InterruptedException { int si = 0; for (int i = 0; i < seg * 2 && mia == vez; i++) { Thread.sleep(500); si = audio.isMusicActive() ? si + 1 : 0; if (si >= 3) return true; } return false; }

@@ -12,10 +12,22 @@ public final class Cita {
     long hora = 0;      // cuando toca, en milisegundos; 0 si falta
     int dias = 0;       // bit 0 domingo ... bit 6 sabado; 0 si es una sola vez
     int antes = -1;     // minutos de anticipacion pedidos
+    boolean yaPaso;     // dijo "hoy", pero esa hora ya paso
     boolean recordatorios; // borrar o listar recordatorios en vez de alarmas
 
-    private static final String NUM = "(?:\\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|veinticinco|treinta|cuarenta|cuarenta y cinco|cincuenta|sesenta|un|media)";
-    private static final String MOMENTO = "(?:(?:de|en|por) la (?:mañana|tarde|noche|madrugada)|del? (?:medio ?dia)|a ?\\.?m\\b\\.?|p ?\\.?m\\b\\.?)";
+    private static final String[] N = new String[60];
+    static {
+        String[] u = {"cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciseis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidos", "veintitres", "veinticuatro", "veinticinco", "veintiseis", "veintisiete", "veintiocho", "veintinueve"}, d = {"treinta", "cuarenta", "cincuenta"};
+        for (int k = 0; k < 60; k++) N[k] = k < 30 ? u[k] : d[k / 10 - 3] + (k % 10 == 0 ? "" : " y " + u[k % 10]);
+    }
+    /** Los numeros de uno a otro, en letras; los largos primero para que no se corten. */
+    private static String letras(int a, int b) { StringBuilder r = new StringBuilder(); for (int k = b; k >= a; k--) r.append(r.length() == 0 ? "" : "|").append(N[k]); return r.toString(); }
+    private static final String HORA = "(?:\\d{1,2}|una|" + letras(0, 23) + ")", MIN = "(?:\\d{1,2}|" + letras(0, 59) + ")", NUM = "(?:\\d{1,3}|sesenta|" + letras(0, 59) + "|una|un|media)";
+    private static final String MOMENTO = "(?:(?:de|en|por) la (?:mañana|tarde|noche|madrugada)|del? (?:medio ?dia)|[ap]m\\b)";
+    // Los minutos: "y media", "con 20", "30", "cuarenta y cinco". Sin "y" ni "con" deben ser de dos cifras, para no confundirlos con otra cosa.
+    private static final String MINUTOS = "(?: *: *(\\d{2})| +(?:y|con) +(media|cuarto|" + MIN + ")(?: minutos)?| +(\\d{2}|" + letras(10, 59) + "|cero " + "(?:" + letras(1, 9) + "))(?: minutos)?(?! +(?:de (?!la )|pesos|litros|minutos|horas)))?";
+    private static final String RELOJ = "\\b(?:(?:a|para|de|desde|como a|cuando sean)? ?las? )(" + HORA + ")(?!\\w)(?: +(?:horas|hrs))?" + MINUTOS + "(?: +(?:horas|hrs|en punto))*(?: *(" + MOMENTO + "))?(?: +(?:y|con) +(" + MIN + ") minutos)?(?!\\w)";
+    private static final String MES = "(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)";
     private static final String[] DIA = {"domingos?", "lunes", "martes", "miercoles", "jueves", "viernes", "sabados?"};
 
     /** Mismas letras y mismo largo, sin acentos ni signos: asi se puede cortar el texto original en el mismo lugar. */
@@ -27,15 +39,18 @@ public final class Cita {
         return b.toString();
     }
     static int numero(String s) {
-        s = s.trim();
+        s = s.trim().replaceFirst("^cero (?=\\S)", "");
         if (s.matches("\\d{1,3}")) return Integer.parseInt(s);
-        String[] n = {"cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince"};
-        if (s.equals("una")) return 1;
-        for (int i = 0; i < n.length; i++) if (n[i].equals(s)) return i;
-        if (s.equals("veinte")) return 20; if (s.equals("veinticinco")) return 25; if (s.equals("treinta") || s.equals("media")) return 30; if (s.equals("cuarenta")) return 40;
-        if (s.equals("cuarenta y cinco")) return 45; if (s.equals("cincuenta")) return 50; if (s.equals("sesenta")) return 60;
+        if (s.equals("un") || s.equals("una")) return 1;
+        if (s.equals("media")) return 30;
+        if (s.equals("sesenta")) return 60;
+        for (int i = 0; i < 60; i++) if (N[i].equals(s)) return i;
         return -1;
     }
+    /** Google escribe "5:30 p. m."; aqui queda "5:30 pm". */
+    static String derecho(String s) { return s.replaceAll("(?iu)(?<=[\\d\\s])([ap])\\s*\\.\\s*m\\b\\s*\\.?", " $1m ").replaceAll("(?iu)(?<=\\d)\\s*([ap])\\s?m\\b", " $1m").replaceAll("(?iu)(?<=\\d)\\.(?=\\d{2}\\b)", ":").replaceAll("(?iu)(?<=\\blas )(\\d{1,2})([0-5]\\d)(?![\\d:])", "$1:$2").replaceAll("\\s+", " ").trim(); }
+    /** Trae una hora de reloj o "en tantos minutos". */
+    static boolean trae(String s) { String p = plano(derecho(s)); return Pattern.compile(RELOJ).matcher(p).find() || p.matches(".*\\b(?:en|dentro de) " + NUM + " (?:minutos?|horas?).*") || p.matches(".*\\bmedio ?dia\\b.*"); }
 
     // ---------- Texto que se va recortando ----------
     private static final class Resto {
@@ -46,6 +61,7 @@ public final class Cita {
 
     /** null si no tiene que ver con alarmas ni recordatorios. */
     static Cita de(String dicho, Calendar ahora, boolean sonando) {
+        dicho = derecho(dicho);
         String t = Comandos.limpiar(dicho);
         Cita c = new Cita();
         if (sonando && t.matches("(ya )?(apaga|apagala|para|parala|quita|quitala|calla|callate|silencio|detente|desactiva|cancela|ya estoy despierto|ya desperte|ya me desperte|ya me levante|desperte|me levante|gracias|buenos dias|listo|ya)( ya)?( la| el)?( alarma| despertador| recordatorio)?( gracias| alexa| alexia)*")) { c.tipo = APAGAR; return c; }
@@ -56,6 +72,9 @@ public final class Cita {
         boolean rec = t.matches("(?:(?:me )?(?:puedes|podrias|necesito que me|quiero que me) )?(recuerdame|recuerdes|recordar|recordarme|acuerdame|hazme acordar|me recuerdas|avisame|avises)\\b.*") || t.matches("(ponme|pon|crea|agrega|haz|hazme|programa|programame|agenda|agendame|guarda|anota|necesito|quiero|nuevo)?( un| el| otro)? ?recordatorio\\b.*") || t.matches("(agenda|agendame) .*");
         boolean ala = t.matches("(?:(?:me )?(?:puedes|podrias|necesito que me|quiero que me) )?(despiertame|despertarme|despiertes|levantame|levantes|me despiertas)\\b.*") || t.matches("(ponme|pon|crea|agrega|programa|programame|activa|activame|prende|haz|necesito|quiero|nueva)?( una| la| otra| mi| el| un)? ?(alarma|despertador)\\b.*");
         boolean tie = t.matches("(ponme|pon|crea|programa|activa|inicia|haz)?( un| el)? ?(temporizador|cronometro|timer)\\b.*") || t.matches("(cuenta|avisame en|toma el tiempo de) .*\\b(minutos?|segundos?|horas?)");
+        // "Pon la cancion X hoy a las 6 de la tarde": es una alarma que toca esa cancion.
+        boolean cita = !borra && !rec && !ala && !tie && (t.matches("(?:cuando|a la hora que|en cuanto) (?:suene|toque|sea la hora de) (?:la |mi )?alarma\\b.*") || t.matches("(?:pon|ponme|toca|tocame|reproduce|reproduceme|quiero que (?:me )?(?:pongas|suene|toques|reproduzcas)|que (?:me )?(?:suene|pongas))\\b.*") && plano(dicho).matches(".*(?:\\ba|\\bpara) +(?=las? )(?:" + RELOJ + ").*") && t.matches(".*(?:\\b[ap]m\\b|\\bde la (?:mañana|tarde|noche|madrugada)\\b|\\bhoy\\b|(?<!la )\\bmañana\\b).*"));
+        if (cita) ala = true;
         if (!borra && !rec && !ala && !tie) return null;
         if (rec && t.matches("avisame (?!a las?\\b|en\\b|el\\b|mañana\\b|cuando sean\\b|\\d).*")) return null;
         c.tipo = borra ? BORRAR : tie ? TIEMPO : rec ? RECORDATORIO : ALARMA;
@@ -64,24 +83,52 @@ public final class Cita {
         Resto r = new Resto(dicho.trim());
         r.saca("^ *(?:(?:oye|hey|ok|okay|a ver|bueno) *)*(?:alexa|alexia|alexis)? *");
         r.saca("\\b(?:por favor|porfavor|porfa|porfis)\\b");
-        r.saca("^ *(?:(?:me )?(?:puedes|podrias|necesito que me|quiero que me) )? *(?:recuerdame|recuerdes|recordarme|recordar|acuerdame|hazme acordar|me recuerdas|avisame|avises|despiertame|despertarme|despiertes|levantame|levantes|me despiertas|agendame|agenda(?! ?\\w* recordatorio))\\b(?: de)?");
+        r.saca("^ *(?:(?:me )?(?:puedes|podrias|necesito que me|quiero que me) )? *(?:recuerdame|recuerdes|recordarme|recordar|acuerdame|hazme acordar|me recuerdas|avisame|avises|despiertame|despertarme|despiertes|levantame|levantes|me despiertas|agendame|agenda(?! ?\\w* recordatorio))\\b(?: de\\b)?");
         r.saca("^ *(?:ponme|pon|crea|agrega|haz|hazme|programa|programame|agendame|agenda|guarda|anota|activa|activame|prende|inicia|necesito|quiero|nuevo|nueva|cancela|quita|borra|elimina|desactiva|apaga)?(?: una| la| las| otra| mi| mis| el| los| un| otro| todas las| todos los)? *(?:alarmas?|despertador|recordatorios?|temporizador|cronometro|timer)\\b(?: (?:para|de) que)?");
-        Matcher m = r.saca("\\bcon (?:la |una )?(?:musica|canciones|cancion|rolas?)(?: (?:de|del))? (.+)$");
-        if (m != null && !rec) c.musica = m.group(1).trim();
+        r.saca("^ *(?:cuando|a la hora que|en cuanto) (?:suene|toque|sea la hora de) (?:la |mi )?alarma\\b");
+        if (!borra && !tie) c.cancion(r, rec);
+        Matcher m;
         m = r.saca("\\b(?:(?:y )?(?:avisame|recuerdame|dime|que me avises))? *(?:con )?(?:(media hora|una hora)|(" + NUM + ") (minutos?|horas?)) (?:antes|de anticipacion)\\b");
         if (m != null) c.antes = m.group(1) != null ? (m.group(1).startsWith("media") ? 30 : 60) : numero(m.group(2)) * (m.group(3).startsWith("hora") ? 60 : 1);
         c.cuando(r, (Calendar) ahora.clone());
         String x = r.o.replaceAll("\\s+", " ").trim();
         // Palabras sueltas que unian la hora con lo demas.
-        for (int i = 0; i < 4; i++) x = x.replaceAll("(?iu)^(que|de|para|a|y|el|la|por|,|\\.|:|es|tengo que|debo|hay que)\\s+(?=\\S)", "").replaceAll("(?iu)\\s+(para|a|el|y|de|en|por|que)$", "").replaceAll("^[ ,.:;]+|[ ,.:;]+$", "");
+        for (int i = 0; i < 4; i++) x = x.replaceAll("(?iu)^(que diga|diga|que|de|para|a|y|el|la|por|,|\\.|:|es|tengo que|debo|hay que)\\s+(?=\\S)", "").replaceAll("(?iu)\\s+(para|a|el|y|de|en|por|que)$", "").replaceAll("^[ ,.:;]+|[ ,.:;]+$", "");
         c.texto = rec ? x : "";
         return c;
     }
 
+    private static final String COSA = "(?:cancion(?:es)?|musica|rolas?|tema|playlist|lista)", FECHA = "(?:(?:para )?(?:hoy|pasado mañana|(?<!la )mañana)\\b|(?:para |todos )?(?:el|los) (?:domingos?|lunes|martes|miercoles|jueves|viernes|sabados?|dia \\d|dias|\\d{1,2} de " + MES + ")|todos los dias|entre semana|de (?:lunes|martes) a )";
+    /** Separa la cancion de lo demas: "con la cancion X a las 7", "a las 7 y que suene X". */
+    private void cancion(Resto r, boolean rec) {
+        String con = "(?:con|usando|y|que|para que|, *)", verbo = "(?:suene|suena|toque|toques|toca|tocame|ponga|pongas|pon|ponme|ponla|reproduce|reproduceme|reproduzca|reproduzcas|despiertes con|despiertame con|escuche|se escuche|se reproduzca)";
+        String spot = "(?:(?:abre|abreme|abras|abra|usa|entra a|entres a) (?:el |a )?spotify(?: (?:y|con|para|que))* *)";
+        String quien = "(?:(?:la |una |el |un |las |mi |esta |esa )?" + COSA + "(?: (?:llamada|que se llama|que dice|que es))?(?: (?:de|del))?)";
+        // En un recordatorio debe decir cancion, musica o Spotify; si no, "hablar con Juan" se tomaria por cancion.
+        String regla = rec ? "\\b(?:" + con + " *)*(?:me )?(?:" + spot + "(?:(?:que )?(?:me )?" + verbo + " )?" + quien + "?|(?:con|(?:me )?" + verbo + ") " + quien + ") +(.+)$"
+                : "\\b(?:" + con + " *)*(?:me )?(?:" + spot + "(?:(?:que )?(?:me )?" + verbo + " )?" + quien + "?|" + verbo + "(?: " + quien + ")?|(?:con|usando)(?: " + quien + ")?(?! +" + NUM + " minutos)) +(.+)$";
+        Matcher m = Pattern.compile(regla).matcher(r.p);
+        if (!m.find()) return;
+        String x = r.o.substring(m.start(1), m.end(1)), px = r.p.substring(m.start(1), m.end(1)), antes = r.o.substring(0, m.start());
+        if (px.trim().matches("(?:" + MIN + "|media|cuarto)(?: minutos)?(?: " + MOMENTO + ")?")) return; // "las 7 con 30": son los minutos
+        // Si la hora o el dia quedaron despues del nombre de la cancion, se regresan a su lugar.
+        int k = px.length();
+        Matcher q = Pattern.compile("(?:\\b" + FECHA + " *)*(?:" + RELOJ + ")").matcher(px);
+        if (!Pattern.compile(RELOJ).matcher(plano(antes)).find() && q.find()) k = q.start();
+        else { q = Pattern.compile("\\b" + FECHA + "[^,]{0,25}$").matcher(px); if (!Pattern.compile("\\b" + FECHA).matcher(plano(antes)).find() && q.find() && q.start() > 0) k = q.start(); }
+        String resto = x.substring(k);
+        x = x.substring(0, k);
+        for (int i = 0; i < 3; i++) x = x.trim().replaceAll("(?iu)\\s*(?:(?:para )?cuando (?:suene|toque|despierte|me despierte|sea la hora).*|(?:en|de|desde) spotify|por favor|a esa hora|para|,)$", "").replaceAll("^[ ,.:;“\"]+|[ ,.:;”\"]+$", "");
+        if (x.isEmpty()) return;
+        musica = x;
+        r.o = antes + " " + resto; r.p = plano(r.o);
+    }
+
     private void cuando(Resto r, Calendar a) {
         long ya = a.getTimeInMillis();
-        // En 20 minutos
-        Matcher m = r.saca("\\b(?:en|dentro de|de|por)? *(?:(" + NUM + ") horas?(?: (?:y|con) (" + NUM + ")(?: minutos)?)?|(" + NUM + "|\\d{1,3}) (minutos?|segundos?|minutitos?)|(media) hora|una (hora) y media)(?! de la)(?!\\w)");
+        // En 20 minutos. Si dijo una hora de reloj, "con 10 minutos" es parte de esa hora.
+        boolean reloj = !tipo.equals(TIEMPO) && Pattern.compile(RELOJ).matcher(r.p).find() && !r.p.matches(".*\\b(?:en|dentro de) (?:" + NUM + " (?:horas?|minutos?)|media hora).*");
+        Matcher m = reloj ? null : r.saca("\\b(?:(?:en|dentro de|de|por) +" + (tipo.equals(TIEMPO) ? ")?" : ")") + "(?:(" + NUM + ") horas?(?: (?:y|con) (" + NUM + ")(?: minutos)?)?|(" + NUM + ") (minutos?|segundos?|minutitos?)|(media) hora|una (hora) y media)(?! de la)(?!\\w)");
         if (m != null) {
             long s;
             if (m.group(6) != null) s = 5400;
@@ -94,40 +141,58 @@ public final class Cita {
         // Dias
         String D = "(?:domingos?|lunes|martes|miercoles|jueves|viernes|sabados?)";
         int suma = -1, dia = -1;
-        if (r.saca("\\b(?:todos los dias|diario|diariamente|cada dia|a diario)\\b") != null) dias = 127;
+        boolean hoy = false;
+        String parte = "";
+        Calendar fecha = null;
+        // "El 29 de diciembre", "el dia 30"
+        if ((m = r.saca("\\b(?:para )?(?:el )?(?:dia )?(\\d{1,2}|primero|" + letras(1, 31) + ") de (" + MES + ")(?: del? (20\\d{2}))?\\b")) != null || (m = r.saca("\\b(?:para )?(?:el )?dia (\\d{1,2}|primero|" + letras(1, 31) + ")()()\\b(?! de)")) != null) {
+            int d = m.group(1).equals("primero") ? 1 : numero(m.group(1));
+            String[] me = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"};
+            int mes = -1;
+            for (int i = 0; m.group(2) != null && i < 12; i++) if (m.group(2).startsWith(me[i]) || i == 8 && m.group(2).startsWith("set")) mes = i;
+            if (d >= 1 && d <= 31) {
+                fecha = poner(a, 0, 0, 0);
+                for (int i = 0; i < 24 && (fecha.get(Calendar.DAY_OF_MONTH) != d || mes >= 0 && fecha.get(Calendar.MONTH) != mes || poner(a, 0, 0, 0).after(fecha)) ; ) { fecha.add(Calendar.DAY_OF_YEAR, 1); if (fecha.getTimeInMillis() - ya > 370L * 86400000) { fecha = null; break; } }
+                if (fecha != null) { suma = (int) Math.round((fecha.getTimeInMillis() - poner(a, 0, 0, 0).getTimeInMillis()) / 86400000.0); r.saca("\\b(?:el |este |proximo )*" + "(?:domingo|lunes|martes|miercoles|jueves|viernes|sabado)\\b"); }
+            }
+        }
+        if (suma >= 0) { /* ya se sabe el dia */ }
+        else if (r.saca("\\b(?:para )?(?:el dia de )?hoy\\b(?: mismo)?") != null) { suma = 0; hoy = true; }
+        else if ((m = r.saca("\\besta (mañana|tarde|noche|madrugada)\\b")) != null) { suma = 0; hoy = true; parte = "de la " + m.group(1); }
+        else if (r.saca("\\bpasado mañana\\b") != null) suma = 2;
+        else if (r.saca("(?<!la )\\bmañana\\b(?: mismo)?") != null) suma = 1;
+        if (suma >= 0) r.saca("^? *\\b(?:el |que es |es )*(?:domingo|lunes|martes|miercoles|jueves|viernes|sabado)\\b"); // "hoy sabado": manda el "hoy"
+        else        if (r.saca("\\b(?:todos los dias|diario|diariamente|cada dia|a diario)\\b") != null) dias = 127;
         else if (r.saca("\\b(?:entre semana|dias habiles)\\b") != null) dias = 62;
         else if (r.saca("\\b(?:los |cada )?(?:fines|fin) de semana\\b") != null) dias = 65;
         else if ((m = r.saca("\\b(?:de |del )?(" + D + ") (?:a|al) (" + D + ")\\b")) != null) { int x = dia(m.group(1)), y = dia(m.group(2)); for (int i = x; ; i = (i + 1) % 7) { dias |= 1 << i; if (i == y) break; } }
         else if ((m = r.saca("\\b(?:todos los|cada|los) ((?:" + D + ")(?:(?: y| e|,)? *(?:los )?(?:" + D + "))*)\\b")) != null) { Matcher q = Pattern.compile(D).matcher(m.group(1)); while (q.find()) dias |= 1 << dia(q.group()); }
-        else if (r.saca("\\bpasado mañana\\b") != null) suma = 2;
         else if ((m = r.saca("\\b(?:el |este |proximo )*(" + D + ")\\b(?: que viene| proximo)?")) != null) dia = dia(m.group(1));
-        else if (r.saca("\\bhoy\\b") != null) suma = 0;
         // Hora
         int h = -1, mi = 0;
-        String parte = "";
-        String Y = "(?:(?: ?:|:| y| con)? ?(\\d{2}|media|cuarto|" + NUM + ")(?: minutos)?)?";
         if ((m = r.saca("\\b(?:a |al |para |para el )(?:medio ?dia|media ?noche)\\b|\\b(?:medio ?dia|media ?noche)\\b")) != null) { h = m.group().contains("noche") ? 0 : 12; parte = "fija"; }
-        else if ((m = r.saca("\\b(?:a |para )?(?:las? )?(" + NUM + "|cuarto) para las? (" + NUM + ")\\b(?: horas)?(?: *(" + MOMENTO + "))?")) != null) {
-            int q = m.group(1).equals("cuarto") ? 15 : numero(m.group(1)); h = numero(m.group(2)); if (q > 0 && h >= 0) { mi = 60 - q; h = h == 0 ? 23 : h == 1 ? 12 : h - 1; } parte = m.group(3) == null ? "" : m.group(3);
-        } else if ((m = r.saca("\\b(?:a|para|de|desde|como a|cuando sean)? ?las? (" + NUM + ")(?!\\w)" + Y + "(?: horas| hrs| en punto)?(?: *(" + MOMENTO + "))?(?!\\w)")) != null || (m = r.saca("(?<!\\w)(\\d{1,2})(?::(\\d{2}))(?: horas| hrs)?(?: *(" + MOMENTO + "))?(?!\\w)")) != null
-                || (m = r.saca("(?<!\\w)(\\d{1,2})()(?: *(" + MOMENTO + "))(?!\\w)")) != null) {
+        else if ((m = r.saca("\\b(?:a |para )?(?:las? )?(" + MIN + "|cuarto)(?: minutos)? para las? (" + HORA + ")\\b(?: horas)?(?: *(" + MOMENTO + "))?")) != null) {
+            int q = m.group(1).equals("cuarto") ? 15 : numero(m.group(1)); h = numero(m.group(2)); if (q > 0 && h >= 0) { mi = 60 - q; h = h == 0 ? 23 : h == 1 ? 12 : h - 1; } if (m.group(3) != null) parte = m.group(3);
+        } else if ((m = r.saca(RELOJ)) != null || (m = r.saca("(?<!\\w)(\\d{1,2}|" + letras(1, 12) + "|una)(?!\\w)" + MINUTOS + "(?: +(?:horas|hrs))?(?: *(" + MOMENTO + "))()(?!\\w)")) != null || (m = r.saca("(?<!\\w)(\\d{1,2}):(\\d{2})()()()()(?!\\w)")) != null) {
             h = numero(m.group(1));
-            String y = m.group(2);
-            if (y != null && !y.isEmpty()) mi = y.equals("media") ? 30 : y.equals("cuarto") ? 15 : numero(y);
-            parte = m.group(3) == null ? "" : m.group(3);
+            String y = "";
+            for (int g : new int[]{2, 3, 4, 6}) if (y.isEmpty() && m.group(g) != null) y = m.group(g);
+            if (!y.isEmpty()) mi = y.equals("media") ? 30 : y.equals("cuarto") ? 15 : numero(y);
+            if (m.group(5) != null && !m.group(5).isEmpty()) parte = m.group(5);
         }
-        // "mañana" se busca al final, para no confundirlo con "de la mañana".
-        if (dias == 0 && suma < 0 && dia < 0 && r.saca("\\bmañana\\b") != null) suma = 1;
         if (h < 0 || h > 23 || mi < 0 || mi > 59) {
             m = r.saca("\\b(?:por|en|de) la (?:mañana|tarde|noche)\\b");
             return;
         }
         if (parte.isEmpty() && (m = r.saca("\\b(?:por|en|de) la (?:mañana|tarde|noche|madrugada)\\b")) != null) parte = m.group();
         boolean sabe = !parte.isEmpty() || h > 12 || h == 0;
-        if (parte.matches(".*(tarde|p ?\\.?m.*)")) { if (h < 12) h += 12; }
+        if (parte.matches(".*(tarde|pm.*)")) { if (h < 12) h += 12; }
         else if (parte.contains("noche") && !parte.equals("fija")) { if (h == 12) h = 0; else if (h < 12 && h >= 5) h += 12; }
-        else if (parte.matches(".*(madrugada|a ?\\.?m.*|mañana)")) { if (h == 12) h = 0; }
+        else if (parte.matches(".*(madrugada|am.*|mañana)")) { if (h == 12) h = 0; }
         else if (parte.contains("dia") && h < 6) h += 12;
+        if (hoy && !sabe) { // dijo "hoy": es la siguiente vez que den esas horas, hoy mismo
+            for (int o : new int[]{h % 12, h % 12 + 12}) if (poner(a, o, mi, 0).getTimeInMillis() > ya) { h = o; sabe = true; break; }
+        }
         boolean otroDia = suma > 0 || dia >= 0 || dias != 0;
         if (!sabe) {
             if (!tipo.equals(RECORDATORIO)) { if (h < 4) h += 12; else if (h == 12) h = 12; } // una alarma es para despertar: de 4 a 11 es de la mañana
@@ -141,7 +206,7 @@ public final class Cita {
         if (dias != 0) { hora = siguiente(ya, h, mi, dias); return; }
         if (dia >= 0) { suma = (dia - (a.get(Calendar.DAY_OF_WEEK) - 1) + 7) % 7; if (suma == 0 && poner(a, h, mi, 0).getTimeInMillis() <= ya) suma = 7; }
         long x = poner(a, h, mi, Math.max(0, suma)).getTimeInMillis();
-        if (x <= ya) x = poner(a, h, mi, Math.max(0, suma) + 1).getTimeInMillis();
+        if (x <= ya) { x = poner(a, h, mi, Math.max(0, suma) + 1).getTimeInMillis(); yaPaso = hoy; }
         hora = x;
     }
     private static int dia(String s) { for (int i = 0; i < 7; i++) if (s.matches(DIA[i])) return i; return 0; }
@@ -152,6 +217,26 @@ public final class Cita {
         a.setTimeInMillis(ya);
         for (int d = 0; d < 8; d++) { Calendar x = poner(a, h, m, d); if (x.getTimeInMillis() > ya && (dias == 0 || (dias >> (x.get(Calendar.DAY_OF_WEEK) - 1) & 1) == 1)) return x.getTimeInMillis(); }
         return poner(a, h, m, 1).getTimeInMillis();
+    }
+
+    // ---------- Cuando no se le entendio: lo que saco Gemini ----------
+    static String pide(String dicho, Calendar a) {
+        return "Hoy es " + new java.text.SimpleDateFormat("EEEE yyyy-MM-dd HH:mm", new Locale("es")).format(a.getTime()) + ". Una persona en México le dijo a su asistente: \"" + dicho.replace('"', ' ') + "\". Contesta SOLO un JSON {\"tipo\":\"alarma\"|\"recordatorio\"|\"nada\",\"fecha\":\"yyyy-MM-dd HH:mm\" o \"\" si no dijo hora,\"dias\":[números de 0 domingo a 6 sábado, solo si se repite],\"texto\":\"qué recordar\",\"musica\":\"canción, artista o género que quiere oír\"}. Si no dijo mañana o tarde, elige la próxima vez que den esas horas. No inventes nada que no haya dicho.";
+    }
+    static Cita deJson(String s, long ya) {
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(s.substring(s.indexOf('{'), s.lastIndexOf('}') + 1));
+            Cita c = new Cita();
+            c.tipo = j.optString("tipo");
+            if (!c.tipo.equals(ALARMA) && !c.tipo.equals(RECORDATORIO)) return null;
+            c.texto = c.tipo.equals(RECORDATORIO) ? j.optString("texto").trim() : "";
+            c.musica = j.optString("musica").trim();
+            org.json.JSONArray d = j.optJSONArray("dias");
+            for (int i = 0; d != null && i < d.length(); i++) if (d.optInt(i, -1) >= 0 && d.optInt(i) < 7) c.dias |= 1 << d.optInt(i);
+            if (!j.optString("fecha").isEmpty()) c.hora = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(j.optString("fecha")).getTime();
+            if (c.hora != 0 && (c.hora <= ya - 60000 || c.hora > ya + 400L * 86400000)) return null;
+            return c;
+        } catch (Exception e) { return null; }
     }
 
     // ---------- Decirlo ----------

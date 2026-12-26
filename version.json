@@ -1,7 +1,7 @@
 {
- "codigo": 56,
- "nombre": "2.45",
- "archivo": "Alexia-2.45.apk",
- "sha256": "dc52ef9da895facea78eaa9eb8e9c0b349e682cf2837fde9b0f34ba6268e8c08",
- "cambios": "Spotify reintenta solo cuando falla (error 502); puntitos contra el mareo; traductor de pantalla encima de cualquier app"
+ "codigo": 57,
+ "nombre": "2.46",
+ "archivo": "Alexia-2.46.apk",
+ "sha256": "ddc07cf993a6c4797af5a09df3c914622b701baf7fbd3bc6d746eff62623444d",
+ "cambios": "Alarmas y recordatorios: entiende hoy, a. m. y p. m., minutos y canciones; oye mejor su nombre y cuida el micrófono"
 }

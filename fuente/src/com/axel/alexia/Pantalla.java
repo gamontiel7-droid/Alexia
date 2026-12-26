@@ -66,7 +66,7 @@ public final class Pantalla extends Piezas {
         // Con una emergencia activa solo parece apagada: el mapa sigue hasta desactivarla en Seguridad.
         if (Voz.actual != null && Voz.actual.protegida()) Voz.actual.fingir(true); else stopService(new Intent(this, Voz.class));
     }
-    void tocarCirculo() { if (Voz.actual != null && Voz.actual.fingida) { Datos.p(this).edit().putBoolean("encendida", true).apply(); Voz.actual.fingir(false); } else if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else Voz.actual.activar(); }
+    void tocarCirculo() { if (Voz.actual != null && Voz.actual.fingida) { Datos.p(this).edit().putBoolean("encendida", true).apply(); Voz.actual.fingir(false); } else if (Voz.actual == null) { Voz.reclamar = true; encender(); } else if (Voz.actual.pausada()) Voz.actual.usarAqui(); else { Voz.actual.tocada(); Voz.actual.activar(); } }
     void orden(String o) { if (Voz.actual == null) aviso("Primero toca el círculo para encender a Alexia"); else Voz.actual.orden(o); }
     void abrirApp(String paquete, String nombre) { Intent i = getPackageManager().getLaunchIntentForPackage(paquete); if (i == null) aviso("No tienes instalado " + nombre); else ir(i); }
 

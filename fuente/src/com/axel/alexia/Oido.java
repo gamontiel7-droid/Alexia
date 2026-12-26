@@ -171,6 +171,14 @@ public final class Oido {
         return valor(0) >= minimo && valor(4) >= filtro;
     }
 
+    /** El detector casi nunca falla; el filtro a veces rechaza el nombre de verdad. Mientras mas seguro esta uno, menos se le pide al otro. */
+    static boolean acepta(float detector, float filtro, float exige) {
+        return detector >= .9f && filtro >= exige || detector >= .5f && filtro >= Math.min(.7f, exige * 3) || detector >= .1f && filtro >= Math.min(.85f, exige * 5);
+    }
+    /** 1 si dijo el nombre, -1 si casi, 0 si no. */
+    int juzga(short[] bloque, float exige) { escuchar(bloque); return acepta(valor(0), valor(4), exige) ? 1 : valor(0) >= .5f ? -1 : 0; }
+    /** Cuanto se le exige al filtro: sensible 0, 1 o 2; ajuste aprende solo de -3 a 4; con musica cerca, mas. */
+    static float exige(int sensible, int ajuste, boolean musica) { return (float) Math.min(.6, (sensible == 0 ? .3 : sensible == 2 ? .03 : .08) * Math.pow(.65, ajuste) * (musica ? 2.5 : 1)); }
     /** Igual que oye, con un nombre que grabo el usuario. */
     public boolean oyePropio(short[] bloque, float[] modelo, float limite) {
         mirar(bloque);

@@ -171,6 +171,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(mirarCancion, 3000);
         redPropia = new Propia(this);
         h.postDelayed(mirarSalida, 3000);
+        h.postDelayed(cuidarOido, 9000);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(spotify, f, Context.RECEIVER_EXPORTED);
@@ -669,6 +670,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     private void arrancarOido() {
         if (cerrado || grabando || enLlamada || fingida || pausada() || hiloOido != null || estado == OYENDO) return;
+        oidoVivo = oidoSuena = SystemClock.elapsedRealtime();
         Thread t = new Thread(new Runnable() { @Override public void run() { oir(); } }, "oido");
         hiloOido = t;
         t.start();
@@ -720,6 +722,7 @@ public final class Voz extends Service implements Control.Dueno {
                 short[] b = new short[Oido.BLOQUE];
                 final float[] propio = Datos.modelo(this);
                 float[] lim = limites();
+                float exige = exigeAhora();
                 Nombre.Juez juez = new Nombre.Juez();
                 int cuenta = 1;
                 while (hiloOido == yo) {
@@ -730,13 +733,20 @@ public final class Voz extends Service implements Control.Dueno {
                         n += k;
                     }
                     if (hiloOido != yo) break;
-                    if (cuenta++ % 10 == 0) lim = limites();
-                    boolean nombre = propio == null && oido.oye(b, lim[0], lim[1]);
-                    if (propio != null) { oido.mirar(b); nombre = juez.oye(oido.propio(propio), lim[2], lim[3]); }
+                    long ahora = SystemClock.elapsedRealtime();
+                    oidoVivo = ahora;
+                    int pico = 0;
+                    for (short q : b) pico = Math.max(pico, Math.abs(q));
+                    if (pico > 2) oidoSuena = ahora; // un microfono de verdad nunca da silencio perfecto
+                    if (cuenta++ % 10 == 0) { lim = limites(); exige = exigeAhora(); }
+                    int j = propio == null ? oido.juzga(b, exige) : 0;
+                    if (j < 0) casiHora = ahora;
+                    boolean nombre = j > 0;
+                    if (propio != null) { oido.mirar(b); float v = oido.propio(propio); if (v >= .8f) casiHora = ahora; nombre = juez.oye(v, lim[2], lim[3]); if (nombre) casiHora = 0; }
                     Frase fr = aux.frase;
                     if (fr != null && aux.escuchaFrase() && fr.oye(oido, aux.limite())) h.post(new Runnable() { @Override public void run() { if (!cerrado) aux.oida(); } });
                     if (nombre) {
-                        h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; activar(); } } });
+                        h.post(new Runnable() { @Override public void run() { if (hiloOido == yo) { hiloOido = null; porNombre = SystemClock.elapsedRealtime(); activar(); } } });
                         break;
                     }
                 }
@@ -755,11 +765,43 @@ public final class Voz extends Service implements Control.Dueno {
 
     // Poco sensible, normal y muy sensible: {detector, filtro, nombre propio de una vez, nombre propio dos veces casi seguidas}
     private static final float[][] LIMITES = {{0.25f, 0.7f, 0.995f, 0.97f}, {0.1f, 0.5f, 0.99f, 0.95f}, {0.02f, 0.5f, 0.975f, 0.88f}};
+    private volatile long oidoVivo = 0, oidoSuena = 0, casiHora = 0;
+    private long porNombre = 0, falsaHora = 0, revivido = 0;
+    private boolean conMusica() { return audio.isMusicActive() || porWifi && estereoSono; }
+    private float exigeAhora() { return Oido.exige(Datos.p(this).getInt("sensible", 1), Datos.p(this).getInt("oido_ajuste", 0), conMusica()); }
+    private void aprender(int d) { int a = Datos.p(this).getInt("oido_ajuste", 0); Datos.p(this).edit().putInt("oido_ajuste", Math.max(-3, Math.min(4, a + d))).apply(); }
+    /** Tuvo que tocar la pantalla justo despues de decir el nombre: se le exige un poco menos la proxima vez. */
+    void tocada() { if (casiHora > 0 && SystemClock.elapsedRealtime() - casiHora < 12000) { casiHora = 0; aprender(1); } }
+    /** Se activo por el nombre y nadie dijo nada. Dos veces en 15 minutos: se le exige un poco mas. */
+    private void falsa() {
+        long t = SystemClock.elapsedRealtime();
+        if (porNombre == 0 || t - porNombre > 25000) return;
+        porNombre = 0;
+        if (falsaHora > 0 && t - falsaHora < 15 * 60000L) { falsaHora = 0; aprender(-1); } else falsaHora = t;
+    }
+    /** Cada 5 segundos revisa que de verdad este oyendo; si el telefono le quito el microfono, lo vuelve a pedir. */
+    private final Runnable cuidarOido = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        long t = SystemClock.elapsedRealtime();
+        Thread x = hiloOido;
+        boolean debe = !grabando && !enLlamada && !fingida && !pausada() && estado == ESPERA && tel.llamada() != 2;
+        if (debe && x == null) arrancarOido();
+        else if (debe && (!x.isAlive() || oidoVivo > 0 && t - oidoVivo > 7000 || t - oidoSuena > 9000 && t - revivido > 20000)) {
+            if (x.isAlive() && t - oidoVivo < 7000 && t - oidoSuena > 9000) aviso = "Tu teléfono me quitó el micrófono. Lo estoy recuperando.";
+            revivido = t; oidoVivo = t; oidoSuena = t;
+            hiloOido = null; // el hilo viejo se da cuenta y termina solo
+            h.postDelayed(new Runnable() { @Override public void run() { arrancarOido(); } }, 400);
+        } else if (debe && aviso.startsWith("Tu teléfono me quitó") && t - oidoSuena < 2000) aviso = "";
+        h.postDelayed(this, 5000);
+    } };
     /** Con musica sonando en el telefono es mas exigente, para que la cancion no la despierte. */
     private float[] limites() {
         int s = Datos.p(this).getInt("sensible", 1);
         float[] l = LIMITES[s < 0 || s > 2 ? 1 : s];
-        return s != 0 && (audio.isMusicActive() || porWifi && suenaAlla) ? new float[]{Math.max(l[0], 0.25f), l[1], Math.max(l[2], 0.99f), Math.max(l[3], 0.95f)} : l;
+        l = s != 0 && conMusica() ? new float[]{l[0], l[1], Math.max(l[2], 0.99f), Math.max(l[3], 0.95f)} : l.clone();
+        double f = Math.pow(1.5, Datos.p(this).getInt("oido_ajuste", 0)); // lo aprendido tambien vale para el nombre propio
+        l[2] = (float) (1 - Math.min(.2, (1 - l[2]) * f)); l[3] = (float) (1 - Math.min(.3, (1 - l[3]) * f));
+        return l;
     }
 
     // ---------- Escuchar la orden ----------
@@ -986,6 +1028,7 @@ public final class Voz extends Service implements Control.Dueno {
             descansar(null);
             return;
         }
+        if (a.equals("No te escuché")) falsa();
         acabarPlatica();
         aviso = a;
         tono(ToneGenerator.TONE_PROP_NACK);
@@ -2171,16 +2214,42 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Alarmas y recordatorios ----------
     private String citaDicha = "";
     private long citaHora = 0;
+    private Cita citaLista;
+    private static boolean dudosa(String texto, Cita c) {
+        String t = Comandos.limpiar(texto);
+        if (c == null) return t.matches(".*\\b(alarma|recordatorio|recuerdame|despiertame|despertador)\\b.*") && t.split(" ").length > 3 && !t.matches("(que|cual|como|por que|cuando)\\b.*");
+        return c.hora == 0 && c.dias == 0 && (c.tipo.equals(Cita.ALARMA) || c.tipo.equals(Cita.RECORDATORIO)) && t.matches(".*(\\d|\\b(hoy|mañana|tarde|noche|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\\b).*");
+    }
+    private void entenderCita(final String texto, final Comandos.Orden o) {
+        estado = PENSANDO;
+        final int mio = ++turno;
+        final String llave = Datos.p(this).getString("gemini", ""), pide = Cita.pide(texto, java.util.Calendar.getInstance());
+        red.execute(new Runnable() { @Override public void run() {
+            final String[] r = Gemini.suelto(llave, pide, "", null, true, 9000);
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado || mio != turno) return;
+                Cita c = r[0].isEmpty() ? null : Cita.deJson(r[0], System.currentTimeMillis());
+                if (c == null) c = Cita.de(texto, java.util.Calendar.getInstance(), false);
+                if (c == null) { decir("No te entendí bien. Dime, por ejemplo: pon la alarma mañana a las 6 con la canción Querida.", null, false); return; }
+                citaLista = c;
+                cita(texto, o);
+            } });
+        } });
+    }
     private boolean cita(String texto, Comandos.Orden o) {
         boolean suena = Despertar.actual != null;
         java.util.Calendar ya = java.util.Calendar.getInstance();
-        Cita c = Cita.de(texto, ya, suena);
+        final boolean hecha = citaLista != null;
+        Cita c = hecha ? citaLista : Cita.de(texto, ya, suena);
+        citaLista = null;
         String antes = SystemClock.elapsedRealtime() - citaHora < 45000 ? citaDicha : "";
         citaDicha = "";
+        // Si por reglas no quedo claro pero habla de alarmas o trae numeros, se le pregunta a Gemini que quiso decir.
+        if (!hecha && antes.isEmpty() && conGemini() && internet() && dudosa(texto, c)) { entenderCita(texto, o); return true; }
         if (c == null && antes.isEmpty()) return false;
         if (c == null) { // contesta la pregunta que se le hizo
             if (o.tipo.equals(Comandos.CANCELAR)) return false;
-            c = Cita.de(antes + " " + (texto.trim().matches("(?i)(a |en |mañana|hoy|el |los |todos |de ).*") || antes.endsWith(" que") ? texto : "a las " + texto), ya, false);
+            c = Cita.de(antes + " " + (Cita.trae(texto) || texto.trim().matches("(?iu)(a |en |mañana|hoy|esta |el |los |todos |de ).*") || antes.endsWith(" que") ? texto : "a las " + texto), ya, false);
             if (c == null || c.hora == 0 && !antes.endsWith(" que")) return false;
         }
         if (c.tipo.equals(Cita.APAGAR)) { Despertar.actual.apagar(); decir("Listo. Que tengas buen día.", null, false); return true; }
@@ -2210,14 +2279,14 @@ public final class Voz extends Service implements Control.Dueno {
         if (c.hora == 0) { citaDicha = texto; citaHora = SystemClock.elapsedRealtime(); decir(c.tipo.equals(Cita.TIEMPO) ? "¿De cuántos minutos?" : "¿A qué hora?", null, true); if (c.tipo.equals(Cita.TIEMPO)) citaDicha = texto + " de"; return true; }
         if (c.tipo.equals(Cita.RECORDATORIO) && c.texto.isEmpty()) { citaDicha = texto + " que"; citaHora = SystemClock.elapsedRealtime(); decir("¿Qué te recuerdo?", null, true); return true; }
         Despertador.Aviso a = Despertador.poner(this, c);
-        String falta = Cita.faltan(a.hora - t);
+        String falta = Cita.faltan(a.hora - t), con = c.musica.isEmpty() || c.tipo.equals(Cita.TIEMPO) ? "" : ", con " + c.musica, paso = c.yaPaso ? "Esa hora ya pasó hoy. " : "Listo. ";
         if (c.tipo.equals(Cita.TIEMPO)) decir("Va, " + falta + ".", null, false);
-        else if (a.alarma()) decir("Listo, te despierto " + a.cuando(t) + ". Falta" + (falta.matches("(una|un) .*") ? " " : "n ") + falta + ".", null, false);
+        else if (a.alarma()) decir((c.yaPaso ? paso + "Te la puse " : "Listo, la alarma quedó ") + a.cuando(t) + con + ". Falta" + (falta.matches("(una|un) .*") ? " " : "n ") + falta + ".", null, false);
         else {
             // El recordatorio suena desde aqui, con o sin internet; ademas queda escrito en la pestaña Tareas.
             boolean copia = Datos.p(this).getBoolean("anotar", false) && Datos.p(this).getBoolean("rec_tareas", true);
             if (copia) { Anotar n = new Anotar(); n.tipo = "tarea"; n.concepto = conFecha(a.texto, a.hora, a.dias); encolar(n, texto, true); }
-            decir("Listo. Te recuerdo " + a.texto + ", " + a.cuando(t) + (a.antes > 0 ? ". Te aviso " + a.antes + " minutos antes." : "."), copia && a.hora - t > 3 * 60000L ? mandarYa() : null, false);
+            decir(paso + "Te recuerdo " + a.texto + ", " + a.cuando(t) + con + (a.antes > 0 ? ". Te aviso " + a.antes + " minutos antes." : "."), copia && a.hora - t > 3 * 60000L ? mandarYa() : null, false);
         }
         if (!Despertador.exacta(this)) aviso = "Permite las alarmas exactas en Ajustes, Alarmas y recordatorios";
         return true;
@@ -2837,7 +2906,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
             if (o.startsWith("voz")) vozTermino(Long.parseLong(o.substring(6)), o.startsWith("vozfin"));
-            else if (o.equals("hablar")) activar();
+            else if (o.equals("hablar")) { tocada(); activar(); }
             else if (o.equals("cancelar")) { tel.redaccion = null; cancelar(); }
             else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));
             else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); mudo = false; if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }

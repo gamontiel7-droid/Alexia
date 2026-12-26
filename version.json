@@ -1,7 +1,7 @@
 {
- "codigo": 37,
- "nombre": "2.26",
- "archivo": "Alexia-2.26.apk",
- "sha256": "dfcf36cef6d3db1b51e41db2418f19f14b7706e094ada879aac2fa19f962fd33",
- "cambios": "Estéreo: velocímetro en lugar de kilómetros. Teléfono: si falla la actualización, reintenta y dice la causa"
+ "codigo": 38,
+ "nombre": "2.27",
+ "archivo": "Alexia-2.27.apk",
+ "sha256": "59abf42b0de9d3091ace6a3f83413d5d05ebfae4c48f668173ef0afd96c7f488",
+ "cambios": "Traductor hasta abajo, versión instalada en la esquina y aviso inmediato de versiones nuevas"
 }

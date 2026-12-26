@@ -323,7 +323,10 @@ public final class Principal extends Activity {
             else panel = "traductor";
         } });
         px(tra, 22 * u); tra.setPadding(0, 0, 0, 0); tra.setSingleLine(true);
-        en(f, tra, W - 272 * u, 16 * u + a, 128 * u, a);
+        en(f, tra, W - 272 * u, H - 60 * u, 128 * u, 52 * u); // hasta abajo, en la fila de la musica
+        // Version instalada, muy chica, en la esquina.
+        TextView ve = texto("v" + Actualizador.version(this), 0, SUAVE); px(ve, 12 * u); ve.setPadding(0, 0, 0, 0); ve.setIncludeFontPadding(false); ve.setGravity(Gravity.LEFT | Gravity.BOTTOM);
+        en(f, ve, 5 * u, H - 17 * u, 70 * u, 15 * u);
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"};
         for (int k = 0; k < 3; k++) en(f, k == 1 ? pausa = (Simbolo) simbolo(e, s[k], n[k], fondo(VIDRIO)) : simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);

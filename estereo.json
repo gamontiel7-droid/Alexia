@@ -1,7 +1,7 @@
 {
- "codigo": 19,
- "nombre": "3.6",
- "archivo": "Estereo-3.6.apk",
- "sha256": "6b5df79c39c46e4f90d88f9458cef0b94f5f931b821807a5bc8075a1598333c6",
- "cambios": "Estéreo: velocímetro en lugar de kilómetros. Teléfono: si falla la actualización, reintenta y dice la causa"
+ "codigo": 20,
+ "nombre": "3.7",
+ "archivo": "Estereo-3.7.apk",
+ "sha256": "4b75cee43712c374686f809d46a211fb9fa516598d54c8980383ad0db312e4b2",
+ "cambios": "Traductor hasta abajo, versión instalada en la esquina y aviso inmediato de versiones nuevas"
 }

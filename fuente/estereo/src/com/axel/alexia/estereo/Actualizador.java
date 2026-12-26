@@ -50,7 +50,7 @@ public final class Actualizador extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
-                JSONObject j = new JSONObject(new String(bajar(BASE + "estereo.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
+                JSONObject j = new JSONObject(datos("estereo.json"));
                 String a = j.getString("archivo");
                 if (!a.matches("[A-Za-z0-9._-]{1,60}\\.apk")) throw new IOException("archivo");
                 nombre = j.getString("nombre");
@@ -88,7 +88,7 @@ public final class Actualizador extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
-                JSONObject j = new JSONObject(new String(bajar(BASE + "linea.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
+                JSONObject j = new JSONObject(datos("linea.json"));
                 ocupado = false;
                 instalar(app, "com.axel.alexia.linea", "Linea.apk", j.getString("sha256"));
             } catch (Exception e) { ocupado = false; decir("No pude descargarla. Revisa tu internet e intenta otra vez."); }
@@ -129,12 +129,18 @@ public final class Actualizador extends BroadcastReceiver {
         } }).start();
     }
 
+    /** La pagina de descargas tarda hasta 5 minutos en enterarse de una version nueva; esta otra direccion lo sabe en seguida. */
+    private static String datos(String cual) throws IOException {
+        try { return new String(bajar("https://api.github.com/repos/gamontiel7-droid/Alexia/contents/" + cual + "?ref=main", 20000), "UTF-8"); }
+        catch (IOException e) { return new String(bajar(BASE + cual + "?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"); }
+    }
     private static byte[] bajar(String u, int max) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         try {
             c.setConnectTimeout(10000);
             c.setReadTimeout(30000);
             c.setUseCaches(false);
+            if (u.startsWith("https://api.")) c.setRequestProperty("Accept", "application/vnd.github.raw+json");
             if (c.getResponseCode() != 200) throw new IOException("codigo " + c.getResponseCode());
             InputStream in = c.getInputStream();
             ByteArrayOutputStream b = new ByteArrayOutputStream();

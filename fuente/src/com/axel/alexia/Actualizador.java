@@ -64,6 +64,14 @@ public final class Actualizador extends BroadcastReceiver {
         nueva = j.getInt("codigo");
     }
 
+    /** Al abrir a Alexia, si hay version nueva y no esta ocupada, se actualiza y se vuelve a abrir. Una sola vez por version, por si algo falla. */
+    static void sola(Context c) {
+        if (Build.VERSION.SDK_INT < 31 || ocupado || !hay(c) || !Datos.p(c).getBoolean("act_sola", true) || Datos.p(c).getInt("act_probada", 0) >= nueva || !c.getPackageManager().canRequestPackageInstalls()) return;
+        Datos.p(c).edit().putInt("act_probada", nueva).putLong("act_abrir", System.currentTimeMillis()).commit();
+        android.widget.Toast.makeText(c, "Me actualizo a la versión " + nombre + ". Regreso en unos segundos.", android.widget.Toast.LENGTH_LONG).show();
+        instalar(c);
+    }
+
     static void instalar(final Context c) {
         if (ocupado || !hay(c)) return;
         ocupado = true;

@@ -165,7 +165,9 @@ public final class Despertar extends Service {
                 if (internet() && web.conectado()) {
                     String que = musica == null || musica.isEmpty() ? Datos.p(Despertar.this).getString("des_musica", "") : musica;
                     if (que.trim().isEmpty()) que = "música para despertar con buena vibra";
-                    SpotifyWeb.Eleccion e = web.elegir(que, true);
+                    // Si ya junto canciones para ese momento, usa esas; si no, busca una lista.
+                    List<String[]> mias = new Listas(Despertar.this).canciones(musica == null || musica.isEmpty() ? "mañana" : Animo.clave(musica));
+                    SpotifyWeb.Eleccion e = mias.size() >= 8 ? SpotifyWeb.conocidas(mias, 30) : web.elegir(que, true);
                     String[] yo = {Datos.nombre(Despertar.this), Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL};
                     String ap = web.aparato(yo, false);
                     if (ap == null) { despertarSpotify(); for (int k = 0; k < 5 && ap == null && mia == vez; k++) { Thread.sleep(1800); ap = web.aparato(yo, false); } }

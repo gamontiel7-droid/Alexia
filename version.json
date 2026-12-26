@@ -1,7 +1,7 @@
 {
- "codigo": 39,
- "nombre": "2.28",
- "archivo": "Alexia-2.28.apk",
- "sha256": "3346b154a5c9a38babbaeaa5b71b32ddc0c3eed38087b862890fbbc30a50ced4",
- "cambios": "Alarmas y recordatorios por voz; los nombres propios se oyen mejor"
+ "codigo": 40,
+ "nombre": "2.29",
+ "archivo": "Alexia-2.29.apk",
+ "sha256": "06967332997c46603f8e0a259c90e41aac91b22fbee90b9054330a7252d6b01e",
+ "cambios": "Música según el momento, listas que se van juntando y actualización automática"
 }

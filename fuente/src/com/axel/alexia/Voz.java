@@ -713,6 +713,9 @@ public final class Voz extends Service implements Control.Dueno {
         } }, 1300);
     }
 
+    /** No esta haciendo nada: se puede actualizar sin cortarle nada a Axel. */
+    boolean libre() { return estado == ESPERA && platica == 0 && !fingida && !pausada() && tel.llamada() == 0 && !aux.activa() && !aux.pidiendo() && !sonar.activo && !grabando && Despertar.actual == null && !Interprete.trabajando() && !Datos.p(this).getBoolean("trabajo", false); }
+
     void activar() {
         if (cerrado || fingida || estado == OYENDO) return;
         Interprete.detener(); // los dos usan el microfono
@@ -882,6 +885,7 @@ public final class Voz extends Service implements Control.Dueno {
         }
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
         if (cita(texto, o)) return;
+        if (deListas(texto)) return;
         if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
         String t = o.tipo;
@@ -889,8 +893,11 @@ public final class Voz extends Service implements Control.Dueno {
         boolean tocaTema = esperaTema;
         esperaTema = false;
         if (tocaTema && (t.equals(Comandos.CHARLA) || t.equals(Comandos.PONER))) { ponerRemix(v); return; }
+        String mom = t.equals(Comandos.PONER) || t.equals(Comandos.CHARLA) ? Animo.momento(texto) : "";
         if (t.equals(Comandos.CANCELAR)) cancelar();
+        else if (!mom.isEmpty()) ponerMomento(mom);
         else if (t.equals(Comandos.PONER)) {
+            momento = "";
             gustos.anotar(v, 1);
             if (dj && v.length() > 0) djTema = v;
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
@@ -988,6 +995,7 @@ public final class Voz extends Service implements Control.Dueno {
             try { String[] s = web.conectado() ? web.suena() : null; if (s != null) a = s[2]; } catch (Exception e) { /* se usa lo ultimo visto */ }
             final String z = a;
             gustos.anotar(z, puntos);
+            if (puntos < 0) try { String[] s = web.suena(); if (s != null) listas().quitar("spotify:track:" + s[0], s[1]); } catch (Exception e) { /* solo cambia el gusto */ }
             if (!respuesta.isEmpty()) h.post(new Runnable() { @Override public void run() {
                 if (mio == turno) decir(z.isEmpty() ? "No alcanzo a ver qué canción suena. Conecta Spotify en la app." : respuesta, null, false);
             } });
@@ -1050,6 +1058,141 @@ public final class Voz extends Service implements Control.Dueno {
         } };
     }
     private int pedidoRemix = 0;
+
+    // ---------- Musica para un momento, y las listas que se van juntando ----------
+    private volatile String momento = "";
+    private Listas listas;
+    private synchronized Listas listas() { if (listas == null) listas = new Listas(this); return listas; }
+
+    private void ponerMomento(final String m) {
+        if (!web.conectado()) { decir("Va música " + m, poner("musica " + m, true), false); return; }
+        momento = m;
+        if (dj) djTema = m;
+        final String k = Animo.clave(m), llave = Datos.p(this).getString("gemini", ""), ctx = ahora() + gustos.resumen();
+        final List<String[]> ya = listas().canciones(k);
+        if (ya.size() >= 15) { // ya conoce este momento: suena de inmediato, y mientras busca canciones nuevas para sumarlas
+            SpotifyWeb.Eleccion e = null;
+            try { e = SpotifyWeb.conocidas(ya, 14); } catch (Exception x) { /* se busca normal */ }
+            final SpotifyWeb.Eleccion q = e;
+            decir("Va música " + m + ".", new Runnable() { @Override public void run() { ultimaDelBloque = ""; tocar(null, m, true, q, null); } }, false);
+            if (conGemini() && ya.size() < Listas.TOPE) red.execute(new Runnable() { @Override public void run() {
+                StringBuilder s = new StringBuilder();
+                for (int i = Math.max(0, ya.size() - 40); i < ya.size(); i++) s.append(i == 0 ? "" : ", ").append(ya.get(i)[1]);
+                final List<String> cs = nuevas(llave, Animo.pedir(m) + " No repitas estas: " + s + ".", ctx);
+                if (!cs.isEmpty()) musica.execute(new Runnable() { @Override public void run() { try { SpotifyWeb.Eleccion x = web.bloque(cs, gustos); if (x != null) listas().sumar(k, x.pistas, true); } catch (Exception z) { /* otro dia */ } } });
+            } });
+            return;
+        }
+        if (!conGemini()) { decir("Va música " + m + ".", poner("playlist " + k, true), false); return; }
+        estado = PENSANDO;
+        final int mio = ++turno;
+        arrancarOido();
+        red.execute(new Runnable() { @Override public void run() {
+            final Gemini.Respuesta r = new Gemini().preguntar(llave, Animo.pedir(m), ctx);
+            h.post(new Runnable() { @Override public void run() {
+                if (mio != turno) return;
+                if (r.canciones.isEmpty()) { decir("Va música " + m + ".", poner("playlist " + k, true), false); return; }
+                decir(r.decir.isEmpty() ? "Va música " + m + "." : r.decir, new Runnable() { @Override public void run() { ultimaDelBloque = ""; tocar(r.canciones, "playlist " + k, true, null, k); } }, false);
+            } });
+        } });
+    }
+    private static List<String> nuevas(String llave, String pide, String ctx) {
+        List<String> l = new ArrayList<String>();
+        String[] r = Gemini.suelto(llave, "Eres un DJ mexicano que conoce muy bien la música. Contexto de Axel: " + ctx + "\n" + pide + "\nContesta SOLO un JSON {\"canciones\":[\"Titulo - Artista\", ...]} con canciones reales que existan en Spotify, variadas en artistas.", "", null, true);
+        try { org.json.JSONArray a = new org.json.JSONObject(r[0].substring(r[0].indexOf('{'), r[0].lastIndexOf('}') + 1)).getJSONArray("canciones"); for (int i = 0; i < a.length() && i < 30; i++) if (a.optString(i).length() > 2) l.add(a.optString(i)); } catch (Exception e) { /* sin canciones */ }
+        return l;
+    }
+
+    private boolean deListas(String texto) {
+        final Animo a = Animo.lista(texto);
+        if (a == null) return false;
+        final String real = a.nombre.isEmpty() ? null : listas().existe(a.nombre);
+        if (a.tipo.equals(Animo.PONER)) {
+            String mo = real == null ? "" : real;
+            if (mo.isEmpty()) return false; // no es de las que junto: la busca en Spotify como siempre
+            try {
+                final SpotifyWeb.Eleccion e = SpotifyWeb.conocidas(listas().canciones(mo), 60);
+                if (e == null) { decir("Esa lista está vacía.", null, false); return true; }
+                momento = "";
+                decir("Va tu lista " + mo + ".", new Runnable() { @Override public void run() { ultimaDelBloque = ""; tocar(null, real, true, e, null); } }, false);
+            } catch (Exception e) { return false; }
+            return true;
+        }
+        if (a.tipo.equals(Animo.CUALES)) {
+            List<String> n = listas().nombres();
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < n.size() && i < 12; i++) s.append(i == 0 ? "" : ", ").append(n.get(i)).append(" con ").append(listas().cuantas(n.get(i)));
+            decir(n.isEmpty() ? "Todavía no tengo listas. Dime: hazme una lista para entrenar." : "Tengo " + n.size() + (n.size() == 1 ? " lista: " : " listas: ") + s + ".", null, false);
+            return true;
+        }
+        if (a.tipo.equals(Animo.BORRAR)) {
+            if (real == null) { decir("No tengo una lista con ese nombre.", null, false); return true; }
+            boolean tambien = !listas().enSpotify(real).isEmpty();
+            listas().borrar(real);
+            decir("Listo, borré la lista " + real + "." + (tambien ? " La copia en Spotify sigue ahí." : ""), null, false);
+            return true;
+        }
+        if (!web.conectado()) { decir("Para eso conecta Spotify en mis ajustes.", null, false); return true; }
+        if (a.tipo.equals(Animo.QUITAR) || a.tipo.equals(Animo.AGREGAR)) {
+            final int mio = turno;
+            if (a.tipo.equals(Animo.AGREGAR) && a.nombre.isEmpty()) { decir("¿En cuál lista? Dime: guarda esta canción en la lista, y el nombre.", null, true); return true; }
+            musica.execute(new Runnable() { @Override public void run() {
+                String d;
+                try {
+                    String[] s = web.suena();
+                    if (s == null) d = "No alcanzo a ver qué canción suena.";
+                    else if (a.tipo.equals(Animo.QUITAR)) d = listas().quitar("spotify:track:" + s[0], s[1]) > 0 ? "Listo, ya no está en tus listas." : "Esa canción no estaba en tus listas.";
+                    else {
+                        List<String[]> una = new ArrayList<String[]>();
+                        una.add(new String[]{"spotify:track:" + s[0], s[1], s[2]});
+                        String k = real == null ? a.nombre : real;
+                        int n = listas().sumar(k, una, false);
+                        String id = listas().enSpotify(k);
+                        if (n > 0 && !id.isEmpty()) try { web.enCuenta(id, k, una); } catch (Exception e) { /* queda en la de aqui */ }
+                        d = n > 0 ? "Listo, guardé " + s[1] + " en " + k + "." : "Esa ya estaba en " + k + ".";
+                    }
+                } catch (Exception e) { d = "Spotify no me contestó. Intenta otra vez."; }
+                final String z = d;
+                h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
+            } });
+            return true;
+        }
+        if (!conGemini()) { decir("Para armar listas, guarda tu llave de Gemini en los ajustes.", null, false); return true; }
+        final boolean mas = a.tipo.equals(Animo.MAS);
+        if (mas && real == null || a.nombre.isEmpty()) { decir(mas ? "¿A cuál lista? Di su nombre completo." : "¿De qué la hago? Dime: hazme una lista para entrenar, por ejemplo.", null, true); return true; }
+        final String k = real == null ? a.nombre : real, tema = mas || a.tema.isEmpty() ? k : a.tema, llave = Datos.p(this).getString("gemini", ""), ctx = ahora() + gustos.resumen();
+        decir(mas ? "Va, le busco más canciones." : "Va, la estoy armando. Dame un momento.", null, false);
+        red.execute(new Runnable() { @Override public void run() {
+            StringBuilder s = new StringBuilder();
+            List<String[]> ya = listas().canciones(k);
+            for (int i = Math.max(0, ya.size() - 60); i < ya.size(); i++) s.append(s.length() == 0 ? "" : ", ").append(ya.get(i)[1]);
+            final List<String> cs = nuevas(llave, "Arma una lista de 25 canciones: " + tema + ". Si eso es un ánimo, momento o propósito, elige por ritmo, energía y letra, nunca porque el título lleve esa palabra." + (s.length() == 0 ? "" : " No repitas: " + s + "."), ctx);
+            musica.execute(new Runnable() { @Override public void run() {
+                String d;
+                SpotifyWeb.Eleccion e = null;
+                try {
+                    e = cs.isEmpty() ? null : web.bloque(cs, gustos);
+                    if (e == null) d = "No pude armar la lista ahorita. Intenta en un momento.";
+                    else {
+                        int n = listas().sumar(k, e.pistas, false);
+                        d = mas ? "Le agregué " + n + " canciones a " + k + "." : "Quedó tu lista " + k + " con " + listas().cuantas(k) + " canciones.";
+                        String id = listas().enSpotify(k);
+                        try { listas().enSpotify(k, web.enCuenta(id, k, id.isEmpty() ? listas().canciones(k) : e.pistas)); if (id.isEmpty()) d += " También está en tu Spotify."; }
+                        catch (SpotifyWeb.Falla f) { web.sinFalla(); if (id.isEmpty() && (f.codigo == 403 || f.codigo == 401)) d += " Para verla también en Spotify, toca Conectar Spotify otra vez en mis ajustes."; }
+                        catch (Exception f) { web.sinFalla(); }
+                    }
+                } catch (Exception x) { d = "Spotify no me contestó. Intenta otra vez."; }
+                final String z = d;
+                final SpotifyWeb.Eleccion q = e;
+                h.post(new Runnable() { @Override public void run() {
+                    if (cerrado) return;
+                    Runnable suena = q == null || mas ? null : new Runnable() { @Override public void run() { momento = ""; ultimaDelBloque = ""; tocar(null, k, true, q, null); } };
+                    if (estado == ESPERA) decir(z, suena, false); else aviso = z;
+                } });
+            } });
+        } });
+        return true;
+    }
 
     private void ponerDj(String tema) {
         remix = false;
@@ -1172,11 +1315,14 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     /** Busca y toca con la conexion oficial. Si Spotify esta cerrado, lo abre y reintenta. */
-    private void tocar(final List<String> cs, final String que, final boolean varias) {
+    private void tocar(final List<String> cs, final String que, final boolean varias) { tocar(cs, que, varias, null, null); }
+    /** hecha: ya se sabe que canciones son. guardar: lista donde se van juntando. */
+    private void tocar(final List<String> cs, final String que, final boolean varias, final SpotifyWeb.Eleccion hecha, final String guardar) {
         musica.execute(new Runnable() { @Override public void run() {
             String mal = null;
             try {
-                SpotifyWeb.Eleccion e = cs == null || cs.isEmpty() ? null : web.bloque(cs, gustos);
+                SpotifyWeb.Eleccion e = hecha != null ? hecha : cs == null || cs.isEmpty() ? null : web.bloque(cs, gustos);
+                if (e != null && hecha == null && guardar != null) listas().sumar(guardar, e.pistas, true);
                 if (e == null) e = web.elegir(que, varias);
                 if (e == null) mal = "No encontré " + que + " en Spotify";
                 else {
@@ -1257,7 +1403,7 @@ public final class Voz extends Service implements Control.Dueno {
     /** En modo DJ revisa que suena, presenta canciones y prepara el siguiente bloque antes de que se acabe. */
     private final Runnable vigilar = new Runnable() { @Override public void run() {
         if (cerrado) return;
-        if (dj && web.conectado() && estado == ESPERA) musica.execute(new Runnable() { @Override public void run() {
+        if ((dj || !momento.isEmpty()) && web.conectado() && estado == ESPERA) musica.execute(new Runnable() { @Override public void run() {
             try {
                 final String[] s = web.suena();
                 if (s == null) return;
@@ -1272,13 +1418,13 @@ public final class Voz extends Service implements Control.Dueno {
         pidiendoBloque = true;
         final String llave = Datos.p(this).getString("gemini", "");
         red.execute(new Runnable() { @Override public void run() {
-            final Gemini.Respuesta r = gemini.preguntar(llave, "Se acaba el bloque. Arma otro de " + (remix ? 10 : 8) + " canciones distintas del mismo estilo, con accion poner.", (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) + ". " + gustos.resumen());
-            if (r.error != null || r.canciones.isEmpty() || !dj) { pidiendoBloque = false; return; }
+            final Gemini.Respuesta r = gemini.preguntar(llave, "Se acaba el bloque. Arma otro de " + (remix ? 10 : 8) + " canciones distintas del mismo estilo, con accion poner." + (momento.isEmpty() ? "" : " " + Animo.pedir(momento)), (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) + ". " + gustos.resumen());
+            if (r.error != null || r.canciones.isEmpty() || !dj && momento.isEmpty()) { pidiendoBloque = false; return; }
             musica.execute(new Runnable() { @Override public void run() {
                 try {
                     SpotifyWeb.Eleccion e = web.bloque(r.canciones, gustos);
                     String ap = musicaEstereo() ? web.aparatoPorNombre(Datos.p(Voz.this).getString("musica_en", "")) : miAparato(false);
-                    if (e != null && ap != null && dj) { web.formar(e, ap); ultimaDelBloque = ultimo(e); }
+                    if (e != null && ap != null && (dj || !momento.isEmpty())) { web.formar(e, ap); ultimaDelBloque = ultimo(e); if (!momento.isEmpty()) listas().sumar(Animo.clave(momento), e.pistas, true); }
                 } catch (Exception e) { /* se intenta en la siguiente vuelta */ }
                 pidiendoBloque = false;
             } });

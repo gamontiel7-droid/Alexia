@@ -27,7 +27,7 @@ class SpotifyWeb {
     }
     static final String CLIENTE = "143c9046292a4ea3a1b093b5bc2b5373"; // identificador publico de la app "Spoty Axel"; no es la clave secreta
     static final int PUERTO = 8888;
-    static final String PERMISOS = "user-modify-playback-state user-read-playback-state user-read-currently-playing user-top-read";
+    static final String PERMISOS = "user-modify-playback-state user-read-playback-state user-read-currently-playing user-top-read playlist-modify-private";
     String cuentas = "https://accounts.spotify.com", api = "https://api.spotify.com/v1";
     private final Almacen a;
     private static final String GENEROS = "(cumbias?|salsa|bachatas?|merengue|reggaeton|regueton|rock|pop|banda|norteñas?|corridos?|corridos tumbados|rancheras?|mariachi|boleros?|baladas?|electronica|house|techno|trap|rap|hip hop|jazz|blues|metal|punk|ska|reggae|clasica|instrumental|sonidero|sonideras|huapangos?|vallenatos?|duranguense|grupera|disco|funk|soul|indie|lofi|relajante|romanticas?|fiesta|para bailar|para manejar|navideñas?|navidad|villancicos|ochentas?|noventas?|setentas?|[5-9]0s?|2000s?|exitos?|hits|playlist|lista|del momento|de moda|top 50)";
@@ -95,7 +95,7 @@ class SpotifyWeb {
     }
 
     /** Lo que se va a tocar: cuerpo para Spotify y nombre para decirlo. */
-    static final class Eleccion { JSONObject cuerpo; String nombre; }
+    static final class Eleccion { JSONObject cuerpo; String nombre; final java.util.List<String[]> pistas = new java.util.ArrayList<String[]>(); }
 
     static String n(String s) { return Comandos.limpiar(s.replaceAll("(?i)\\s*[(\\[].*?[)\\]]", " ").replaceAll("(?i)\\s+-\\s+.*(remaster|version|versión|live|vivo|edit|mix|single).*$", "")); }
 
@@ -125,12 +125,37 @@ class SpotifyWeb {
                 JSONObject x = f.get();
                 if (x == null || g != null && g.evita(artista(x)) || !ya.add(x.getString("uri"))) continue;
                 us.put(x.getString("uri"));
+                e.pistas.add(new String[]{x.getString("uri"), x.optString("name"), artista(x)});
                 if (e.nombre == null) e.nombre = x.optString("name") + ", de " + artista(x);
             } catch (java.util.concurrent.ExecutionException z) { if (z.getCause() instanceof Exception) mala = (Exception) z.getCause(); }
         }
         if (us.length() == 0) { if (mala != null) throw mala; return null; }
         e.cuerpo = new JSONObject().put("uris", us);
         return e;
+    }
+
+    /** Canciones ya conocidas, revueltas, sin tener que buscarlas. */
+    static Eleccion conocidas(java.util.List<String[]> l, int cuantas) throws Exception {
+        java.util.List<String[]> r = new java.util.ArrayList<String[]>(l);
+        java.util.Collections.shuffle(r);
+        Eleccion e = new Eleccion();
+        JSONArray us = new JSONArray();
+        for (int i = 0; i < r.size() && i < cuantas; i++) { us.put(r.get(i)[0]); e.pistas.add(r.get(i)); }
+        if (us.length() == 0) return null;
+        e.nombre = r.get(0)[1] + ", de " + r.get(0)[2];
+        e.cuerpo = new JSONObject().put("uris", us);
+        return e;
+    }
+
+    /** Crea la lista en la cuenta de Axel (privada) o le suma canciones. Devuelve su clave. */
+    String enCuenta(String id, String nombre, java.util.List<String[]> cs) throws Exception {
+        if (id.isEmpty()) id = new JSONObject(pedir("POST", "/me/playlists", new JSONObject().put("name", nombre).put("public", false).put("description", "Hecha con Alexia").toString())).getString("id");
+        for (int i = 0; i < cs.size(); i += 100) {
+            JSONArray us = new JSONArray();
+            for (int k = i; k < cs.size() && k < i + 100; k++) us.put(cs.get(k)[0]);
+            pedir("POST", "/playlists/" + u(id) + "/items", new JSONObject().put("uris", us).toString());
+        }
+        return id;
     }
 
     void formar(Eleccion e, String aparato) throws Exception {

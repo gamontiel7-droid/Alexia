@@ -122,6 +122,7 @@ public final class Pantalla extends Piezas {
         avs.addView(texto("Di: “pon la alarma a las 7” o “recuérdame a las 5 pasar por el paquete”.", 16, SUAVE));
         avs.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Citas.class)); } }), alto());
         LinearLayout ac = tarjeta(l, "Actualización");
+        if (Build.VERSION.SDK_INT >= 31) ac.addView(interruptor("Actualizarse sola al abrirla", "act_sola", true));
         version = texto("", 17, SUAVE);
         ac.addView(version);
         actualizar = boton("", new Runnable() { @Override public void run() {
@@ -727,7 +728,7 @@ public final class Pantalla extends Piezas {
         pintarNombre();
         revisarEnlace();
         h.post(refresco);
-        if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 6 * 3600000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);
+        if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 20 * 60000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);
         if (encenderAlVolver) { encenderAlVolver = false; encender(); }
         else if (Voz.actual == null && Datos.p(this).getBoolean("encendida", false) && tiene(Manifest.permission.RECORD_AUDIO)) encender();
     }
@@ -760,6 +761,7 @@ public final class Pantalla extends Piezas {
     private final Runnable refresco = new Runnable() { @Override public void run() {
         String nu = Datos.p(Pantalla.this).getString("nota_ultima", ""); if (!nu.isEmpty()) nu = "Lo último: " + nu; if (!nu.contentEquals(notaUltima.getText())) notaUltima.setText(nu);
         Voz v = Voz.actual;
+        if (v != null && hoja.getVisibility() != View.VISIBLE && escribir.getVisibility() != View.VISIBLE && v.libre()) Actualizador.sola(Pantalla.this);
         if (hoja.getVisibility() != View.VISIBLE && android.os.SystemClock.elapsedRealtime() > otroVecino) { otroVecino = android.os.SystemClock.elapsedRealtime() + 5000; Vecinos.buscar(Pantalla.this); }
         if (escribir.getVisibility() == View.VISIBLE) escribir.vuelta(v);
         inicio.vuelta(v, pendientes.getVisibility() == View.VISIBLE);

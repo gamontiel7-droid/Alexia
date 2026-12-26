@@ -287,7 +287,7 @@ public final class Enlazado extends Service {
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");
         else if (z.equals("menu")) { Principal.panel = ""; menu(); }
-        else if (z.equals("llamadas") || z.equals("mensajes")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
+        else if (z.equals("llamadas") || z.equals("mensajes") || z.equals("traductor")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
         else if (z.equals("actualiza")) { menu(); h.postDelayed(new Runnable() { @Override public void run() { Actualizador.todo(Principal.visible && Principal.esta != null ? Principal.esta : Enlazado.this); } }, 1500); }
         else if (z.equals("sube") || z.equals("baja")) volumen(z.equals("sube"));
     }

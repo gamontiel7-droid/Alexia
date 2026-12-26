@@ -224,6 +224,7 @@ public final class Voz extends Service implements Control.Dueno {
     private final Runnable cuidarLlamada = new Runnable() { @Override public void run() {
         if (cerrado) return;
         boolean si = tel.llamada() == 2;
+        if (tel.llamada() != 0) Interprete.detener();
         if (si && !enLlamada) { enLlamada = true; if (estado != ESPERA) callado(); pararOido(); }
         else if (!si && enLlamada) { enLlamada = false; if (estado == ESPERA) arrancarOido(); }
         h.postDelayed(this, 700);
@@ -472,6 +473,7 @@ public final class Voz extends Service implements Control.Dueno {
         cerrado = true;
         if (actual == this) {
             actual = null;
+            Interprete.detener();
             if (platica == 2) acabarPlatica();
             h.removeCallbacksAndMessages(null);
             pararOido();
@@ -537,6 +539,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (si) { if (estado != ESPERA) cancelar(); grabando = true; pararOido(); }
         else { grabando = false; if (estado != OYENDO) arrancarOido(); }
     }
+    /** Pausa la musica mientras se traduce, para oir bien, y luego la regresa. */
+    void silencio(boolean si) { if (cerrado) return; if (si) { pedirFoco(); pausarAlla(); } else if (estado == ESPERA) { soltarFoco(); seguirAlla(); } }
     /** Que hacer al abrirse; lo pone solo Alexia, nunca otra app. */
     private void abrirCamara(final int que, String t) { decir(t, new Runnable() { @Override public void run() { Camara.pedido = que; Camara.pedidoHora = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Camara.class), "la cámara"); } }, false); }
     /** Suelta el microfono mientras la pantalla graba un nombre; al terminar escucha el que quede elegido. */
@@ -701,7 +705,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void seguirAlla() {
         if (!pausadaAlla) return;
         h.postDelayed(new Runnable() { @Override public void run() {
-            if (cerrado || !pausadaAlla || estado != ESPERA) return; // ya se pidio otra cosa, o sigue la platica
+            if (cerrado || !pausadaAlla || estado != ESPERA || Interprete.trabajando()) return; // ya se pidio otra cosa, o sigue la platica
             pausadaAlla = false;
             musica.execute(new Runnable() { @Override public void run() { try { web.boton("play"); } catch (Exception e) { /* se puede dar play a mano */ } } });
         } }, 1300);
@@ -709,6 +713,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     void activar() {
         if (cerrado || fingida || estado == OYENDO) return;
+        Interprete.detener(); // los dos usan el microfono
         seguirVivo = false;
         if (tel.llamada() == 2) { aviso = "Estás en una llamada"; return; }
         if (pausada()) usarAqui();
@@ -912,7 +917,7 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.FOTO)) abrirCamara(Camara.TOMAR, "Va la foto");
         else if (t.equals(Comandos.CAMARA)) abrirCamara(Camara.NADA, "Abro la cámara");
         else if (t.equals(Comandos.MIRA)) abrirCamara(Camara.MIRAR, "A ver");
-        else if (t.equals(Comandos.TRADUCE)) { final String id = Traductor.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().remove("tr_idioma").putString("tr_oido", id).apply(); decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
+        else if (t.equals(Comandos.TRADUCE)) { final String id = Interprete.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().remove("tr_idioma").putString("tr_oido", id).apply(); if (Comandos.limpiar(texto).contains("estereo")) { if (hayApp()) { hazEnEstereo("traductor"); decir("Va en el estéreo", null, false); } else decir("El estéreo no está conectado", null, false); return; } decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
         else if (t.equals(Comandos.PAUSA)) { callarMusica(); descansar(null); }
         else if (t.equals(Comandos.SEGUIR)) descansar(tecla(KeyEvent.KEYCODE_MEDIA_PLAY));
         else if (t.equals(Comandos.SUBE)) { volumen(1); descansar(null); }

@@ -1,7 +1,7 @@
 {
- "codigo": 34,
- "nombre": "2.23",
- "archivo": "Alexia-2.23.apk",
- "sha256": "c2babe468a8eec5a9657752afb1a59b570b614d074b5f85302d43dfafebcb88a",
- "cambios": "Traductor: botón Hablar en cada frase y modo plática ida y vuelta"
+ "codigo": 35,
+ "nombre": "2.24",
+ "archivo": "Alexia-2.24.apk",
+ "sha256": "a79b86d28dc06345988fa5895a0031e5d38ccff48327c8273b96d98b40ebae44",
+ "cambios": "Traductor en el estéreo, con el micrófono del teléfono"
 }

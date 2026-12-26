@@ -28,6 +28,7 @@ public final class Principal extends Activity {
     static volatile Principal esta;
     static volatile String pendiente = "", panel = "";
     private Llamadas abierto;
+    private Traduce traduce;
     private Codigo codigo;
     private Simbolo pausa;
     private Button vivo;
@@ -69,7 +70,7 @@ public final class Principal extends Activity {
     }
     // Con la pantalla dividida se sigue viendo aunque se este tocando la otra app.
     @Override protected void onStart() { super.onStart(); visible = true; esta = this; vista = ""; h.removeCallbacks(refresco); h.post(refresco); }
-    @Override protected void onStop() { super.onStop(); if (esta == this) { visible = false; esta = null; } h.removeCallbacks(refresco); }
+    @Override protected void onStop() { super.onStop(); if (traduce != null) { traduce.cerrar(); traduce = null; if (panel.equals("traductor")) panel = ""; } if (esta == this) { visible = false; esta = null; } h.removeCallbacks(refresco); }
     private Corta corta;
     int ancho() { return raiz.getWidth(); }
     int alto() { return raiz.getHeight(); }
@@ -116,11 +117,13 @@ public final class Principal extends Activity {
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
         if (v.startsWith("listo") && angosta()) v = "corta" + tapado() + v.substring(5);
         if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
-        if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel;
+        if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel + (panel.equals("traductor") ? raiz.getWidth() + "x" + raiz.getHeight() + "-" + tapado() : "");
+        if (traduce != null && !v.startsWith("paneltraductor")) { traduce.cerrar(); traduce = null; }
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
         if (corta != null) { corta.vuelta(); if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.navegar(d); } }
         if (abierto != null) abierto.vuelta();
+        if (traduce != null) traduce.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }
         if (v.startsWith("listo")) {
             ver(fondoCaja, e.platica); abajo.setVisibility(e.platica ? View.INVISIBLE : View.VISIBLE);
@@ -156,6 +159,7 @@ public final class Principal extends Activity {
     private void pintar(final Enlazado e, String v) {
         raiz.removeAllViews();
         abierto = null;
+        traduce = null;
         codigo = null;
         corta = null;
         actualizar = null;
@@ -163,6 +167,7 @@ public final class Principal extends Activity {
         subtitulo = null;
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         if (v.equals("panelcodigo")) { codigo = new Codigo(this, e, raiz); return; }
+        if (v.startsWith("paneltraductor")) { traduce = new Traduce(this, e, raiz, tapado()); return; }
         if (v.startsWith("panel")) { abierto = new Llamadas(this, e, raiz, v.equals("panelmensajes")); return; }
         if (v.startsWith("corta")) {
             raiz.setPadding(0, 0, 0, 0);
@@ -311,6 +316,14 @@ public final class Principal extends Activity {
         reloj = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = new java.text.SimpleDateFormat("EEEE d 'de' MMMM", new java.util.Locale("es", "MX")).format(new java.util.Date()); } });
         px(reloj, 25 * u); reloj.setPadding(0, 0, 0, 0); reloj.setSingleLine(true);
         en(f, reloj, W - 272 * u, 8 * u, 128 * u, a);
+        Button tra = boton("Traductor", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
+            e.aviso = "";
+            if (e.fase != Enlazado.LISTO) e.aviso = "El traductor oye con tu teléfono. Toca arriba y elígelo.";
+            else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar el traductor";
+            else panel = "traductor";
+        } });
+        px(tra, 22 * u); tra.setPadding(0, 0, 0, 0); tra.setSingleLine(true);
+        en(f, tra, W - 272 * u, 16 * u + a, 128 * u, a);
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] n = {"Anterior", "Pausa", "Siguiente"};
         for (int k = 0; k < 3; k++) en(f, k == 1 ? pausa = (Simbolo) simbolo(e, s[k], n[k], fondo(VIDRIO)) : simbolo(e, s[k], n[k], fondo(VIDRIO)), W / 2f - 160 * u + k * 112 * u, H - 60 * u, 96 * u, 52 * u);

@@ -256,7 +256,8 @@ final class Telefono {
                 l.put(y);
             }
             r.put("l", l).put("v", guardadosHora).put("permiso", listo(v));
-        } else if (a.equals("mensajes")) {
+        } else if (a.equals("traductor")) r = Interprete.de(v).paraEstereo(j);
+        else if (a.equals("mensajes")) {
             JSONArray l = new JSONArray();
             for (Mensajes.Uno u : Mensajes.todos()) l.put(new JSONObject().put("id", u.id).put("de", u.grupo.isEmpty() ? u.de : u.grupo + ": " + u.de).put("texto", u.texto).put("hora", u.hora));
             Redaccion x = redaccion;

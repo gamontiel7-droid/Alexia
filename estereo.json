@@ -1,7 +1,7 @@
 {
- "codigo": 16,
- "nombre": "3.3",
- "archivo": "Estereo-3.3.apk",
- "sha256": "1e4dd1457dbd7223ade5e48ff87439ba35dcd8c2d0b71d519aab3a43d0876b28",
- "cambios": "Traductor: botón Hablar en cada frase y modo plática ida y vuelta"
+ "codigo": 17,
+ "nombre": "3.4",
+ "archivo": "Estereo-3.4.apk",
+ "sha256": "587a0554febbad0ee0c2b0a916dfda65ecfb525d6bd3e67c7d0c597961c43db9",
+ "cambios": "Traductor en el estéreo, con el micrófono del teléfono"
 }

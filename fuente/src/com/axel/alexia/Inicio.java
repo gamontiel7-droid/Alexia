@@ -79,13 +79,10 @@ final class Inicio extends FrameLayout {
         donde.setSingleLine(true); en(this, donde, W - 200 * u, y0 + 10 * u, 130 * u, 50 * u);
         engrane = new Simbolo(p, rueda()); engrane.setBackground(fondo(VIDRIO)); engrane.setContentDescription("Ajustes"); engrane.setOnClickListener(toque(new Runnable() { @Override public void run() { p.verAjustes(true); } }));
         en(this, engrane, W - 62 * u, y0 + 10 * u, 50 * u, 50 * u);
-        Simbolo te = new Simbolo(p, TECLADO); te.setBackground(fondo(VIDRIO)); te.setContentDescription("Escribirle a Alexia"); te.setOnClickListener(toque(new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.escribir(true); } }));
-        en(this, te, W - 62 * u, y0 + 68 * u, 50 * u, 50 * u);
+        Simbolo te = new Simbolo(p, TECLADO); te.setBackground(fondo(VIDRIO)); te.setContentDescription("Escribirle a Alexia"); movible(te, "te", (W - 62 * u) / W, (y0 + 68 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.escribir(true); } }));
         // En las esquinas que deja libres el circulo: camara arriba y traductor abajo.
-        Simbolo ca = new Simbolo(p, CAMARA); ca.setBackground(fondo(VIDRIO)); ca.setContentDescription("Cámara"); ca.setOnClickListener(toque(new Runnable() { @Override public void run() { Camara.pedido = Camara.NADA; p.ir(new Intent(p, Camara.class)); } }));
-        en(this, ca, 12 * u, y0 + 68 * u, 50 * u, 50 * u);
-        Simbolo tr = new Simbolo(p, TRADUCTOR); tr.setBackground(fondo(VIDRIO)); tr.setContentDescription("Traductor"); tr.setOnClickListener(toque(new Runnable() { @Override public void run() { Traductor.empezar = android.os.SystemClock.elapsedRealtime(); p.ir(new Intent(p, Traductor.class)); } }));
-        en(this, tr, 12 * u, cy + r * 1.24f - 50 * u, 50 * u, 50 * u);
+        Simbolo ca = new Simbolo(p, CAMARA); ca.setBackground(fondo(VIDRIO)); ca.setContentDescription("Cámara"); movible(ca, "ca", 12 * u / W, (y0 + 68 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Camara.pedido = Camara.NADA; p.ir(new Intent(p, Camara.class)); } }));
+        Simbolo tr = new Simbolo(p, TRADUCTOR); tr.setBackground(fondo(VIDRIO)); tr.setContentDescription("Traductor"); movible(tr, "tr", 12 * u / W, (cy + r * 1.24f - 50 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Traductor.empezar = android.os.SystemClock.elapsedRealtime(); p.ir(new Intent(p, Traductor.class)); } }));
         marca = new View(p); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(AMBAR); marca.setBackground(mg); marca.setVisibility(GONE);
         en(this, marca, W - 20 * u, y0 + 8 * u, 13 * u, 13 * u);
         float bajo = H - abajo();
@@ -142,25 +139,32 @@ final class Inicio extends FrameLayout {
 
     /** X transparente que se acomoda con el dedo. */
     private void salir() {
-        final SharedPreferences d = Datos.p(p);
-        final float lado = 46 * u;
         Simbolo x = new Simbolo(p, Simbolo.CERRAR);
         x.setAlpha(.6f); x.setContentDescription("Cancelar o salir");
-        en(this, x, dentro(d.getFloat("x_x", .86f), W, lado), dentro(d.getFloat("x_y", .56f), H, lado), lado, lado);
+        movible(x, "x", .86f, .56f, 46 * u, toque(new Runnable() { @Override public void run() { if (Voz.actual != null && Voz.actual.ocupada()) Voz.actual.cancelar(); else p.moveTaskToBack(true); } }));
+    }
+    static final String[] MOVIBLES = {"te", "ca", "tr", "x"};
+    /** Vuelve a dibujar todo, por si se regresaron los botones a su lugar. */
+    void rearmar() { if (W > 0) armar(); }
+    /** Se arrastra con el dedo y ahi se queda; un toque normal hace lo suyo. */
+    private void movible(View x, final String k, float px, float py, final float lado, OnClickListener toca) {
+        final SharedPreferences d = Datos.p(p);
+        en(this, x, dentro(d.getFloat(k + "_x", px), W, lado), dentro(d.getFloat(k + "_y", py), H, lado), lado, lado);
+        x.setOnClickListener(toca);
         x.setOnTouchListener(new OnTouchListener() {
             float ax, ay; int ox, oy; boolean movio;
             @Override public boolean onTouch(View v, MotionEvent m) {
                 LayoutParams l = (LayoutParams) v.getLayoutParams();
                 int a = m.getActionMasked();
-                if (a == MotionEvent.ACTION_DOWN) { ax = m.getRawX(); ay = m.getRawY(); ox = l.leftMargin; oy = l.topMargin; movio = false; }
+                if (a == MotionEvent.ACTION_DOWN) { ax = m.getRawX(); ay = m.getRawY(); ox = l.leftMargin; oy = l.topMargin; movio = false; v.setPressed(true); }
                 else if (a == MotionEvent.ACTION_MOVE) {
                     float dx = m.getRawX() - ax, dy = m.getRawY() - ay;
-                    if (Math.abs(dx) + Math.abs(dy) > lado * .4f) movio = true;
+                    if (Math.abs(dx) + Math.abs(dy) > lado * .4f && !movio) { movio = true; v.setPressed(false); }
                     if (movio) { l.leftMargin = Math.round(dentro((ox + dx) / W, W, lado)); l.topMargin = Math.round(dentro((oy + dy) / H, H, lado)); v.setLayoutParams(l); }
-                } else if (a == MotionEvent.ACTION_UP) {
-                    if (movio) d.edit().putFloat("x_x", l.leftMargin / (float) W).putFloat("x_y", l.topMargin / (float) H).apply();
-                    else if (Voz.actual != null && Voz.actual.ocupada()) Voz.actual.cancelar();
-                    else p.moveTaskToBack(true);
+                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    v.setPressed(false);
+                    if (movio) d.edit().putFloat(k + "_x", l.leftMargin / (float) W).putFloat(k + "_y", l.topMargin / (float) H).apply();
+                    else if (a == MotionEvent.ACTION_UP) v.performClick();
                 }
                 return true;
             }

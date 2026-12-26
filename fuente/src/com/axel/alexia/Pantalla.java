@@ -273,6 +273,13 @@ public final class Pantalla extends Piezas {
         cm.addView(texto("En Google Fotos toca tu foto, y ahí “Copia de seguridad”.", 16, SUAVE));
 
         LinearLayout aj = tarjeta(l, "Otros ajustes");
+        aj.addView(boton("Regresar los botones a su lugar", new Runnable() { @Override public void run() {
+            android.content.SharedPreferences.Editor e = Datos.p(Pantalla.this).edit();
+            for (String k : Inicio.MOVIBLES) e.remove(k + "_x").remove(k + "_y");
+            e.apply();
+            inicio.rearmar();
+            aviso("Listo");
+        } }), alto());
         aj.addView(interruptor("Círculo flotante sobre otras apps", "flotante", true));
         aj.addView(gira("luz", new String[]{"Pantalla: automática (día y noche)", "Pantalla: de día", "Pantalla: de noche"}), alto());
         aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));

@@ -1,7 +1,7 @@
 {
- "codigo": 32,
- "nombre": "2.21",
- "archivo": "Alexia-2.21.apk",
- "sha256": "4e91c6585ec19ffe71f83a25bb2afb8edd54bb33f14f16bd410c483a878fc721",
- "cambios": "Cámara, traductor, qué es esto, depósitos de Mercado Pago, Alexia en lugar de Google y gastos que sí se guardan. Estéreo: reloj, kilómetros, tamaño guardado y direcciones siempre del lado de Waze"
+ "codigo": 33,
+ "nombre": "2.22",
+ "archivo": "Alexia-2.22.apk",
+ "sha256": "8e5da561cd207846ece78e37e503dcafbd85fcad6060f662a41e30b1aacd3674",
+ "cambios": "El traductor detecta el idioma solo, y puedes mover los botones de teclado, cámara y traductor"
 }

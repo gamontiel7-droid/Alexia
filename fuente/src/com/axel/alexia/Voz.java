@@ -912,7 +912,7 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.FOTO)) abrirCamara(Camara.TOMAR, "Va la foto");
         else if (t.equals(Comandos.CAMARA)) abrirCamara(Camara.NADA, "Abro la cámara");
         else if (t.equals(Comandos.MIRA)) abrirCamara(Camara.MIRAR, "A ver");
-        else if (t.equals(Comandos.TRADUCE)) { final String id = Traductor.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().putString("tr_idioma", id).apply(); decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
+        else if (t.equals(Comandos.TRADUCE)) { final String id = Traductor.idioma(v); if (!id.isEmpty()) Datos.p(this).edit().remove("tr_idioma").putString("tr_oido", id).apply(); decir("Abro el traductor", new Runnable() { @Override public void run() { Traductor.empezar = SystemClock.elapsedRealtime(); lanzar(new Intent(Voz.this, Traductor.class), "el traductor"); } }, false); }
         else if (t.equals(Comandos.PAUSA)) { callarMusica(); descansar(null); }
         else if (t.equals(Comandos.SEGUIR)) descansar(tecla(KeyEvent.KEYCODE_MEDIA_PLAY));
         else if (t.equals(Comandos.SUBE)) { volumen(1); descansar(null); }

@@ -1,7 +1,7 @@
 {
- "codigo": 53,
- "nombre": "2.42",
- "archivo": "Alexia-2.42.apk",
- "sha256": "2723d0550b7db30b9049205bac16cb2140b102110c4f919d999ea799342224f5",
- "cambios": "Ingresos y gastos completos: Alexia pregunta si falta el pago o la subcategoría, y puedes agregar categorías nuevas"
+ "codigo": 54,
+ "nombre": "2.43",
+ "archivo": "Alexia-2.43.apk",
+ "sha256": "04183a7cde2666ab5264a34f4c44002626d1ebffc2d4cebd69c33d2492bc1624",
+ "cambios": "Barra chica de 3 cuadros para la pantalla de inicio: buscar, voz y foto"
 }

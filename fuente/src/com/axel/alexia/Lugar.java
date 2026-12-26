@@ -36,6 +36,8 @@ final class Lugar {
         try { l.nombre = URLDecoder.decode(m.group(3).replace("+", "%2B"), "UTF-8").trim(); } catch (Exception e) { l.nombre = ""; }
         return l;
     }
+    /** Las pestañas de Google: 0 todo, 1 imagenes, 2 videos, 3 noticias, 4 compras. */
+    static String google(String que, int cual) { return google(que) + (cual == 1 ? "&udm=2" : cual == 2 ? "&udm=7" : cual == 3 ? "&tbm=nws" : cual == 4 ? "&udm=28" : ""); }
     static String google(String que) { return "https://www.google.com/search?hl=es-419&gl=mx&q=" + c(que); }
     private static String c(String s) { try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return ""; } }
 

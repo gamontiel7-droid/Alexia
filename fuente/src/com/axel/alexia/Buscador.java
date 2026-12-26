@@ -40,7 +40,12 @@ public final class Buscador extends Piezas {
     private ScrollView rollo;
     private FrameLayout marco;
     private WebView web;
-    private final Button[] modos = new Button[3];
+    private final Button[] modos = new Button[3], pestanas = new Button[5];
+    private android.widget.HorizontalScrollView chips;
+    private TextView franja;
+    private int pestana = 0;
+    private String resumen = "";
+    private void franja(String t) { resumen = t; franja.setText(t); franja.setVisibility(t.isEmpty() || modo != GOOGLE ? View.GONE : View.VISIBLE); }
     private Button ir;
     private int modo = RESPUESTA;
     private String que = "", enWeb = "", esperando = "";
@@ -67,6 +72,22 @@ public final class Buscador extends Piezas {
         String[] n = {"Respuesta", "Google", "Lugares"};
         for (int i = 0; i < 3; i++) { final int k = i; modos[i] = boton(n[i], new Runnable() { @Override public void run() { ver(k); } }); modos[i].setTextSize(16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(50), 1); p.setMargins(dp(3), dp(6), dp(3), dp(6)); m.addView(modos[i], p); }
         l.addView(m);
+        // Pestañas de Google, como en su pagina.
+        chips = new android.widget.HorizontalScrollView(this);
+        chips.setHorizontalScrollBarEnabled(false);
+        LinearLayout ch = new LinearLayout(this);
+        String[] cn = {"Todo", "Imágenes", "Videos", "Noticias", "Compras", "Traducir"};
+        for (int i = 0; i < 6; i++) { final int k = i; Button bt = boton(cn[i], new Runnable() { @Override public void run() { if (k == 5) { ir(new Intent(Buscador.this, Traductor.class)); return; } pestana = k; enWeb = ""; ver(GOOGLE); } }); bt.setTextSize(15); bt.setMinWidth(0); bt.setMinimumWidth(0); bt.setPadding(dp(14), 0, dp(14), 0); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(44)); p.setMargins(dp(3), 0, dp(3), dp(6)); ch.addView(bt, p); if (i < 5) pestanas[i] = bt; }
+        chips.addView(ch);
+        l.addView(chips);
+        // El resumen de Alexia, arriba de los resultados. Tocarlo abre la respuesta completa.
+        franja = texto("", 17, TEXTO);
+        franja.setMaxLines(6); franja.setEllipsize(android.text.TextUtils.TruncateAt.END); franja.setPadding(dp(14), dp(10), dp(14), dp(10));
+        GradientDrawable fg = new GradientDrawable(); fg.setColor(0xFF162138); fg.setCornerRadius(dp(14)); fg.setStroke(dp(1), 0xFF19B6D9); franja.setBackground(fg);
+        franja.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (Investigador.ultimo != null && Investigador.ultimo.pregunta.equals(que)) { modo = RESPUESTA; pintarModo(); mostrado = Investigador.ultimo.id; pintar(Investigador.ultimo); } } });
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2); fp.bottomMargin = dp(6);
+        franja.setVisibility(View.GONE);
+        l.addView(franja, fp);
         marco = new FrameLayout(this);
         rollo = new ScrollView(this);
         hoja = columna();
@@ -101,9 +122,9 @@ public final class Buscador extends Piezas {
         long id = i.getLongExtra("id", 0);
         boolean mic = i.getBooleanExtra("mic", false), teclado = i.getBooleanExtra("teclado", false);
         i.removeExtra("mic"); i.removeExtra("teclado");
-        if (goo != null) { poner(goo); esperando = ""; if (Investigador.ultimo != null) mostrado = Investigador.ultimo.id; ver(GOOGLE); }
+        if (goo != null) { resumen = ""; pestana = 0; poner(goo); esperando = ""; if (Investigador.ultimo != null) mostrado = Investigador.ultimo.id; ver(GOOGLE); }
         else if (lug != null) { poner(lug); ver(LUGARES); }
-        else if (pagina != null) { poner(q == null ? "" : q); modo = GOOGLE; enWeb = pagina; abrir(pagina, false); pintarModo(); }
+        else if (pagina != null) { resumen = ""; poner(q == null ? "" : q); modo = GOOGLE; enWeb = pagina; abrir(pagina, false); pintarModo(); }
         else if (id != 0) { for (Investigador.Hallazgo x : Investigador.todos(this)) if (x.id == id) { poner(x.pregunta); mostrado = id; modo = RESPUESTA; pintarModo(); pintar(x); } }
         else if (q != null) { poner(q); modo = RESPUESTA; pintarModo(); esperando = q; pintar(null); }
         if (mic) h.postDelayed(new Runnable() { @Override public void run() { hablar(); } }, 350);
@@ -118,14 +139,22 @@ public final class Buscador extends Piezas {
         if (p != null && p.tipo.equals(Pedido.LUGARES)) { poner(p.que); ver(LUGARES); return; }
         if (p != null && p.tipo.equals(Pedido.MARCA)) { poner(t); marca(p.que); return; }
         poner(p == null || p.que.isEmpty() ? t : p.que);
-        if (modo == RESPUESTA) investigar(que, p != null && p.tipo.equals(Pedido.HONDO)); else ver(modo);
+        if (modo != LUGARES) investigar(que, p != null && p.tipo.equals(Pedido.HONDO)); else ver(modo);
+    }
+    /** Los resultados de Google salen al instante; el resumen se escribe arriba en cuanto llega. */
+    private void enseguida(String q) {
+        modo = GOOGLE; pestana = 0; enWeb = "";
+        franja("Leyendo para darte el resumen…");
+        pintarModo();
+        cargar(Lugar.google(q), false);
     }
     /** Escribe: contesta con letras, sin voz. */
     private void investigar(String q, final boolean hondo) {
         poner(q);
-        modo = RESPUESTA; pintarModo();
         esperando = q;
-        Investigador.hacer(this, q, hondo, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() { if (hondo && (actual == null || !visible)) Voz.avisarHallazgo(getApplicationContext(), x); } }); } });
+        if (hondo) { modo = RESPUESTA; pintarModo(); } else enseguida(q);
+        Investigador.hacer(this, q, hondo, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() { if (hondo && (actual == null || !visible)) Voz.avisarHallazgo(getApplicationContext(), x); } }); }
+            @Override public void parcial(final Investigador.Hallazgo x) { final String b = x.breve; h.post(new Runnable() { @Override public void run() { if (!hondo && x.pregunta.equals(que)) franja(b); } }); } });
         pintar(null);
     }
     private void marca(String m) {
@@ -154,6 +183,9 @@ public final class Buscador extends Piezas {
         if (web != null) web.setVisibility(modo == RESPUESTA ? View.GONE : View.VISIBLE);
         if (modo != LUGARES) { lugar = null; pie.setVisibility(View.GONE); }
         pintarCon();
+        chips.setVisibility(modo == GOOGLE ? View.VISIBLE : View.GONE);
+        franja.setVisibility(resumen.isEmpty() || modo != GOOGLE ? View.GONE : View.VISIBLE);
+        for (int i = 0; i < 5; i++) { GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(22)); g.setColor(i == pestana ? 0xFF1673A8 : 0xFF2A3B5C); pestanas[i].setBackground(g); }
     }
     private void ver(int m) {
         String t = campo.getText().toString().trim();
@@ -162,7 +194,7 @@ public final class Buscador extends Piezas {
         pintarModo();
         if (que.isEmpty()) { if (m != RESPUESTA) aviso("Primero escribe o di qué buscas"); modo = RESPUESTA; pintarModo(); return; }
         if (m == RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; if (esperando.isEmpty() && (u == null || !u.pregunta.equals(que))) investigar(que, false); return; }
-        if (m == GOOGLE) { cargar(Lugar.google(que), false); return; }
+        if (m == GOOGLE) { cargar(Lugar.google(que, pestana), false); return; }
         final String q = que;
         donde(new Runnable() { @Override public void run() {
             if (modo != LUGARES || !q.equals(que)) return;
@@ -307,8 +339,8 @@ public final class Buscador extends Piezas {
     private final Runnable vida = new Runnable() { @Override public void run() {
         Investigador.Hallazgo u = Investigador.ultimo;
         String t = Investigador.trabajando;
-        if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); if (u.agotado) ver(GOOGLE); } }
-        else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); }
+        if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); if (u.agotado) ver(GOOGLE); } else if (modo == GOOGLE) { franja(u.error.isEmpty() ? u.breve : u.agotado ? "" : u.error); pintar(u); } }
+        else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); enseguida(t); }
         if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ordenar(punto, Lugar.porCalificacion(que)), null); }
         h.postDelayed(this, 700);
     } };
@@ -317,7 +349,7 @@ public final class Buscador extends Piezas {
     @Override protected void onDestroy() { if (actual == this) actual = null; h.removeCallbacksAndMessages(null); if (web != null) { marco.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
     @Override public void onBackPressed() {
         if (modo != RESPUESTA && web != null && web.canGoBack()) { web.goBack(); return; }
-        if (!alInicio || modo != RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; mostrado = u == null ? 0 : u.id; esperando = ""; que = ""; enWeb = ""; campo.setText(""); modo = RESPUESTA; pintarModo(); if (web != null) web.clearHistory(); pintar(null); return; }
+        if (!alInicio || modo != RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; mostrado = u == null ? 0 : u.id; esperando = ""; que = ""; enWeb = ""; campo.setText(""); resumen = ""; pestana = 0; modo = RESPUESTA; pintarModo(); if (web != null) web.clearHistory(); pintar(null); return; }
         super.onBackPressed();
     }
 }

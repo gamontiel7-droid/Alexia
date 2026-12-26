@@ -1525,11 +1525,15 @@ public final class Voz extends Service implements Control.Dueno {
         arrancarOido();
         buscando = true;
         final boolean seguia = platica > 0;
-        relleno(seguia ? "A ver, déjame checarlo" : "Déjame buscarlo", mio, 150);
+        relleno(seguia ? "A ver, déjame checarlo" : "Déjame buscarlo", mio, 1300);
         relleno("Ya casi, estoy leyendo", mio, 9000);
-        Investigador.hacer(this, q, false, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() {
-            buscando = false;
+        Investigador.hacer(this, q, false, new Investigador.Listo() {
+        private boolean dicho1;
+        @Override public void parcial(Investigador.Hallazgo x) { final Investigador.Hallazgo y = new Investigador.Hallazgo(); y.pregunta = x.pregunta; y.breve = x.breve; h.post(new Runnable() { @Override public void run() { if (cerrado || mio != turno || mudo) return; dicho1 = true; buscando = false; contar(y, ""); } }); }
+        @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() {
             if (cerrado) return;
+            if (dicho1) { if (x.error.isEmpty()) gemini.sabe(x.pregunta, x.breve, x.largo); return; } // el resumen ya se lo dije
+            buscando = false;
             if (mio != turno) { if (x.error.isEmpty()) { gemini.sabe(x.pregunta, x.breve, x.largo); avisarHallazgo(Voz.this, x); } return; } // ya andaba en otra cosa: se lo deja de aviso
             if (x.agotado) { decir("Te lo abro en Google.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("google", x.pregunta), "el buscador"); } }, false); return; }
             if (!x.error.isEmpty()) { decir(x.error, null, platica > 0); return; }

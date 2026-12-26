@@ -1,7 +1,7 @@
 {
- "codigo": 54,
- "nombre": "2.43",
- "archivo": "Alexia-2.43.apk",
- "sha256": "04183a7cde2666ab5264a34f4c44002626d1ebffc2d4cebd69c33d2492bc1624",
- "cambios": "Barra chica de 3 cuadros para la pantalla de inicio: buscar, voz y foto"
+ "codigo": 55,
+ "nombre": "2.44",
+ "archivo": "Alexia-2.44.apk",
+ "sha256": "761676df7f668e60ea8b6bf570ebecb854cd8bec3160c8a678a7a3dd5feff8b5",
+ "cambios": "Búsqueda rápida: resultados de Google al instante con el resumen arriba y pestañas de imágenes, videos, noticias y compras"
 }

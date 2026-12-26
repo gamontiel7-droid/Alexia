@@ -1,7 +1,7 @@
 {
- "codigo": 35,
- "nombre": "2.24",
- "archivo": "Alexia-2.24.apk",
- "sha256": "a79b86d28dc06345988fa5895a0031e5d38ccff48327c8273b96d98b40ebae44",
- "cambios": "Traductor en el estéreo, con el micrófono del teléfono"
+ "codigo": 36,
+ "nombre": "2.25",
+ "archivo": "Alexia-2.25.apk",
+ "sha256": "7336dd34939e07ee8a8622a82315bf09558741d978721f83bb2f57c3881942ff",
+ "cambios": "Estéreo: reloj y kilómetros más grandes, se mueven con el dedo y tienen botones de tamaño. Teléfono: la actualización siempre baja la más nueva"
 }

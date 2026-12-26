@@ -45,19 +45,23 @@ public final class Actualizador extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
-                JSONObject j = new JSONObject(new String(bajar(BASE + "version.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
-                String a = j.getString("archivo");
-                if (!a.matches("[A-Za-z0-9._-]{1,60}\\.apk")) throw new IOException("archivo");
-                nombre = j.getString("nombre");
-                archivo = a;
-                huella = j.getString("sha256");
-                cambios = j.optString("cambios");
-                nueva = j.getInt("codigo");
+                leer();
                 Datos.p(app).edit().putLong("buscado", System.currentTimeMillis()).apply();
                 mensaje = hay(app) ? "Hay una versión nueva" : avisar ? "Ya tienes la versión más nueva" : "";
             } catch (Exception e) { if (avisar) mensaje = "No pude buscar. Revisa tu internet."; }
             ocupado = false;
         } }).start();
+    }
+
+    private static void leer() throws Exception {
+        JSONObject j = new JSONObject(new String(bajar(BASE + "version.json?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"));
+        String a = j.getString("archivo");
+        if (!a.matches("[A-Za-z0-9._-]{1,60}\\.apk")) throw new IOException("archivo");
+        nombre = j.getString("nombre");
+        archivo = a;
+        huella = j.getString("sha256");
+        cambios = j.optString("cambios");
+        nueva = j.getInt("codigo");
     }
 
     static void instalar(final Context c) {
@@ -67,6 +71,7 @@ public final class Actualizador extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
+                leer(); // por si salio otra mas nueva desde que se busco
                 byte[] b = bajar(BASE + archivo, 30 << 20);
                 StringBuilder s = new StringBuilder();
                 for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x & 255));

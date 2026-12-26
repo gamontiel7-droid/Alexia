@@ -24,11 +24,16 @@ final class Corta {
     private final Simbolo pausa;
     private final TextView letrero;
     private Button dj, remix;
-    private TextView hora, km;
+    private Numeros hora, km;
+    private boolean numeros;
+    private final FrameLayout f;
+    private final int W, H;
+    private FrameLayout barra;
+    private long barraHasta = 0;
     private int djAntes = -1, rxAntes = -1;
 
     Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar, Runnable lado) {
-        this.c = c; this.e = e;
+        this.c = c; this.e = e; this.f = f; this.W = W; this.H = H;
         u = medida(W, H, lado == null);
         orbe = new Orbe(c, true);
         boolean extra = lado == null; // dividida: con hora arriba del circulo y kilometros abajo
@@ -49,10 +54,10 @@ final class Corta {
             en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
             remix = boton("Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
             en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
-            hora = numeros(46); en(f, hora, 0, 60 * u, W, 60 * u);
-            km = numeros(25); en(f, km, 0, H - 160 * u, W, 38 * u);
-            km.setOnClickListener(toque(new Runnable() { @Override public void run() { e.tocarKm(false); } }));
-            km.setOnLongClickListener(new View.OnLongClickListener() { @Override public boolean onLongClick(View v) { e.tocarKm(true); return true; } });
+            Numeros.Toque toque = new Numeros.Toque() { @Override public void es(Numeros n) { if (n == km && !e.conGps()) e.tocarKm(false); else medir(n); } };
+            hora = new Numeros(c, "hora", 62 * u, .5f, 90 * u / H, W, H, 50 * u, toque);
+            km = new Numeros(c, "km", 36 * u, .5f, 1 - 142 * u / H, W, H, 46 * u, toque);
+            numeros = true;
         } else {
         en(f, b, 78 * u, 8 * u, W - 154 * u, 48 * u);
         Simbolo l = new Simbolo(c, Simbolo.LADO);
@@ -78,10 +83,34 @@ final class Corta {
             en(f, z, 10 * u + i * (a + 10 * u), H - 62 * u, a, 54 * u);
         }
         pausa = p;
+        if (numeros) { f.addView(hora); f.addView(km); } // hasta arriba, para poder agarrarlos donde esten
     }
+    /** Botones para el tamaño. Se quitan solos. */
+    private void medir(final Numeros n) {
+        quitarBarra();
+        barra = new FrameLayout(c);
+        barra.setClickable(true);
+        GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); barra.setBackground(g);
+        boolean esKm = n == km;
+        float w = W - 20 * u, a = (w - 40 * u) / 3, b = (w - (esKm ? 40 : 30) * u) / (esKm ? 3 : 2);
+        TextView t = new TextView(c); t.setText(esKm ? "Kilómetros: arrástralos para moverlos" : "Reloj: arrástralo para moverlo"); t.setTextColor(TEXTO); t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * u); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
+        en(barra, t, 0, 4 * u, w, 30 * u);
+        en(barra, tecla("\u2212", 40, n, .87f), 10 * u, 38 * u, (w - 30 * u) / 2, 62 * u);
+        en(barra, tecla("+", 40, n, 1.15f), 20 * u + (w - 30 * u) / 2, 38 * u, (w - 30 * u) / 2, 62 * u);
+        en(barra, boton("Como estaba", new Runnable() { @Override public void run() { n.normal(); espera(); } }), 10 * u, 108 * u, b, 46 * u);
+        if (esKm) en(barra, boton("Poner en 0", new Runnable() { @Override public void run() { e.tocarKm(true); espera(); } }), 20 * u + b, 108 * u, b, 46 * u);
+        en(barra, boton("Listo", new Runnable() { @Override public void run() { quitarBarra(); } }), w - 10 * u - b, 108 * u, b, 46 * u);
+        // Del lado contrario, para ver como va quedando.
+        FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) n.getLayoutParams();
+        boolean arriba = l.topMargin + l.height / 2 < H / 2;
+        en(f, barra, 10 * u, arriba ? H - 230 * u : 64 * u, w, 162 * u);
+        n.bringToFront();
+        espera();
+    }
+    private Button tecla(String t, int s, final Numeros n, final float por) { Button b = boton(t, new Runnable() { @Override public void run() { n.cambiar(por); espera(); } }); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, s * u); return b; }
+    private void espera() { barraHasta = android.os.SystemClock.elapsedRealtime() + 12000; }
+    private void quitarBarra() { if (barra != null) { f.removeView(barra); barra = null; } }
     private Button boton(String t, Runnable r) { Button b = new Button(c); b.setText(t); b.setAllCaps(false); b.setSingleLine(true); b.setTextColor(TEXTO); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * u); b.setBackground(fondo(VIDRIO, u)); b.setPadding(0, 0, 0, 0); b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0); b.setOnClickListener(toque(r)); return b; }
-    /** Solo letras blancas, sin cuadro ni fondo. */
-    private TextView numeros(int t) { TextView v = new TextView(c); v.setTextColor(0xFFFFFFFF); v.setTextSize(TypedValue.COMPLEX_UNIT_PX, t * u); v.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL)); v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setIncludeFontPadding(false); v.setShadowLayer(6 * u, 0, u, 0x99000000); return v; }
     static float medida(int W, int H, boolean extra) { return Math.min(W / 430f, H / (extra ? 560f : 456f)); }
     /** Lo mas grande que quepa entre el boton de arriba y la cancion, sin tocar orillas. Crece y se achica con el ancho. */
     static float radio(int W, int H, boolean extra) { float u = medida(W, H, extra); return Math.min(W * .31f, (H - (extra ? 290 : 190) * u) / 2) / 1.24f; }
@@ -90,8 +119,8 @@ final class Corta {
         pausa.musica(e.sonando());
         if (hora != null) {
             String t = Principal.hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(c)), k = e.kilometros();
-            if (!t.contentEquals(hora.getText())) hora.setText(t);
-            if (!k.contentEquals(km.getText())) km.setText(k);
+            hora.poner(t); km.poner(k);
+            if (barra != null && android.os.SystemClock.elapsedRealtime() > barraHasta) quitarBarra();
         }
         if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }
         if (remix != null && rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO, u)); }

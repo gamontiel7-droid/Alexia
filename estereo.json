@@ -1,7 +1,7 @@
 {
- "codigo": 17,
- "nombre": "3.4",
- "archivo": "Estereo-3.4.apk",
- "sha256": "587a0554febbad0ee0c2b0a916dfda65ecfb525d6bd3e67c7d0c597961c43db9",
- "cambios": "Traductor en el estéreo, con el micrófono del teléfono"
+ "codigo": 18,
+ "nombre": "3.5",
+ "archivo": "Estereo-3.5.apk",
+ "sha256": "b2d97c85482a594b60c2d78f85f848ce5767162921d2dc5c4803fb66afe8436e",
+ "cambios": "Estéreo: reloj y kilómetros más grandes, se mueven con el dedo y tienen botones de tamaño. Teléfono: la actualización siempre baja la más nueva"
 }

@@ -99,9 +99,7 @@ public final class Enlazado extends Service {
     void tocarKm(boolean cero) {
         if (!conGps()) { Principal q = Principal.esta; if (q != null) q.requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 4); return; }
         medirKm();
-        if (cero) { km.metros = 0; guardarKm(); aviso = "Kilómetros en cero"; } else aviso = "Kilómetros de hoy. Déjalo apretado para ponerlo en cero.";
-        final String a = aviso;
-        h.postDelayed(new Runnable() { @Override public void run() { if (aviso.equals(a)) aviso = ""; } }, 5000);
+        if (cero) { km.metros = 0; guardarKm(); }
     }
 
     // ---------- Tamaño de la pantalla dividida ----------

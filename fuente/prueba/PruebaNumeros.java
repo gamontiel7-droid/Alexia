@@ -1,0 +1,3 @@
+package com.axel.alexia.estereo;
+/** Con cualquier tamaño y lugar, el letrero queda completo dentro de su mitad. */
+public class PruebaNumeros { public static void main(String[] a){ int mal=0,n=0; for(int[] p:new int[][]{{300,495},{371,495},{507,495},{683,495}}) for(float uno:new float[]{2.4f,3.6f,9.5f}) for(float v=.6f;v<=3.5f;v+=.1f) for(float x=-.2f;x<=1.2f;x+=.1f){ float s=Numeros.medida(62*p[0]/430f,v,uno,p[0],p[1]),w=Math.min(p[0],uno*s+s*.35f),h=s*1.2f,cx=Numeros.centro(x,p[0],w),cy=Numeros.centro(x,p[1],h); n++; if(cx-w/2<-1||cx+w/2>p[0]+1||cy-h/2<-1||cy+h/2>p[1]+1||uno*s>p[0]) mal++; } System.out.println((n-mal)+" de "+n+" bien; reloj en 371: normal "+Numeros.medida(62*371/430f,1,2.4f,371,495)+" maximo "+Numeros.medida(62*371/430f,3.5f,2.4f,371,495)); } }

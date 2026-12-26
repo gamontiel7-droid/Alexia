@@ -1,7 +1,7 @@
 {
- "codigo": 21,
- "nombre": "3.8",
- "archivo": "Estereo-3.8.apk",
- "sha256": "786ab81a599bef392b1be5d639378e01508c459a0ab8f0a86c546c08e225c21e",
- "cambios": "Reloj y velocidad: botones de tamaño más visibles y ya no brincan al arrastrarlos"
+ "codigo": 22,
+ "nombre": "3.9",
+ "archivo": "Estereo-3.9.apk",
+ "sha256": "443a0e54632233b0dbfa9a936b9148dfb68eda8bb83623d64f6871df2862c713",
+ "cambios": "Pantalla dividida: Waze ya no se queda en pausa al tocar a Alexia, y el círculo gasta menos"
 }

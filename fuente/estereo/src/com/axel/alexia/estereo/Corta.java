@@ -36,6 +36,7 @@ final class Corta {
         this.c = c; this.e = e; this.f = f; this.W = W; this.H = H;
         u = medida(W, H, lado == null);
         orbe = new Orbe(c, true);
+        orbe.paso = 85;
         boolean extra = lado == null; // dividida: con hora arriba del circulo y velocidad abajo
         float r = radio(W, H, extra), y0 = extra ? 122 * u : 62 * u, y1 = H - (extra ? 164 : 124) * u;
         orbe.lugar(W / 2f, (y0 + y1) / 2, r, u);

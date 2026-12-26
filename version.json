@@ -3,5 +3,5 @@
  "nombre": "2.27",
  "archivo": "Alexia-2.27.apk",
  "sha256": "59abf42b0de9d3091ace6a3f83413d5d05ebfae4c48f668173ef0afd96c7f488",
- "cambios": "Reloj y velocidad: botones de tamaño más visibles y ya no brincan al arrastrarlos"
+ "cambios": "Pantalla dividida: Waze ya no se queda en pausa al tocar a Alexia, y el círculo gasta menos"
 }

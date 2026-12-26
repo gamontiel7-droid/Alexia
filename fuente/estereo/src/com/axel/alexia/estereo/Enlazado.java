@@ -85,7 +85,7 @@ public final class Enlazado extends Service {
     /** El GPS solo se usa mientras se ve la velocidad. No se guarda ni se manda nada. */
     void medir() {
         if (midiendo || !conGps()) return;
-        try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 500, 0, gps, Looper.getMainLooper()); midiendo = true; } catch (RuntimeException e) { /* sin GPS */ }
+        try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000, 0, gps, Looper.getMainLooper()); midiendo = true; } catch (RuntimeException e) { /* sin GPS */ }
     }
     private void soltarGps() { if (!midiendo) return; midiendo = false; rapidez = -1; try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(gps); } catch (RuntimeException e) { /* no estaba */ } }
     String velocidad() {
@@ -296,6 +296,15 @@ public final class Enlazado extends Service {
         Intent i = getPackageManager().getLaunchIntentForPackage(paquete);
         if (i == null) i = getPackageManager().getLaunchIntentForPackage(Mapas.MAPS);
         if (i != null) try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)); } catch (RuntimeException e) { /* queda la que estaba */ }
+    }
+    /** Le regresa a Waze el lugar activo: si no lo tiene, Android 10 lo pausa y el mapa se queda congelado. */
+    boolean activarMapa() {
+        if (!ultima.equals(Mapas.WAZE) && !ultima.equals(Mapas.MAPS)) return false;
+        Intent i = getPackageManager().getLaunchIntentForPackage(ultima);
+        if (i == null) return false;
+        android.os.Bundle b = android.app.ActivityOptions.makeBasic().toBundle();
+        if (Build.VERSION.SDK_INT >= 28) b.putInt("android.activity.windowingMode", 4); else b.putInt("android.activity.launchStackId", 1);
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), b); return true; } catch (RuntimeException x) { return false; }
     }
     void tamano(int ancho) { mitad.vista(); mitad.tamano(ancho); }
     void agrandar() { mitad.agrandar(); }

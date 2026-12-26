@@ -1,0 +1,2 @@
+package com.axel.alexia.estereo;
+public class PruebaMapa { public static void main(String[] a){ boolean[] r={Principal.toca(true,3000,Long.MAX_VALUE,true),!Principal.toca(true,1000,Long.MAX_VALUE,true),!Principal.toca(false,9000,Long.MAX_VALUE,true),!Principal.toca(true,9000,5000,true),!Principal.toca(true,9000,60000,false)}; int m=0; for(boolean x:r) if(!x) m++; System.out.println((5-m)+" de 5 bien"); } }

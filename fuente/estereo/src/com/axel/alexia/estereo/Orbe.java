@@ -23,6 +23,8 @@ public final class Orbe extends View {
     private long antes = 0;
     private int modo = ESPERA;
     private final boolean vivo;
+    /** Milisegundos entre dibujos. Junto al mapa va mas despacio, para dejarle el estereo a Waze. */
+    int paso = 33;
     private Aurora cielo;
     private float cx, cy, cr, u = 1;
 
@@ -47,7 +49,7 @@ public final class Orbe extends View {
             antes = t;
             amp += (A[modo] - amp) * s; vel += (V[modo] - vel) * s; bri += (L[modo] - bri) * s;
             fase += d * vel;
-            postInvalidateDelayed(33);
+            postInvalidateDelayed(paso);
             if (cielo != null) cielo.dibujar(g, getWidth(), getHeight(), u, (t % 100000000L) / 1000f);
         }
         if (cr > 0) dibujar(g, cx, cy, cr, fase, amp, bri);

@@ -65,6 +65,7 @@ public final class Principal extends Activity {
         addContentView(velo, new android.view.ViewGroup.LayoutParams(-1, -1));
     }
     @Override protected void onResume() {
+        resumida = true;
         super.onResume();
         try { Enlazado.encender(this); } catch (RuntimeException e) { /* se intenta en la vuelta */ }
     }
@@ -76,6 +77,27 @@ public final class Principal extends Activity {
     int alto() { return raiz.getHeight(); }
     int[] lugar() { int[] l = new int[2]; raiz.getLocationOnScreen(l); return l; }
     private int divAntes = -1;
+    // Dividida, Alexia se puede tocar sin quitarle lo activo a Waze.
+    private boolean discreta, resumida, primera, insistir = true;
+    private long activaDesde = 0, devuelta = 0;
+    @Override protected void onPause() { super.onPause(); resumida = false; }
+    @Override public void onTopResumedActivityChanged(boolean si) { super.onTopResumedActivityChanged(si); primera = si; }
+    /** Cuanto esperar antes de regresarle el lugar al mapa. */
+    static boolean toca(boolean activa, long lleva, long desdeUltima, boolean insistir) { return activa && insistir && lleva > 2500 && desdeUltima > 15000; }
+    private void cederMapa(Enlazado e) {
+        boolean d = corta != null && panel.isEmpty() && Mitad.dividida();
+        if (d != discreta) {
+            discreta = d;
+            if (d) getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        }
+        long t = android.os.SystemClock.elapsedRealtime();
+        boolean activa = d && (Build.VERSION.SDK_INT >= 29 ? primera : resumida);
+        if (!activa) { activaDesde = 0; return; }
+        if (activaDesde == 0) activaDesde = t;
+        // Si ya se lo regrese y Alexia sigue activa, este estereo deja activas a las dos: no se insiste.
+        if (devuelta > 0 && t - devuelta > 9000 && t - devuelta < 15000 && activaDesde < devuelta) insistir = false;
+        if (toca(true, t - activaDesde, devuelta == 0 ? Long.MAX_VALUE : t - devuelta, insistir) && e != null && e.activarMapa()) devuelta = t;
+    }
     /** Dividida, el estereo siempre muestra su barra de la hora: hay que dejarle su lugar. */
     private void barraDeArriba() {
         int d = Mitad.dividida() ? 1 : 0;
@@ -122,6 +144,7 @@ public final class Principal extends Activity {
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
         if (!v.equals(vista)) { vista = v; pintar(e, v.startsWith("listo") ? "listo" : v); }
         if (corta != null) { corta.vuelta(); if (!pendiente.isEmpty()) { String d = pendiente; pendiente = ""; e.navegar(d); } }
+        cederMapa(e);
         if (abierto != null) abierto.vuelta();
         if (traduce != null) traduce.vuelta();
         if (codigo != null && codigo.vuelta()) { codigo = null; panel = ""; vista = ""; }

@@ -105,8 +105,9 @@ public final class Despertar extends Service {
         volumenes();
         pedirFoco(alarma() && !tipo.equals(Cita.TIEMPO));
         if (alarma()) melodia = new Melodia();
+        if (alarma() && musica != null && !musica.isEmpty()) { pedida = true; ponerSpotify(mia); } // pidio una cancion: esa es el tono; la melodia solo cubre mientras empieza
         h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez) hablar(dice, mia, 0); } }, alarma() ? 3500 : 300);
-        h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez && actual != null) terminar(true); } }, alarma() ? TOPE : 45000);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez && actual != null) terminar(true); } }, alarma() ? TOPE : 80000);
     }
     private void volumenes() {
         try {
@@ -141,11 +142,12 @@ public final class Despertar extends Service {
     }
     private int ultimoDicho = -1;
     private boolean pedida;
+    private volatile boolean alla;
     private void dicho(final int mia) {
         if (mia != vez || ultimoDicho == mia) return;
         ultimoDicho = mia;
         if (melodia != null) melodia.volumen(1);
-        if (!alarma() && musica != null && !musica.isEmpty() && fase == Despertador.YA && !pedida) { pedida = true; ponerSpotify(mia); h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez && !spotify) terminar(true); } }, 28000); return; } // un recordatorio con cancion la pone y se quita
+        if (!alarma() && musica != null && !musica.isEmpty() && fase == Despertador.YA && !pedida) { pedida = true; ponerSpotify(mia); h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez && !spotify) terminar(true); } }, 50000); return; } // un recordatorio con cancion la pone y se quita
         if (!alarma()) { h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez) terminar(true); } }, 1500); return; }
         if (tipo.equals(Cita.ALARMA) && !pedida) { pedida = true; ponerSpotify(mia); }
         // Si no se levanta, se lo vuelve a decir cada minuto y medio.
@@ -157,11 +159,24 @@ public final class Despertar extends Service {
         try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork()); return k != null && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); } catch (RuntimeException e) { return false; }
     }
     private void ponerSpotify(final int mia) {
-        if (!Datos.p(this).getBoolean("des_spotify", true)) return;
-        try { getPackageManager().getPackageInfo("com.spotify.music", 0); } catch (Exception e) { return; }
+        final boolean pedidaPorNombre = musica != null && !musica.isEmpty();
+        if (!pedidaPorNombre && !Datos.p(this).getBoolean("des_spotify", true)) return;
+        boolean tiene = true;
+        try { getPackageManager().getPackageInfo("com.spotify.music", 0); } catch (Exception e) { tiene = false; }
+        final boolean aqui = tiene;
+        if (!aqui && Voz.actual == null) return;
         new Thread(new Runnable() { @Override public void run() {
             boolean bien = false;
+            // Donde se este oyendo la musica en ese momento: si es el estereo, alla. Con Bluetooth, la del telefono ya sale por ahi.
             try {
+                Voz v = Voz.actual;
+                String que = pedidaPorNombre ? musica : Datos.p(Despertar.this).getString("des_musica", "").trim();
+                if (v != null && mia == vez) bien = v.cancionAlla(que.isEmpty() ? "música para despertar con buena vibra" : que, !pedidaPorNombre || !Animo.momento("pon musica " + que).isEmpty());
+                alla = bien;
+                if (bien && mia != vez) { h.post(new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.callaEstereo(); } }); return; } // la apago mientras empezaba
+            } catch (InterruptedException e) { return; } catch (RuntimeException e) { bien = false; }
+            if (!bien && !aqui) return;
+            if (!bien) try {
                 SpotifyWeb web = new SpotifyWeb(Voz.almacen(Despertar.this));
                 if (internet() && web.conectado()) {
                     String que = musica == null || musica.isEmpty() ? Datos.p(Despertar.this).getString("des_musica", "") : musica;
@@ -190,7 +205,7 @@ public final class Despertar extends Service {
     }
     private boolean esperarMusica(int mia, int seg) throws InterruptedException { int si = 0; for (int i = 0; i < seg * 2 && mia == vez; i++) { Thread.sleep(500); si = audio.isMusicActive() ? si + 1 : 0; if (si >= 3) return true; } return false; }
     /** Si la musica se corta sin que la apagara, regresa la melodia: una alarma no se puede quedar callada. */
-    private void vigilar(final int mia) { h.postDelayed(new Runnable() { int no = 0; @Override public void run() { if (mia != vez || actual == null || !spotify) return; no = audio.isMusicActive() ? 0 : no + 1; if (no >= 4) { spotify = false; melodia = new Melodia(); return; } h.postDelayed(this, 2000); } }, 4000); }
+    private void vigilar(final int mia) { h.postDelayed(new Runnable() { int no = 0; @Override public void run() { if (mia != vez || actual == null || !spotify) return; no = (alla ? Voz.actual != null && Voz.actual.suenaEstereo() : audio.isMusicActive()) ? 0 : no + 1; if (no >= 4) { spotify = false; alla = false; melodia = new Melodia(); return; } h.postDelayed(this, 2000); } }, 4000); }
     private void subirMusica() {
         // Para que Spotify no se pause solo, se le deja el lugar del sonido.
         h.post(new Runnable() { @Override public void run() { soltarFoco(); } });
@@ -212,7 +227,8 @@ public final class Despertar extends Service {
 
     // ---------- Botones ----------
     void apagar() {
-        if (spotify) { audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE)); audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE)); }
+        if (spotify && alla) { if (Voz.actual != null) Voz.actual.callaEstereo(); }
+        else if (spotify) { audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE)); audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE)); }
         terminar(!spotify);
     }
     /** Ya desperto y quiere seguir oyendo la musica. */
@@ -240,7 +256,7 @@ public final class Despertar extends Service {
         if (tts != null) tts.stop();
         try { vibra.cancel(); } catch (RuntimeException e) { /* nada */ }
         soltarFoco();
-        spotify = false; pedida = false; ultimoDicho = -1;
+        spotify = false; pedida = false; alla = false; ultimoDicho = -1;
         if (volAlarma >= 0) try { audio.setStreamVolume(AudioManager.STREAM_ALARM, volAlarma, 0); } catch (RuntimeException e) { /* nada */ }
         volAlarma = -1;
         if (despierto.isHeld()) despierto.release();

@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
 /** Los telefonos de Axel unidos por un codigo. El servidor solo ve texto cifrado: ni nombres ni ubicaciones. */
 public final class Grupo {
     private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin las que se confunden: I, O, 0 y 1
-    static final class Equipo { String id = "", nombre = "", liga = ""; long visto, hora; double la, lo; float precision; int bateria = -1; boolean robado, hayLugar, suena; }
+    static final class Equipo { String id = "", nombre = "", llamado = "", liga = ""; long visto, hora; double la, lo; float precision; int bateria = -1; boolean robado, hayLugar, suena; }
     private final String casa, id, escribir;
     private final byte[] llave;
 
@@ -86,7 +86,7 @@ public final class Grupo {
             e.id = x.getString("d"); e.visto = x.getLong("visto") + resta;
             try {
                 JSONObject s = abrir(x.getString("e"), e.id);
-                e.nombre = s.optString("nombre"); e.liga = s.optString("liga"); e.bateria = s.optInt("b", -1); e.robado = s.optBoolean("robado"); e.suena = s.optBoolean("suena");
+                e.nombre = s.optString("nombre"); e.llamado = s.optString("ll"); e.liga = s.optString("liga"); e.bateria = s.optInt("b", -1); e.robado = s.optBoolean("robado"); e.suena = s.optBoolean("suena");
                 if (s.has("la")) { e.hayLugar = true; e.la = s.getDouble("la"); e.lo = s.getDouble("lo"); e.precision = (float) s.optDouble("p", 0); e.hora = s.optLong("lt"); }
             } catch (Exception z) { /* se lista sin datos */ }
             if (e.nombre.isEmpty()) e.nombre = "Teléfono";

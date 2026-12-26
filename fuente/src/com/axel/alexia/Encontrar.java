@@ -156,7 +156,7 @@ public final class Encontrar extends Piezas {
     private void pintar() {
         long ahora = System.currentTimeMillis();
         StringBuilder k = new StringBuilder(nota);
-        for (Grupo.Equipo e : lista) k.append(e.id).append(e.nombre).append(e.robado).append(e.suena).append(e.liga).append(hace(ahora - e.visto)).append(hace(ahora - e.hora)).append(e.bateria);
+        for (Grupo.Equipo e : lista) k.append(e.id).append(e.nombre).append(e.llamado).append(e.robado).append(e.suena).append(e.liga).append(hace(ahora - e.visto)).append(hace(ahora - e.hora)).append(e.bateria);
         if (k.toString().equals(vista)) return;
         vista = k.toString();
         equipos.removeAllViews();
@@ -168,7 +168,7 @@ public final class Encontrar extends Piezas {
         if (!nota.isEmpty()) equipos.addView(texto(nota, 17, SUAVE));
         for (final Grupo.Equipo e : lista) {
             boolean yo = e.id.equals(Datos.id(this));
-            LinearLayout c = tarjeta(equipos, e.nombre + (yo ? " (este)" : ""));
+            LinearLayout c = tarjeta(equipos, e.nombre + (yo ? " (este)" : "") + (e.llamado.isEmpty() || e.llamado.equals("Alexa") ? "" : " · " + e.llamado));
             boolean cerca = ahora - e.visto < 6 * 60000L;
             c.addView(texto((e.robado ? "MARCADO COMO ROBADO\n" : "") + (cerca ? "Con internet" : "Sin contacto desde " + hace(ahora - e.visto)) + (e.bateria >= 0 ? " · batería " + e.bateria + "%" : "") + (e.suena ? "\nEstá sonando" : ""), 17, e.robado ? AMBAR : TEXTO));
             c.addView(texto(e.hayLugar ? "Última ubicación: " + hace(ahora - e.hora) + ", con " + Math.round(e.precision) + " metros de margen" : "Todavía no manda su ubicación", 16, SUAVE));

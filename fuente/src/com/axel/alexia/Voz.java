@@ -301,6 +301,28 @@ public final class Voz extends Service implements Control.Dueno {
     /** La busca y la pone el Spotify del estereo, sin pasar por la conexion oficial. */
     private void ponerAlla(String que) { suenaAlla = true; esperoAlla(que, 2); hazEnEstereo("p:" + (que.length() > 120 ? que.substring(0, 120) : que)); }
 
+    /** Para una alarma o recordatorio, fuera del hilo principal: si la musica esta saliendo por el estereo, ahi se pone la cancion. Verdadero: ya suena alla. */
+    boolean cancionAlla(String que, boolean varias) throws InterruptedException {
+        if (cerrado || pausada() || !musicaEstereo()) return false;
+        try {
+            SpotifyWeb w = web(this);
+            SpotifyWeb.Eleccion e = w.elegir(que, varias);
+            String ap = e == null ? null : aparatoEstereo();
+            if (ap != null) {
+                w.tocar(e, ap);
+                Thread.sleep(3000);
+                for (int i = 0; i < 6; i++) { if (musicaWifi() ? estereoSono : w.suena() != null) return true; Thread.sleep(1200); }
+            }
+        } catch (InterruptedException e) { throw e; } catch (Exception e) { /* se le pide a la app del estereo */ }
+        if (!musicaWifi()) return false;
+        ponerAlla(que);
+        Thread.sleep(4000);
+        for (int i = 0; i < 9; i++) { if (estereoSono) return true; Thread.sleep(1200); }
+        return false;
+    }
+    boolean suenaEstereo() { return musicaWifi() ? estereoSono : musicaEstereo(); }
+    void callaEstereo() { callarMusica(); }
+
     // La voz: se hace el audio aqui, viaja cifrado y suena en el estereo.
     private volatile long vozN = 0;
     private volatile byte[] vozAudio;
@@ -1154,7 +1176,17 @@ public final class Voz extends Service implements Control.Dueno {
         if (estado != ESPERA) cancelar();
         mudo = true;
         aviso = "";
-        procesar(texto);
+        if (pausada()) usarAqui(); // igual que al hablarle: este telefono toma el turno
+        String t = Escrito.emparejar(texto, Datos.llamado(this), false);
+        String k = Comandos.entender(t).tipo;
+        // Un mensaje o una nota va con sus palabras tal cual.
+        boolean exacto = tel.redaccion != null || k.equals(Comandos.MENSAJE) || k.equals(Comandos.RESPONDER) || SystemClock.elapsedRealtime() - notaHora < 120000 || Comandos.limpiar(t).matches("(?:toma|haz|guarda|crea|anota|apunta|escribe|agrega|nueva)?(?: una| la)? ?notas?\\b.*");
+        if (exacto) {
+            String r = Escrito.emparejar(texto, Datos.llamado(this), true);
+            t = Comandos.entender(r).tipo.equals(k) || tel.redaccion != null ? r : t;
+        }
+        if (!t.equals(texto.trim()) && aux.oye(texto)) { dicho = ""; callado(); return; } // la frase de emergencia, tal como la escribio
+        procesar(t);
         final int n = charlaVez;
         h.postDelayed(new Runnable() { @Override public void run() {
             // Lo que se hace sin decir nada, como pausa o siguiente, tambien se confirma.
@@ -1166,6 +1198,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     void procesar(String texto) {
         if (aux.oye(texto)) { dicho = ""; callado(); return; }
+        if (!mudo) texto = Escrito.sinNombre(texto, Datos.llamado(this)); // a veces repite el nombre junto con la orden
         if (mudo) apuntar(true, texto); // despues de revisar la frase de emergencia, que nunca se apunta
         turno++;
         dicho = texto;
@@ -1187,14 +1220,15 @@ public final class Voz extends Service implements Control.Dueno {
         seguirVivo = platica == 2 && !o.tipo.equals(Comandos.CANCELAR);
         if (sonar.activo && (o.tipo.equals(Comandos.ENCONTRADO) || o.tipo.equals(Comandos.CANCELAR))) { sonar.callar(); decir("Qué bueno que me encontraste.", null, false); return; }
         if (o.tipo.equals(Comandos.BUSCAME)) {
-            if (mudo) { decir("Aquí estoy, me estás escribiendo.", null, false); return; }
             // Si lo tiene en la mano, viendo a Alexia, el que busca es el otro.
-            if (Pantalla.visible && !Datos.p(this).getString("gr_codigo", "").isEmpty()) { buscar.otro(""); return; }
+            if ((Pantalla.visible || mudo) && !Datos.p(this).getString("gr_codigo", "").isEmpty()) { buscar.otro(""); return; }
             acabarPlatica(); seguirVivo = false; dicho = "";
             descansar(new Runnable() { @Override public void run() { sonar.empezar(); } });
             return;
         }
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
+        String porNombre = buscar.nombrado(texto);
+        if (!porNombre.isEmpty()) { buscar.otro(porNombre); return; }
         if (esperaDato(o) && !(o.tipo.equals(Comandos.PONER) && Categorias.buscar(cats().de(porCompletar.tipo.equals("ingreso") ? "ingreso" : "gasto"), o.valor) == null)) { if (completar(texto)) return; }
         if (deCategorias(texto)) return;
         if (deApoyo(texto)) return;
@@ -1202,7 +1236,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
-        boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < 25000;
+        boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < (mudo ? 120000 : 25000);
         preguntaHora = 0;
         if (contestaPropuesta(texto)) return;
         Pedido pe = Pedido.de(texto);
@@ -1879,8 +1913,8 @@ public final class Voz extends Service implements Control.Dueno {
         decir("En tu nota encontré: " + Analista.resumen(l) + ". ¿Lo guardo en Productividad?", null, true);
     }
     private boolean contestaPropuesta(String texto) {
-        if (SystemClock.elapsedRealtime() - notaHora < 40000) { notaHora = -99999; if (!Comandos.entender(texto).tipo.equals(Comandos.CANCELAR)) { notaEscrita(texto); return true; } }
-        if (propuesta.isEmpty() || SystemClock.elapsedRealtime() - propuestaHora > 60000) { propuesta = ""; return false; }
+        if (SystemClock.elapsedRealtime() - notaHora < (mudo ? 120000 : 40000)) { notaHora = -99999; if (!Comandos.entender(texto).tipo.equals(Comandos.CANCELAR)) { notaEscrita(texto); return true; } }
+        if (propuesta.isEmpty() || SystemClock.elapsedRealtime() - propuestaHora > (mudo ? 180000 : 60000)) { propuesta = ""; return false; }
         int r = Permiso.respuesta(texto);
         String t = Comandos.limpiar(texto);
         if (r < 0 && t.matches("(si )?(guarda|guardalo|guardala|guardalos)( todo| en productividad)?")) r = 1;
@@ -2466,7 +2500,7 @@ public final class Voz extends Service implements Control.Dueno {
             decir("Entendí: " + n.resumen() + ". No lo guardé, porque falta activar el enlace con Productividad.", null, false);
             return true;
         }
-        if (conGemini() && internet() && !mudo && n.falta().isEmpty() && Analista.varias(texto)) { separar(n, texto); return true; }
+        if (conGemini() && internet() && n.falta().isEmpty() && Analista.varias(texto)) { separar(n, texto); return true; }
         if (n.tipo.isEmpty()) { preguntarFalta(n, n.falta(), texto); return true; }
         seguirAnotando(n, texto);
         return true;
@@ -2497,7 +2531,7 @@ public final class Voz extends Service implements Control.Dueno {
     /** Cada producto queda en su propio renglon de Compras. */
     private void comprar(final Anotar n, final String dicho) {
         final List<String> l = Anotar.productos(n.concepto);
-        if (l.size() != 1 || n.concepto.split("\\s+").length < 3 || !conGemini() || !internet() || mudo) { comprar(l, dicho); return; }
+        if (l.size() != 1 || n.concepto.split("\\s+").length < 3 || !conGemini() || !internet()) { comprar(l, dicho); return; }
         // Al dictar no salen las comas: "leche huevos pan" lo separa Gemini, pero solo con palabras que si dijo.
         estado = PENSANDO;
         final int mio = ++turno;
@@ -2714,6 +2748,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (mudo) {
             apuntar(false, t);
             if (!oirDespues) { descansar(despues); return; }
+            if (despues != null) h.postDelayed(despues, 300);
             // Hizo una pregunta: se espera la respuesta por escrito, sin abrir el microfono.
             estado = ESPERA;
             soltarFoco();

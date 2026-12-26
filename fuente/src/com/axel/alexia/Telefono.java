@@ -56,7 +56,7 @@ final class Telefono {
     boolean oye(String dicho, Comandos.Orden o) {
         long ahora = SystemClock.elapsedRealtime();
         String t = Comandos.limpiar(dicho);
-        int e = ahora - esperaHora < 45000 ? espera : NADA;
+        int e = ahora - esperaHora < (v.mudo ? 180000 : 45000) ? espera : NADA;
         espera = NADA;
         boolean cancela = o.tipo.equals(Comandos.CANCELAR);
         if (e != NADA && cancela) { v.decir("Cancelado", null, false); return true; }
@@ -71,7 +71,7 @@ final class Telefono {
             if (r == 1) { if (e == CONFIRMA) con(opciones.get(0)); else contestar(leido, ""); return true; }
         }
         Redaccion d = redaccion;
-        if (d != null && ahora - redactaHora > (d.fase == Redaccion.DICTAR ? 60000 : 180000)) { redaccion = d = null; }
+        if (d != null && ahora - redactaHora > (d.fase == Redaccion.DICTAR && !v.mudo ? 60000 : 180000)) { redaccion = d = null; }
         if (d != null) {
             String r = d.oye(dicho);
             if (r != null) { redactaHora = ahora; seguir(r); return true; }

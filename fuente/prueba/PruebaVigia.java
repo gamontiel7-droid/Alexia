@@ -8,4 +8,6 @@ public class PruebaVigia { static int m=0,n=0; static void v(String q,Object a,O
  v("robado",Vigia.que(o("robado",y-300*M),y,0),"robado"); v("repetido",Vigia.que(o("robado",y),y,y),""); v("normal",Vigia.que(o("normal",y),y,y-1),"normal"); v("nada",Vigia.que(null,y,0),""); v("rara",Vigia.que(o("borra todo",y),y,0),"");
  for(String s:new String[]{"Alexa, ¿dónde está mi otro teléfono?","haz sonar mi otro teléfono","busca mi teléfono","encuentra mi celular"})v(s,Comandos.entender(s).tipo,Comandos.BUSCA_OTRO);
  v("nombre",Comandos.entender("haz sonar el poco").valor,"poco"); v("aqui",Comandos.entender("Alexa dónde estás").tipo,Comandos.BUSCAME);
+ String g="Redmi Note\nLuna\nPOCO X5\nAlexa\n"; for(String s:new String[]{"¿dónde está Luna?","busca a Luna","Luna, dónde estás","dónde estás Luna","encuentra el POCO X5"})v(s,Buscar.nombrado(s,g,"Alexa").isEmpty(),false);
+ for(String s:new String[]{"busca a Laura","dónde está el Zócalo","busca tacos","dónde estás"})v(s,Buscar.nombrado(s,g,"Alexa"),""); v("el mio",Buscar.nombrado("dónde está Luna",g,"Luna"),"");
  System.out.println((n-m)+" de "+n+" bien"); System.exit(m);} }

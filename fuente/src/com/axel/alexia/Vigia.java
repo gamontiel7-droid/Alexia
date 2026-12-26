@@ -64,9 +64,9 @@ public final class Vigia extends BroadcastReceiver {
         if (k.isEmpty()) return;
         if (grupo == null || !deCodigo.equals(k)) { grupo = new Grupo(k, Vivo.CASA); deCodigo = k; }
         long ahora = System.currentTimeMillis();
-        boolean suena = Aqui.actual != null, nuevo = suena != p.getBoolean("vg_suena", false) || Math.abs(ahora - p.getLong("vg_hora", 0)) > 30 * 60000L;
+        boolean suena = Aqui.actual != null, nuevo = suena != p.getBoolean("vg_suena", false) || !(Datos.nombre(c) + Datos.llamado(c)).equals(p.getString("vg_nombre", "")) || Math.abs(ahora - p.getLong("vg_hora", 0)) > 30 * 60000L;
         String[] r = grupo.reportar(Datos.id(c), nuevo ? Buscar.estado(c, suena, "") : null);
-        if (nuevo) p.edit().putLong("vg_hora", ahora).putBoolean("vg_suena", suena).commit();
+        if (nuevo) p.edit().putString("vg_nombre", Datos.nombre(c) + Datos.llamado(c)).putLong("vg_hora", ahora).putBoolean("vg_suena", suena).commit();
         long n = Long.parseLong(r[0]);
         if (r[1].isEmpty() || n == p.getLong("gr_n", 0)) return;
         JSONObject o = grupo.orden(r[1], Datos.id(c));

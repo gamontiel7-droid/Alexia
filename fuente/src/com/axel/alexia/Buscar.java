@@ -67,6 +67,7 @@ final class Buscar {
                     final Grupo g = grupo;
                     final String[] r = g.reportar(Datos.id(v), nuevo ? e : null);
                     final long n = Long.parseLong(r[0]);
+                    if (nuevo) recordarNombres(p(), g.lista(), Datos.id(v));
                     final JSONObject o = r[1].isEmpty() || n == p().getLong("gr_n", 0) ? null : g.orden(r[1], Datos.id(v));
                     h.post(new Runnable() { @Override public void run() {
                         if (cerrado) return;
@@ -82,12 +83,12 @@ final class Buscar {
     /** Con datos moviles pregunta menos seguido para cuidar la pila. */
     private boolean conDatos() { try { return ((ConnectivityManager) v.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered(); } catch (RuntimeException e) { return true; } }
 
-    private static String clave(JSONObject e) { return e.optString("nombre") + e.optBoolean("robado") + e.optBoolean("suena") + e.optString("liga") + e.optLong("lt") + "b" + (e.optInt("b") <= 5 ? 0 : e.optInt("b") <= 15 ? 1 : 2); }
+    private static String clave(JSONObject e) { return e.optString("nombre") + e.optString("ll") + e.optBoolean("robado") + e.optBoolean("suena") + e.optString("liga") + e.optLong("lt") + "b" + (e.optInt("b") <= 5 ? 0 : e.optInt("b") <= 15 ? 1 : 2); }
     static JSONObject estado(Context c, boolean suena, String liga) {
         SharedPreferences p = Datos.p(c);
         JSONObject j = new JSONObject();
         try {
-            j.put("nombre", Datos.nombre(c)).put("b", ((BatteryManager) c.getSystemService(Context.BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("robado", p.getBoolean("robado", false)).put("suena", suena).put("liga", liga);
+            j.put("nombre", Datos.nombre(c)).put("ll", Datos.llamado(c)).put("b", ((BatteryManager) c.getSystemService(Context.BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("robado", p.getBoolean("robado", false)).put("suena", suena).put("liga", liga);
             String[] l = p.getString("ult_lugar", "").split(",");
             if (l.length == 4) j.put("la", Double.parseDouble(l[0])).put("lo", Double.parseDouble(l[1])).put("p", Double.parseDouble(l[2])).put("lt", Long.parseLong(l[3]));
         } catch (Exception e) { /* va lo que haya */ }
@@ -137,6 +138,22 @@ final class Buscar {
         p().edit().putString("ult_lugar", String.format(java.util.Locale.US, "%.6f,%.6f,%.0f,%d", l.getLatitude(), l.getLongitude(), l.getAccuracy(), l.getTime())).apply();
     }
 
+    /** Los nombres que tienen ahorita los otros telefonos: el del aparato y el que usa su asistente. */
+    static void recordarNombres(SharedPreferences p, List<Grupo.Equipo> l, String yo) {
+        StringBuilder s = new StringBuilder();
+        for (Grupo.Equipo e : l) if (!e.id.equals(yo)) s.append(e.nombre).append('\n').append(e.llamado).append('\n');
+        p.edit().putString("gr_nombres", s.toString()).apply();
+    }
+    /** "¿Donde esta Luna?", "busca a Luna", "Luna, ¿donde estas?": el nombre, si es el de otro de sus telefonos. */
+    String nombrado(String dicho) { return nombrado(dicho, p().getString("gr_nombres", ""), Datos.llamado(v)); }
+    static String nombrado(String dicho, String nombres, String mio) {
+        String t = Comandos.limpiar(dicho);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:donde (?:esta|anda|quedo|deje)|busca(?:me)?|encuentra(?:me)?|localiza(?:me)?)(?: (?:a|al|el|la|mi))* (.{2,30})|(.{2,30}?) donde (?:estas|andas|te deje|quedaste)|donde (?:estas|andas|te deje|quedaste) (.{2,30})").matcher(t);
+        if (!m.matches()) return "";
+        String q = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+        for (String n : nombres.split("\n")) if (!n.isEmpty() && !Comandos.limpiar(n).equals(Comandos.limpiar(mio)) && Agenda.puntos(n, q) >= 90) return q;
+        return "";
+    }
     /** Espera a que de verdad suene, y lo dice. Si no contesta, dice desde cuando y que hacer. */
     private void seguir(final Grupo g, final List<String> a) {
         new Thread(new Runnable() { @Override public void run() {
@@ -163,8 +180,15 @@ final class Buscar {
                 if (grupo == null) grupo = new Grupo(c, Vivo.CASA);
                 List<Grupo.Equipo> l = grupo.lista();
                 Grupo.Equipo uno = null;
-                int hay = 0;
-                for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v))) { hay++; if (!nombre.isEmpty() && Agenda.puntos(e.nombre, nombre) >= 60) uno = e; }
+                int hay = 0, mejor = 0;
+                for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v))) { hay++; int q = nombre.isEmpty() ? 0 : Math.max(Agenda.puntos(e.nombre, nombre), Agenda.puntos(e.llamado, nombre)); if (q >= 60 && q > mejor) { mejor = q; uno = e; } }
+                recordarNombres(p(), l, Datos.id(v));
+                if (uno == null && !nombre.isEmpty() && hay > 0) {
+                    final StringBuilder s = new StringBuilder();
+                    for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v))) s.append(s.length() > 0 ? ", " : "").append(e.nombre);
+                    h.post(new Runnable() { @Override public void run() { if (!cerrado) v.decir("No tengo un teléfono que se llame " + nombre + ". Tengo: " + s + ".", null, false); } });
+                    return;
+                }
                 StringBuilder s = new StringBuilder();
                 final List<String> a = new java.util.ArrayList<String>();
                 for (Grupo.Equipo e : l) if (!e.id.equals(Datos.id(v)) && (uno == null || e == uno)) { grupo.mandar(e.id, "suena", Datos.nombre(v), "", System.currentTimeMillis()); a.add(e.id); s.append(s.length() > 0 ? " y " : "").append(e.nombre); }

@@ -1,7 +1,7 @@
 {
- "codigo": 60,
- "nombre": "2.49",
- "archivo": "Alexia-2.49.apk",
- "sha256": "625766f654d37d59774ee7f4a27c7e680556db5fdc43862f40d7030bb3580a9f",
- "cambios": "Escribirle hace lo mismo que hablarle; las alarmas y recordatorios tocan tu canción donde se oye la música; busca teléfonos por su nombre actual"
+ "codigo": 61,
+ "nombre": "2.50",
+ "archivo": "Alexia-2.50.apk",
+ "sha256": "063de6a0e98cecedc9410d1cdf9fc77e55c54bafdfd960cffc393273b23782d3",
+ "cambios": "Estilo de voz mayordomo elegante, con trato formal"
 }

@@ -1580,7 +1580,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -2785,6 +2785,12 @@ public final class Voz extends Service implements Control.Dueno {
         } catch (RuntimeException e) { /* este motor no da lista */ }
         java.util.Collections.sort(r, new java.util.Comparator<android.speech.tts.Voice>() { @Override public int compare(android.speech.tts.Voice a, android.speech.tts.Voice b) { return a.getName().compareTo(b.getName()); } });
         return r;
+    }
+    /** La mejor voz de hombre en español que ya este en el telefono. Vacio si no hay una conocida. */
+    String vozDeHombre() {
+        java.util.List<android.speech.tts.Voice> l = vocesPropias();
+        for (String x : new String[]{"es-us-x-esd", "es-us-x-esf", "es-es-x-eef", "es-es-x-eed", "male"}) for (android.speech.tts.Voice v : l) { String n = v.getName().toLowerCase(Locale.ROOT); if (n.contains(x) && !n.contains("female")) return v.getName(); }
+        return "";
     }
     private String vozPuesta = "";
     private void vozPropia() {

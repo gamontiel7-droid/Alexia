@@ -194,6 +194,8 @@ public final class Pantalla extends Piezas {
         vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
         vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
         vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(boton("Estilo mayordomo elegante", new Runnable() { @Override public void run() { mayordomo(true); } }), alto());
+        vo.addView(boton("Regresar a la voz normal", new Runnable() { @Override public void run() { mayordomo(false); } }), alto());
         vo.addView(boton("Pegar enlace de una voz", new Runnable() { @Override public void run() { pegarVoz(""); } }), alto());
         vo.addView(boton("Conectar con Dalevoz", new Runnable() { @Override public void run() { conectarDalevoz(""); } }), alto());
 
@@ -485,6 +487,19 @@ public final class Pantalla extends Piezas {
         vozTexto.setText("Ahora: " + (p.getString("voz_id", "").isEmpty() ? "propia" + (p.getString("voz_tel_nombre", "").isEmpty() ? "" : " (" + p.getString("voz_tel_nombre", "") + ")") : p.getString("voz_nombre", "")) + "\n" + (con ? "Las propias no tienen tope. Si Dalevoz se queda sin las gratis del día, contesto con la propia." : "Las propias no usan internet ni tienen tope."));
     }
 
+    /** Voz grave de hombre, pausada, y trato formal. Es un estilo propio, no la voz de nadie. */
+    private void mayordomo(boolean si) {
+        if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
+        android.content.SharedPreferences.Editor e = Datos.p(this).edit().putBoolean("mayordomo", si).remove("voz_id").remove("voz_nombre").remove("voz_mia").putInt("voz_tono", si ? -2 : 0).putInt("voz_ritmo", si ? 90 : 100);
+        String n = si ? Voz.actual.vozDeHombre() : "";
+        if (!si) e.remove("voz_tel").remove("voz_tel_nombre");
+        else if (!n.isEmpty()) e.putString("voz_tel", n).putString("voz_tel_nombre", "mayordomo");
+        e.commit();
+        for (Runnable r : pintores) r.run();
+        pintarVoz();
+        if (si && n.isEmpty()) aviso("Dejé el tono grave. Para una voz de hombre toca Elegir voz.");
+        probarVoz();
+    }
     private void probarVoz() {
         if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.probarVoz();
     }

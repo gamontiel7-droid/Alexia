@@ -110,7 +110,7 @@ public final class Seguridad extends Piezas {
         TextView t = texto("Seguridad", 28, TEXTO);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         l.addView(t);
-        if (!activa) { l.addView(boton("Regresar", new Runnable() { @Override public void run() { finish(); } }), alto()); emergencia(l); return; }
+        if (!activa) { l.addView(boton("Regresar", new Runnable() { @Override public void run() { finish(); } }), alto()); claves(l); emergencia(l); return; }
         LinearLayout c = tarjeta(l, "Emergencia activa");
         c.addView(texto("Desde las " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(Voz.actual.aux.desde())) + ". Tus contactos pueden seguirte en vivo.", 18, AMBAR));
         c.addView(boton("Desactivar", new Runnable() { @Override public void run() {
@@ -118,6 +118,27 @@ public final class Seguridad extends Piezas {
         } }), alto());
         c.addView(boton("Ver mi mapa", new Runnable() { @Override public void run() { if (Voz.actual != null) { quedate = true; ir(new Intent(Intent.ACTION_VIEW, Uri.parse(Voz.actual.aux.liga()))); } } }), alto());
         c.addView(boton("Regresar", new Runnable() { @Override public void run() { finish(); } }), alto());
+    }
+
+    // ---------- Contraseñas ----------
+    private void claves(LinearLayout l) {
+        LinearLayout c = tarjeta(l, "Contraseñas");
+        c.addView(texto("PIN para el botón Llamadas del estéreo. Con el PIN correcto salen los números de tus contactos. Con otro PIN salen números inventados, y no se puede llamar. El 911 siempre funciona.", 16, SUAVE));
+        final TextView e = texto("", 17, TEXTO);
+        final EditText a = campo("PIN nuevo, de 4 a 8 números"), b = campo("Repite el PIN");
+        final Runnable ver = new Runnable() { @Override public void run() { e.setText(Datos.p(Seguridad.this).getString("pin_llamadas", "").isEmpty() ? "Llamadas: sin PIN" : "Llamadas: con PIN ✔"); a.setText(""); b.setText(""); } };
+        c.addView(e);
+        for (EditText x : new EditText[]{a, b}) { x.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD); c.addView(x); }
+        ver.run();
+        c.addView(boton("Guardar PIN", new Runnable() { @Override public void run() {
+            String p = a.getText().toString();
+            if (!p.matches("\\d{4,8}")) { aviso("El PIN lleva de 4 a 8 números"); return; }
+            if (!p.equals(b.getText().toString())) { aviso("Los dos PIN no son iguales"); return; }
+            try { Datos.p(Seguridad.this).edit().putString("pin_llamadas", Alarma.sellar(p)).commit(); } catch (Exception x) { aviso("No pude guardar el PIN"); return; }
+            ver.run();
+            aviso("PIN guardado solo en este teléfono");
+        } }), alto());
+        c.addView(boton("Quitar PIN", new Runnable() { @Override public void run() { Datos.p(Seguridad.this).edit().remove("pin_llamadas").commit(); ver.run(); aviso("Llamadas quedó sin PIN"); } }), alto());
     }
 
     // ---------- Ajustes del sistema ----------

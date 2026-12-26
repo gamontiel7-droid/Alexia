@@ -23,6 +23,8 @@ final class Corta {
     private final Orbe orbe;
     private final Simbolo pausa;
     private final TextView letrero;
+    private Button dj, remix;
+    private int djAntes = -1, rxAntes = -1;
 
     Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar, Runnable lado) {
         this.c = c; this.e = e;
@@ -37,9 +39,15 @@ final class Corta {
             return true;
         } });
         en(f, orbe, 0, 0, W, H);
-        Button b = new Button(c);
-        b.setText("Pantalla completa"); b.setAllCaps(false); b.setTextColor(TEXTO); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * u); b.setBackground(fondo(VIDRIO, u)); b.setPadding(0, 0, 0, 0); b.setMinHeight(0); b.setMinimumHeight(0);
-        b.setOnClickListener(toque(completa));
+        Button b = boton("Pantalla completa", completa);
+        if (lado == null) { // dividida de verdad: solo estos tres
+            float t = W - 36 * u;
+            en(f, b, 10 * u, 8 * u, t * .48f, 48 * u);
+            dj = boton("DJ", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("dj"); } });
+            en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
+            remix = boton("Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
+            en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
+        } else {
         en(f, b, 78 * u, 8 * u, W - 154 * u, 48 * u);
         Simbolo l = new Simbolo(c, Simbolo.LADO);
         l.setBackground(fondo(VIDRIO, u)); l.setContentDescription("Pasar al otro lado"); l.setOnClickListener(toque(lado));
@@ -47,6 +55,7 @@ final class Corta {
         Simbolo x = new Simbolo(c, Simbolo.CERRAR);
         x.setAlpha(.7f); x.setContentDescription("Quitar"); x.setOnClickListener(toque(cerrar));
         en(f, x, W - 66 * u, 8 * u, 56 * u, 48 * u);
+        }
         letrero = new TextView(c);
         letrero.setTextColor(TEXTO); letrero.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); letrero.setGravity(Gravity.CENTER); letrero.setMaxLines(2); letrero.setEllipsize(TextUtils.TruncateAt.END); letrero.setShadowLayer(6 * u, 0, u, 0xFF000000);
         en(f, letrero, 10 * u, H - 122 * u, W - 20 * u, 54 * u);
@@ -64,12 +73,15 @@ final class Corta {
         }
         pausa = p;
     }
+    private Button boton(String t, Runnable r) { Button b = new Button(c); b.setText(t); b.setAllCaps(false); b.setSingleLine(true); b.setTextColor(TEXTO); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * u); b.setBackground(fondo(VIDRIO, u)); b.setPadding(0, 0, 0, 0); b.setMinHeight(0); b.setMinimumHeight(0); b.setMinWidth(0); b.setMinimumWidth(0); b.setOnClickListener(toque(r)); return b; }
     static float medida(int W, int H) { return Math.min(W / 430f, H / 456f); }
-    /** Lo mas grande que quepa entre el boton de arriba y la cancion, sin tocar orillas. */
-    static float radio(int W, int H) { float u = medida(W, H); return Math.min(W / 2f - 8 * u, (H - 190 * u) / 2) / 1.24f; }
+    /** Lo mas grande que quepa entre el boton de arriba y la cancion, sin tocar orillas. Crece y se achica con el ancho. */
+    static float radio(int W, int H) { float u = medida(W, H); return Math.min(W * .31f, (H - 190 * u) / 2) / 1.24f; }
 
     void vuelta() {
         pausa.musica(e.sonando());
+        if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }
+        if (remix != null && rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO, u)); }
         orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
         String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion;
         if (!t.contentEquals(letrero.getText())) letrero.setText(t);

@@ -228,7 +228,7 @@ public final class Enlazado extends Service {
         auxilio = j.optInt("auxilio");
         if (ax == 0 && auxilio > 0) h.post(new Runnable() { @Override public void run() { menu(); } });
         platica = j.optBoolean("platica"); if (android.os.SystemClock.elapsedRealtime() > fondoHasta) fondo = j.optInt("fondo", 20);
-        llamada = j.optInt("llamada"); mensajes = j.optInt("mensajes"); publica = j.optString("pub");
+        pin = j.optBoolean("pin"); llamada = j.optInt("llamada"); mensajes = j.optInt("mensajes"); publica = j.optString("pub");
         // "haz" trae un numero: cada orden se cumple una sola vez.
         final String z = j.optString("haz");
         long n = j.optLong("hazn", 0);
@@ -263,8 +263,7 @@ public final class Enlazado extends Service {
         if (i != null) try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)); } catch (RuntimeException e) { /* queda la que estaba */ }
     }
     void agrandar() { mitad.agrandar(); }
-    void cerrarMitad() { mitad.cerrarTodo(); }
-    void otroLado() { mitad.otroLado(); }
+    volatile boolean pin; // el telefono pide PIN para ver las llamadas
 
     boolean lanzar(Intent i) {
         if (Build.VERSION.SDK_INT >= 29 && !Principal.visible && !puede(this)) { aviso = "Toca “Dar permiso” para que los mapas se abran solos"; return false; }

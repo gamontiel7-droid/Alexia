@@ -51,7 +51,7 @@ final class Llamadas {
         f = new FrameLayout(p);
         raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
         poner(boton("Regresar", Principal.NORMAL, 20, new Runnable() { @Override public void run() { Principal.panel = ""; } }), 10, 8, 150, 50);
-        if (mensajes) cartas(); else teclado();
+        if (mensajes) cartas(); else if (e.pin) pedirPin(); else teclado();
     }
 
     private float ancho() { return W / u; }
@@ -59,6 +59,32 @@ final class Llamadas {
     private void poner(View v, float x, float y, float w, float h) { p.en(f, v, x * u, y * u, w * u, h * u); }
     private Button boton(String t, int c, float s, Runnable r) { Button b = p.boton(t, c, TEXTO, 0, r); p.px(b, s * u); b.setPadding(0, 0, 0, 0); return b; }
     private TextView letra(String t, float s, int c) { TextView v = p.texto(t, 0, c); p.px(v, s * u); return v; }
+
+    // ---------- PIN ----------
+
+    private String pin = "";
+    private boolean esperaPin;
+    /** Lo revisa el telefono. Aqui nunca se dice si estuvo bien o mal. */
+    private void pedirPin() {
+        esperaPin = true;
+        final TextView t = letra("Ingresa tu PIN", 32, TEXTO), puntos = letra("", 44, TEXTO);
+        t.setTypeface(Typeface.DEFAULT_BOLD); t.setGravity(Gravity.CENTER); puntos.setGravity(Gravity.CENTER);
+        float m = ancho() / 2;
+        poner(t, 20, 110, m - 40, 60); poner(puntos, 20, 180, m - 40, 80);
+        poner(boton("911", ROJO, 26, new Runnable() { @Override public void run() { mandar("marcar", "n", "911"); t.setText("Toca el botón verde en tu teléfono"); } }), 10, alto() - 86, 150, 76);
+        String[] k = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "Borrar", "0", "Aceptar"};
+        float a = (m - 40) / 3, b = (alto() - 46) / 4;
+        final String[] n = {""};
+        for (int i = 0; i < 12; i++) {
+            final String d = k[i];
+            poner(boton(d, d.equals("Aceptar") ? VERDE : Principal.NORMAL, d.length() > 1 ? 24 : 38, new Runnable() { @Override public void run() {
+                if (d.equals("Borrar")) { if (!n[0].isEmpty()) n[0] = n[0].substring(0, n[0].length() - 1); }
+                else if (d.equals("Aceptar")) { if (n[0].isEmpty()) return; pin = n[0]; esperaPin = false; f.removeViews(1, f.getChildCount() - 1); teclado(); return; }
+                else if (n[0].length() < 8) n[0] += d;
+                puntos.setText(n[0].replaceAll(".", "\u25cf "));
+            } }), m + 10 + i % 3 * (a + 10), 8 + i / 3 * (b + 10), a, b);
+        }
+    }
 
     // ---------- Telefono ----------
 
@@ -102,11 +128,11 @@ final class Llamadas {
     private void llamar() {
         if (e.llamada == 1) Principal.privado(e, "contesta");
         else if (e.llamada == 2) Principal.privado(e, "colgar");
-        else if (elegido != null) try { e.privado(new JSONObject().put("a", "llamar").put("i", Integer.parseInt(elegido[2])).put("n", elegido[0]), null); } catch (JSONException x) { /* no pasa */ }
+        else if (elegido != null) try { e.privado(new JSONObject().put("a", "llamar").put("i", Integer.parseInt(elegido[2])).put("n", elegido[0]).put("pin", pin), null); } catch (JSONException x) { /* no pasa */ }
         else if (numero.length() >= 3) mandar("marcar", "n", numero);
         else titulo.setText("Elige un contacto o marca un n\u00famero");
     }
-    private void mandar(String a, String k, Object v) { try { e.privado(new JSONObject().put("a", a).put(k, v), null); } catch (JSONException x) { /* no pasa */ } }
+    private void mandar(String a, String k, Object v) { try { e.privado(new JSONObject().put("a", a).put(k, v).put("pin", pin), null); } catch (JSONException x) { /* no pasa */ } }
 
     private void pintarNumero() {
         pantalla.setText(elegido != null ? elegido[0] : numero);
@@ -122,11 +148,12 @@ final class Llamadas {
 
     private void pedirAgenda() {
         pedida = SystemClock.elapsedRealtime();
-        try { e.privado(new JSONObject().put("a", "agenda"), new Enlazado.Respuesta() { @Override public void llego(JSONObject j) {
+        try { e.privado(new JSONObject().put("a", "agenda").put("pin", pin), new Enlazado.Respuesta() { @Override public void llego(JSONObject j) {
             if (j == null) { vacio.setText("No pude traer tus contactos.\nSigo intentando."); return; }
+            if (j.optBoolean("pin")) { if (!esperaPin) { f.removeViews(1, f.getChildCount() - 1); pedirPin(); } return; }
             JSONArray l = j.optJSONArray("l");
             todos.clear();
-            for (int i = 0; l != null && i < l.length(); i++) { JSONArray c = l.optJSONArray(i); todos.add(new String[]{c.optString(0), c.optString(1), String.valueOf(i), enNumeros(c.optString(0))}); }
+            for (int i = 0; l != null && i < l.length(); i++) { JSONArray c = l.optJSONArray(i); todos.add(new String[]{c.optString(0), c.optString(2, c.optString(1)), String.valueOf(i), enNumeros(c.optString(0))}); }
             pintarNumero();
             if (todos.isEmpty()) vacio.setText(j.optBoolean("permiso") ? "Tu tel\u00e9fono no tiene contactos" : "En tu tel\u00e9fono abre Alexia y toca\n\u201cPermitir llamadas y contactos\u201d");
         } }); } catch (JSONException x) { /* no pasa */ }
@@ -222,6 +249,7 @@ final class Llamadas {
     void vuelta() {
         long ahora = SystemClock.elapsedRealtime();
         if (mensajes) { if (ahora - pedida > (escribiendo ? 900 : 2500)) pedirCartas(); return; }
+        if (esperaPin) return;
         if (todos.isEmpty() && ahora - pedida > 6000) pedirAgenda();
         if (e.llamada != llamadaAntes) { llamadaAntes = e.llamada; llamar.setText(e.llamada == 1 ? "Contestar" : e.llamada == 2 ? "Colgar" : "Llamar"); llamar.setBackground(p.fondo(e.llamada == 2 ? ROJO : VERDE)); if (e.llamada == 2) titulo.setText("En llamada"); else titulo.setText("Tus contactos"); }
     }

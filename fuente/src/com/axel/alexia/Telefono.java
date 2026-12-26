@@ -245,8 +245,16 @@ final class Telefono {
             v.luego(new Runnable() { @Override public void run() { v.aux.codigo(c1); } }, 0);
         } else if (a.equals("agenda")) {
             JSONArray l = new JSONArray();
+            String sello = sello(), pin = j.optString("pin");
+            if (!sello.isEmpty() && pin.isEmpty()) return Cifra.cerrar(c, r.put("pin", true).toString());
+            boolean bien = pasa(pin);
             List<Agenda.Contacto> z = contactos();
-            for (int i = 0; i < z.size(); i++) l.put(new JSONArray().put(z.get(i).nombre).put(z.get(i).tipo));
+            for (int i = 0; i < z.size(); i++) {
+                Agenda.Contacto x = z.get(i);
+                JSONArray y = new JSONArray().put(x.nombre).put(x.tipo);
+                if (!sello.isEmpty()) y.put(Agenda.bonito(bien ? x.numero : Agenda.revuelto(x.numero, x.nombre, sello, pin)));
+                l.put(y);
+            }
             r.put("l", l).put("v", guardadosHora).put("permiso", listo(v));
         } else if (a.equals("mensajes")) {
             JSONArray l = new JSONArray();
@@ -258,7 +266,11 @@ final class Telefono {
         } else v.luego(new Runnable() { @Override public void run() { tocar(a, j); } }, 0);
         return Cifra.cerrar(c, r.toString());
     }
+    String sello() { return Datos.p(v).getString("pin_llamadas", ""); }
+    private boolean pasa(String pin) { String s = sello(); return s.isEmpty() || Alarma.bueno(pin, s); }
     private void tocar(String a, JSONObject j) {
+        // Con PIN equivocado los numeros son inventados: no se le marca a nadie. Al 911 siempre se puede.
+        if ((a.equals("llamar") || a.equals("marcar") && !Agenda.emergencia(j.optString("n"))) && !pasa(j.optString("pin"))) { v.decir("No se pudo hacer la llamada.", null, false); return; }
         if (v.pausada()) v.usarAqui();
         espera = NADA;
         if (a.equals("llamar")) {

@@ -1,7 +1,7 @@
 {
- "codigo": 30,
- "nombre": "2.19",
- "archivo": "Alexia-2.19.apk",
- "sha256": "9ca0ef4666b7b6cbd8183f8322475b60b37fa9034881e24a2e6026003eb0071f",
- "cambios": "Estéreo 3.1: sol y luna, noche más clara, Alexia a la izquierda y botón para cambiarla de lado"
+ "codigo": 31,
+ "nombre": "2.20",
+ "archivo": "Alexia-2.20.apk",
+ "sha256": "64dea192cd876e1aeb714e5c959c7bc46bc05f4910f83a72cb39ccdde5e32253",
+ "cambios": "Pantalla dividida con DJ y Remix, Alexia cambia de tamaño con la línea, y PIN para Llamadas en Ajustes > Seguridad > Contraseñas"
 }

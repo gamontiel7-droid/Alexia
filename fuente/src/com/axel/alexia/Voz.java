@@ -1810,7 +1810,7 @@ public final class Voz extends Service implements Control.Dueno {
         estereoVisto = SystemClock.elapsedRealtime();
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
-            return new JSONObject().put("pub", tel.publica()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
+            return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();

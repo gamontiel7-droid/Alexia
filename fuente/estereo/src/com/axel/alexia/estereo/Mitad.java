@@ -86,7 +86,7 @@ final class Mitad {
         h.postDelayed(new Runnable() { @Override public void run() {
             try {
                 Bundle b = ActivityOptions.makeBasic().toBundle();
-                int l = izquierda() ? 0 : 1;
+                int l = 0; // del lado izquierdo
                 if (Build.VERSION.SDK_INT >= 28) { b.putInt("android.activity.windowingMode", 3); b.putInt("android:activity.splitScreenCreateMode", l); }
                 else { b.putInt("android.activity.launchStackId", 3); b.putInt("android:activity.dockCreateMode", l); } // asi se llamaba en Android 7 y 8
                 e.startActivity(new Intent(e, Principal.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), b);
@@ -120,7 +120,7 @@ final class Mitad {
     }
     void otroLado() {
         Enlazado.p(e).edit().putBoolean("izquierda", !izquierda()).apply();
-        if (panel != null) { quitar(); poner(); } else if (dividida()) { intento++; dividir(); }
+        if (panel != null) { quitar(); poner(); }
     }
     private int intento = 0; // si Axel la cierra o la agranda, ya no se revisa
     void cerrarTodo() { intento++; cerrarMenu(); }

@@ -1,7 +1,7 @@
 {
- "codigo": 14,
- "nombre": "3.1",
- "archivo": "Estereo-3.1.apk",
- "sha256": "bc2f949e7bf59c7ea28e6c73d6d43a74283afefb802d7ced8cae46e76c257344",
- "cambios": "Estéreo 3.1: sol y luna, noche más clara, Alexia a la izquierda y botón para cambiarla de lado"
+ "codigo": 15,
+ "nombre": "3.2",
+ "archivo": "Estereo-3.2.apk",
+ "sha256": "8a75d0dbe9842049fdc7921ddc546bb6568f8279c50af2944005cadc0de8c355",
+ "cambios": "Pantalla dividida con DJ y Remix, Alexia cambia de tamaño con la línea, y PIN para Llamadas en Ajustes > Seguridad > Contraseñas"
 }

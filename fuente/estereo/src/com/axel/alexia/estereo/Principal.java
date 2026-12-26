@@ -54,6 +54,9 @@ public final class Principal extends Activity {
         raiz.setPadding(dp(10), dp(8), dp(10), dp(10));
         raiz.setBackgroundColor(0xFF0B1220);
         setContentView(raiz);
+        raiz.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { @Override public void onLayoutChange(View v, int a, int b1, int c, int d, int a0, int b0, int c0, int d0) {
+            if (visible && (c - a != c0 - a0 || d - b1 != d0 - b0)) { h.removeCallbacks(refresco); h.post(refresco); }
+        } });
         // Velo de noche: oscurece todo el menu y deja pasar los toques.
         velo = new View(this);
         velo.setBackgroundColor(0xFF000000);
@@ -68,6 +71,24 @@ public final class Principal extends Activity {
     @Override protected void onStart() { super.onStart(); visible = true; esta = this; vista = ""; h.removeCallbacks(refresco); h.post(refresco); }
     @Override protected void onStop() { super.onStop(); if (esta == this) { visible = false; esta = null; } h.removeCallbacks(refresco); }
     private Corta corta;
+    private int divAntes = -1;
+    /** Dividida, el estereo siempre muestra su barra de la hora: hay que dejarle su lugar. */
+    private void barraDeArriba() {
+        int d = Mitad.dividida() ? 1 : 0;
+        if (d == divAntes) return;
+        divAntes = d;
+        if (d == 1) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN); else getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+    }
+    /** Cuanto de la orilla de arriba queda debajo de esa barra. */
+    private int tapado() {
+        int[] l = new int[2]; raiz.getLocationOnScreen(l);
+        android.graphics.Rect r = new android.graphics.Rect(); raiz.getWindowVisibleDisplayFrame(r);
+        int id = Mitad.dividida() ? getResources().getIdentifier("status_bar_height", "dimen", "android") : 0;
+        return cuanto(l[1], r.top, id == 0 ? 0 : getResources().getDimensionPixelSize(id), raiz.getHeight());
+    }
+    static int cuanto(int y, int libre, int barra, int alto) { return Math.max(0, Math.min(alto / 5, Math.max(libre, barra) - y)); }
+    /** Al mover la linea de en medio se vuelve a acomodar en seguida. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); raiz.requestLayout(); }
     private boolean angosta() { return Mitad.dividida() || raiz.getWidth() < raiz.getHeight() * 1.6f; }
 
     private View velo;
@@ -84,12 +105,12 @@ public final class Principal extends Activity {
     }
 
     private final Runnable refresco = new Runnable() { @Override public void run() {
-        luz();
+        luz(); barraDeArriba();
         Enlazado e = Enlazado.actual;
         String v = e == null ? "buscando" : e.fase == Enlazado.LISTO || e.fase == Enlazado.SOLO ? "listo" : e.fase == Enlazado.ELEGIR ? "elegir" + e.telefonos : e.fase == Enlazado.PERMISO ? "permiso" + e.numero : "buscando";
         if (v.equals("listo") && raiz.getWidth() == 0) { h.postDelayed(this, 50); return; }
         if (v.equals("listo")) v += raiz.getWidth() + "x" + raiz.getHeight() + Enlazado.puede(Principal.this) + e.nombre;
-        if (v.startsWith("listo") && angosta()) v = "corta" + v.substring(5);
+        if (v.startsWith("listo") && angosta()) v = "corta" + tapado() + v.substring(5);
         if (e != null && e.auxilio > 0 && e.fase == Enlazado.LISTO) panel = "codigo";
         if (!panel.isEmpty() && e != null && e.fase == Enlazado.LISTO && raiz.getWidth() > 0) v = "panel" + panel;
         else if (e != null && e.fase != Enlazado.LISTO && e.fase != Enlazado.BUSCANDO) panel = "";
@@ -142,8 +163,10 @@ public final class Principal extends Activity {
         if (v.startsWith("corta")) {
             raiz.setPadding(0, 0, 0, 0);
             android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-            raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
-            corta = new Corta(this, e, f, raiz.getWidth(), raiz.getHeight(), new Runnable() { @Override public void run() { e.agrandar(); } }, new Runnable() { @Override public void run() { e.cerrarMitad(); } }, new Runnable() { @Override public void run() { e.otroLado(); } });
+            int s = tapado();
+            LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(-1, -1); q.topMargin = s;
+            raiz.addView(f, q);
+            corta = new Corta(this, e, f, raiz.getWidth(), raiz.getHeight() - s, new Runnable() { @Override public void run() { e.agrandar(); } }, null, null);
             return;
         }
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }

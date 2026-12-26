@@ -105,5 +105,17 @@ public final class Agenda {
         if (d.matches("521\\d{10}")) return "52" + d.substring(3);
         return d.length() >= 11 && d.length() <= 15 ? d : "";
     }
+    /** Un numero inventado del mismo largo. Con el mismo PIN sale siempre igual, para que no se note. */
+    static String revuelto(String numero, String nombre, String sello, String pin) {
+        try {
+            byte[] b = java.security.MessageDigest.getInstance("SHA-256").digest((sello + "|" + pin + "|" + nombre + "|" + numero).getBytes("UTF-8"));
+            int n = Math.max(8, Math.min(13, numero.replaceAll("[^0-9]", "").length()));
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < n; i++) s.append(i == 0 ? 2 + (b[i] & 255) % 8 : (b[i] & 255) % 10);
+            return s.toString();
+        } catch (Exception e) { return "5500000000"; }
+    }
+    /** 5512345678 se lee mejor 55 1234 5678. */
+    static String bonito(String n) { return n.matches("[0-9]{10}") ? n.substring(0, 2) + " " + n.substring(2, 6) + " " + n.substring(6) : n; }
     private Agenda() { }
 }

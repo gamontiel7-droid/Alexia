@@ -59,7 +59,7 @@ final class Red {
         }
         return r;
     }
-    private static void poner(Map<String, Telefono> r, String id, String nombre, String dir) {
+    static void poner(Map<String, Telefono> r, String id, String nombre, String dir) {
         Telefono t = new Telefono();
         t.id = id; t.nombre = nombre.length() > 40 ? nombre.substring(0, 40) : nombre; t.direccion = dir;
         r.put(id, t);
@@ -68,6 +68,7 @@ final class Red {
     static final class Resultado { int codigo; String cuerpo = ""; }
 
     static Resultado pedir(String metodo, String direccion, String ruta, String llave) throws Exception {
+        if (Diente.es(direccion)) return Diente.pedir(metodo, direccion, ruta, llave);
         HttpURLConnection c = (HttpURLConnection) new URL("http://" + direccion + ruta).openConnection(Proxy.NO_PROXY);
         try {
             c.setRequestMethod(metodo);

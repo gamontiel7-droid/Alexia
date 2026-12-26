@@ -57,13 +57,18 @@ final class Corta {
         grande = b;
         if (lado == null) { // dividida de verdad: solo estos tres
             float t = W - 36 * u;
-            en(f, b, 10 * u, 8 * u, t * .48f, 48 * u);
+            // Arriba, cual se queda con toda la pantalla: Alexia o el mapa.
+            b.setText("Alexia completa"); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); b.setPadding(0, 0, 0, 0);
+            en(f, b, 10 * u, 8 * u, t * .32f, 48 * u);
+            Button wz = boton(e.nombreUltima() + " completo", new Runnable() { @Override public void run() { e.soloMapa(); } });
+            wz.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); wz.setPadding(0, 0, 0, 0); wz.setBackground(fondo(0xE01673A8, u));
+            en(f, wz, 16 * u + t * .32f, 8 * u, t * .32f, 48 * u);
             final boolean sin = e.fase == Enlazado.SOLO;
             dj = boton(sin ? "Géneros" : "DJ", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("dj"); } });
-            en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
+            en(f, dj, 22 * u + t * .64f, 8 * u, t * .15f, 48 * u);
             remix = boton(sin ? "Buscar" : "Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
-            en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
-            if (sin) { dj.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); dj.setPadding(0, 0, 0, 0); }
+            en(f, remix, 28 * u + t * .79f, 8 * u, t * .2f, 48 * u); remix.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); remix.setPadding(0, 0, 0, 0);
+            if (sin) { dj.setTextSize(TypedValue.COMPLEX_UNIT_PX, 12 * u); dj.setPadding(0, 0, 0, 0); }
             punto = new View(c);
             GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(Senal.color(Senal.estado)); g.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF); punto.setBackground(g);
             en(f, punto, W - 34 * u, 68 * u, 22 * u, 22 * u);
@@ -133,11 +138,11 @@ final class Corta {
     static float radio(int W, int H, boolean extra) { float u = medida(W, H, extra); return Math.min(W * .31f, (H - (extra ? 290 : 190) * u) / 2) / 1.24f; }
 
     private View punto;
-    private int puntoAntes = -1;
+    private int puntoAntes = 0;
     void vuelta() {
         if (punto != null) {
             Senal.medir(Solo.hayRed(c), android.os.SystemClock.elapsedRealtime());
-            if (Senal.estado != puntoAntes) { puntoAntes = Senal.estado; ((GradientDrawable) punto.getBackground()).setColor(Senal.color(puntoAntes)); punto.setContentDescription(Senal.nombre(puntoAntes)); }
+            int fo = Senal.foco(e.enlazado(), Senal.estado); if (fo != puntoAntes) { puntoAntes = fo; ((GradientDrawable) punto.getBackground()).setColor(fo); punto.setContentDescription(Senal.dice(e.enlazado(), Senal.estado)); }
         }
         pausa.musica(e.sonando());
         if (hora != null) {

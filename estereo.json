@@ -1,7 +1,7 @@
 {
- "codigo": 26,
- "nombre": "3.13",
- "archivo": "Estereo-3.13.apk",
- "sha256": "908623dfb5f8df14f69789a5bb50d7d05c8e54cf0e80e076e80850c32d3a0fd0",
- "cambios": "Sonido por WiFi: si se cae el Bluetooth, la música y la voz de Alexia siguen en el estéreo"
+ "codigo": 27,
+ "nombre": "3.14",
+ "archivo": "Estereo-3.14.apk",
+ "sha256": "a6374e1e479b8d74674b791989ae4067fae669f586a393d28e98daa280a9a4ba",
+ "cambios": "Alexia maneja sola el Spotify del estéreo, música descargada sin internet, segunda línea por Bluetooth, foco de colores y Waze completo"
 }

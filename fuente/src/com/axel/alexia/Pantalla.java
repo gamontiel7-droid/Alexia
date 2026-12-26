@@ -201,6 +201,14 @@ public final class Pantalla extends Piezas {
         spotify = texto("", 17, SUAVE);
         sp.addView(spotify);
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
+        sp.addView(texto("Cuando no haya internet pongo lo que tengas descargado. Para elegir qué: en Spotify abre tu lista descargada, toca Compartir, Copiar enlace, y pégalo aquí.", 16, SUAVE));
+        final EditText lr = campo(Datos.p(this).getString("sin_red_uri", "").isEmpty() ? "Enlace de tu lista descargada" : "Lista guardada. Pega otra para cambiarla");
+        sp.addView(lr);
+        sp.addView(boton("Guardar lista sin internet", new Runnable() { @Override public void run() {
+            String x = Salida.uri(lr.getText().toString());
+            if (x.isEmpty()) { aviso("Ese enlace no es de una lista de Spotify"); return; }
+            Datos.p(Pantalla.this).edit().putString("sin_red_uri", x).apply(); lr.setText(""); lr.setHint("Lista guardada. Pega otra para cambiarla"); aviso("Guardada para cuando no haya internet");
+        } }), alto());
 
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
         an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”, “necesito comprar leche, pan y huevo” o “nueva tarea: pagar la luz mañana a las 5”.\nSolo está guardado cuando oyes “Listo, quedó guardado”. Sin internet lo guardo aquí y lo mando después.", 16, SUAVE));

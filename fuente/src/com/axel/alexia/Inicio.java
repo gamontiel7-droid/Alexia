@@ -118,6 +118,11 @@ final class Inicio extends FrameLayout {
         // Version instalada, muy chica, hasta abajo.
         TextView ve = letra(11, 0xFFB6C5DE); ve.setText("v" + Actualizador.version(p)); ve.setSingleLine(true); ve.setIncludeFontPadding(false);
         en(this, ve, 0, bajo - 15 * u, W, 14 * u);
+        version = ve;
+        // El foco: verde todo, amarillo sin internet, morado sin el estereo, rojo nada.
+        punto = new View(p); GradientDrawable pg = new GradientDrawable(); pg.setShape(GradientDrawable.OVAL); pg.setColor(0xFF7C8AA5); pg.setStroke(Math.max(1, Math.round(2 * u)), 0x99FFFFFF); punto.setBackground(pg); puntoAntes = 0;
+        punto.setOnClickListener(toque(new Runnable() { @Override public void run() { Voz v = Voz.actual; p.aviso(v == null ? "Alexia está apagada" : "Conexión: " + v.focoDice()); } }));
+        en(this, punto, 4 * u, y0 + 2 * u, 22 * u, 22 * u);
         // Se despliega hacia abajo al tocar la hora.
         cajon = new FrameLayout(p);
         cajon.setClickable(true);
@@ -137,7 +142,9 @@ final class Inicio extends FrameLayout {
         salir();
         vuelta(Voz.actual, false);
     }
-    private View marca;
+    private View marca, punto;
+    private TextView version;
+    private int puntoAntes = 0;
     /** Engrane de 8 dientes; el hoyo va al reves para que quede vacio. */
     static float[][] rueda() {
         float[] f = new float[64], o = new float[48];
@@ -221,6 +228,8 @@ final class Inicio extends FrameLayout {
         if (fondoCaja.getVisibility() == VISIBLE != vi) { fondoCaja.setVisibility(vi ? VISIBLE : GONE); cancion.setVisibility(vi ? INVISIBLE : VISIBLE); }
         if (vi && !moviendo && barra.getProgress() != v.fondo()) barra.setProgress(v.fondo());
         pausa.musica(v != null && v.sonando());
+        int fo = v == null ? 0xFF7C8AA5 : v.foco();
+        if (fo != puntoAntes) { puntoAntes = fo; ((GradientDrawable) punto.getBackground()).setColor(fo); String fd = v == null ? "apagada" : v.focoDice(); punto.setContentDescription("Conexión: " + fd); version.setText("v" + Actualizador.version(p) + "  ·  " + fd); }
         boolean ac = Actualizador.hay(p);
         String clave = (v != null && v.enVivo()) + "" + (v != null && v.enDj()) + (v != null && v.enRemix()) + falta + ac;
         if (!clave.equals(antes)) {

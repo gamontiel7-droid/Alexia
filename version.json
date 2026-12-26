@@ -1,7 +1,7 @@
 {
- "codigo": 50,
- "nombre": "2.39",
- "archivo": "Alexia-2.39.apk",
- "sha256": "11d7521cf828255e5a72b9d41811095d4ba4eacf907c26a1751a5a5d4041631c",
- "cambios": "Sonido por WiFi: si se cae el Bluetooth, la música y la voz de Alexia siguen en el estéreo"
+ "codigo": 51,
+ "nombre": "2.40",
+ "archivo": "Alexia-2.40.apk",
+ "sha256": "f81d40f5cbe456a51b66dbb90ad44c9b2309b3da2997746088ee137576669303",
+ "cambios": "Alexia maneja sola el Spotify del estéreo, música descargada sin internet, segunda línea por Bluetooth, foco de colores y Waze completo"
 }

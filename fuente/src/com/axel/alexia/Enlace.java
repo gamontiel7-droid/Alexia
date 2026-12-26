@@ -94,6 +94,17 @@ final class Enlace {
                     try {
                         if (s.getRemoteDevice().getBondState() != BluetoothDevice.BOND_BONDED) continue;
                         String t = leer(s.getInputStream());
+                        if (t.equals(Tunel.CLAVE)) { // el estereo, por su segunda linea: se le pasa a la misma puerta de siempre, que revisa su llave
+                            java.net.Socket k = new java.net.Socket();
+                            try {
+                                k.connect(new java.net.InetSocketAddress(java.net.InetAddress.getByName("127.0.0.1"), Datos.PUERTO), 2000);
+                                k.setSoTimeout(6000);
+                                k.getOutputStream().write(Tunel.peticion(s.getInputStream())); k.getOutputStream().flush();
+                                Tunel.copiar(k.getInputStream(), s.getOutputStream());
+                                Thread.sleep(150);
+                            } finally { k.close(); }
+                            continue;
+                        }
                         Turno.Aviso v = Turno.leer(t);
                         if (v != null) { s.getOutputStream().write('S'); s.getOutputStream().flush(); oyente.turno(v, s.getRemoteDevice().getAddress()); Thread.sleep(300); continue; }
                         // Se vuelve a revisar aqui: solo se abre Waze, nunca otro enlace.

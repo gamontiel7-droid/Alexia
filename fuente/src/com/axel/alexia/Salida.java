@@ -23,6 +23,23 @@ final class Salida {
     }
     /** Tipos de salida de Android que se oyen fuera del telefono. */
     static boolean esPropia(int tipo) { return tipo == 3 || tipo == 4 || tipo == 5 || tipo == 7 || tipo == 8 || tipo == 11 || tipo == 12 || tipo == 19 || tipo == 22 || tipo == 23 || tipo == 26 || tipo == 27 || tipo == 30; }
+    /** Los mismos colores que en el estereo: verde todo, amarillo sin internet, morado sin el estereo, rojo nada. */
+    static int foco(boolean enlace, boolean internet) { return internet ? enlace ? 0xFF2ED573 : 0xFFA24BFF : enlace ? 0xFFFFD21F : 0xFFFF3B3B; }
+    static String dice(boolean enlace, boolean internet) { return internet ? enlace ? "todo conectado" : "con internet, sin estéreo" : enlace ? "sin internet, conectado al estéreo" : "sin conexión"; }
+    /** Enlace que se copia de Spotify a la forma que entiende su app; vacio si no es una lista, un disco o un artista. */
+    static String uri(String liga) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:open\\.spotify\\.com/(?:intl-[a-z]{2,5}/)?|spotify:)(playlist|album|artist)[/:]([A-Za-z0-9]{22})").matcher(liga == null ? "" : liga);
+        return m.find() ? "spotify:" + m.group(1) + ":" + m.group(2) : "";
+    }
+    /** El aparato de Spotify que es el estereo: por nombre, por el que ya se conocia, o el unico que aparecio al abrirlo. */
+    static String cual(java.util.Map<String, String> antes, java.util.Map<String, String> ahora, String[] nombres, String conocido, String mio) {
+        for (String n : nombres) { String y = Comandos.limpiar(n); if (y.length() > 2) for (java.util.Map.Entry<String, String> x : ahora.entrySet()) if (Comandos.limpiar(x.getValue()).equals(y)) return x.getKey(); }
+        if (!conocido.isEmpty() && ahora.containsKey(conocido)) return conocido;
+        if (antes == null) return null;
+        String r = null;
+        for (String x : ahora.keySet()) if (!antes.containsKey(x) && !x.equals(mio)) { if (r != null) return null; r = x; }
+        return r;
+    }
     /** Un pedazo del audio, para no mandar todo de golpe. */
     static final int PEDAZO = 240000;
     static int pedazos(int largo) { return Math.max(1, (largo + PEDAZO - 1) / PEDAZO); }

@@ -55,7 +55,7 @@ public final class Enlazado extends Service {
     private String misNombres;
     /** Como puede llamarse este estereo en Spotify, para que el telefono lo reconozca. */
     private String cuento() {
-        if (!telWifi) return "";
+        if (!telWifi || Diente.es(direccion)) return ""; // por Bluetooth no cabe la voz
         if (misNombres == null) {
             StringBuilder n = new StringBuilder();
             String[] l = {null, null, Build.MODEL, Build.MANUFACTURER + " " + Build.MODEL, Build.BRAND + " " + Build.MODEL, Build.DEVICE};
@@ -64,7 +64,7 @@ public final class Enlazado extends Service {
             for (String x : l) if (x != null && !x.trim().isEmpty() && ("|" + n + "|").indexOf("|" + x.trim() + "|") < 0) n.append(n.length() == 0 ? "" : "|").append(x.trim().replace("|", " "));
             try { misNombres = java.net.URLEncoder.encode(n.length() > 290 ? n.substring(0, 290) : n.toString(), "UTF-8"); } catch (java.io.UnsupportedEncodingException e) { misNombres = ""; }
         }
-        return "&w=1&s=" + (((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive() ? 1 : 0) + "&n=" + misNombres;
+        return "&w=1&s=" + (((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive() ? 1 : 0) + "&f=" + (solo != null && solo.fallo ? 1 : 0) + "&n=" + misNombres;
     }
     private Mitad mitad;
     private long hazn = 0;
@@ -170,9 +170,10 @@ public final class Enlazado extends Service {
         new Thread(new Runnable() { @Override public void run() { trabajar(mia, preferido); } }, "enlace").start();
     }
 
+    private int vacias = 0;
     private void trabajar(int mia, String preferido) {
         while (mia == vuelta && !intentar(mia, preferido))
-            try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
+            try { Thread.sleep(++vacias < 20 ? 5000 : 15000); } catch (InterruptedException e) { return; } // al principio busca seguido
     }
 
     /** Falso: no hubo telefono; el estereo sigue solo y se vuelve a buscar al rato sin interrumpir. */
@@ -180,6 +181,8 @@ public final class Enlazado extends Service {
         Map<String, Red.Telefono> l = new LinkedHashMap<String, Red.Telefono>();
         boolean fondo = fase == SOLO;
         for (int i = 0; i < (fondo ? 1 : 3) && l.isEmpty() && mia == vuelta; i++) l = Red.buscar(avisos(), directas(), 1800, 8788);
+        if (mia != vuelta) return true;
+        if (l.isEmpty()) for (Map.Entry<String, Red.Telefono> x : Diente.buscar().entrySet()) if (!p(this).getString("llave_" + x.getKey(), "").isEmpty()) l.put(x.getKey(), x.getValue()); // la segunda linea
         if (mia != vuelta) return true;
         telefonos = new ArrayList<Red.Telefono>(l.values());
         if (l.isEmpty()) { usarSolo(false); return false; }
@@ -193,7 +196,7 @@ public final class Enlazado extends Service {
         return true;
     }
 
-    private long otroIntento = 0;
+    private long otroIntento = 0, otroWifi = 0;
     /** De los telefonos ya permitidos, el que tiene a Alexia activa; si hay varios, el preferido. null: ninguno. */
     private Red.Telefono elActivo(Map<String, Red.Telefono> l, String preferido) {
         Red.Telefono r = null;
@@ -228,11 +231,19 @@ public final class Enlazado extends Service {
                 if (r.codigo != 200) throw new java.io.IOException("codigo");
                 rechazos = 0; cortes = 0; sinSenal = false;
                 if (fase == SOLO) { cancion = ""; aviso = ""; }
-                fase = LISTO;
-                p(this).edit().putString("siempre", t.id).putString("ultima", direccion).apply();
+                fase = LISTO; vacias = 0;
+                final boolean bt = Diente.es(direccion);
+                p(this).edit().putString("siempre", t.id).apply();
+                if (!bt) p(this).edit().putString("ultima", direccion).apply();
                 JSONObject j = new JSONObject(r.cuerpo);
                 leer(j);
-                p(this).edit().putString("dir_" + t.id, direccion).apply();
+                if (!bt) p(this).edit().putString("dir_" + t.id, direccion).apply();
+                else if (android.os.SystemClock.elapsedRealtime() > otroWifi) { // en cuanto vuelva la red, se regresa a ella
+                    otroWifi = android.os.SystemClock.elapsedRealtime() + 12000;
+                    Red.Telefono w = Red.buscar(avisos(), directas(), 900, 8788).get(t.id);
+                    if (mia != vuelta) return;
+                    if (w != null) { t = w; direccion = w.direccion; continue; }
+                }
                 // Este telefono quedo en pausa: el estereo se pasa solo al que este activo.
                 if (!j.optBoolean("activa", true) && android.os.SystemClock.elapsedRealtime() > otroIntento) {
                     otroIntento = android.os.SystemClock.elapsedRealtime() + 3000;
@@ -240,10 +251,15 @@ public final class Enlazado extends Service {
                     if (mia != vuelta) return;
                     if (x != null && !x.id.equals(t.id)) { t = x; nombre = t.nombre; direccion = t.direccion; id = t.id; llave = p(this).getString("llave_" + t.id, ""); hazn = 0; abierto = ""; continue; }
                 }
-                Thread.sleep(porWifi && modo > 1 ? 250 : oyendo || modo != 0 || auxilio > 0 ? 500 : 1000);
+                Thread.sleep(bt ? modo != 0 ? 700 : 2000 : porWifi && modo > 1 ? 250 : oyendo || modo != 0 || auxilio > 0 ? 500 : 1000);
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
                 sinSenal = true;
+                if (cortes >= 1 && !Diente.es(direccion)) { // no espera a perderlo todo: prueba la otra linea
+                    Red.Telefono b = Diente.buscar().get(t.id);
+                    if (mia != vuelta) return;
+                    if (b != null) { t = b; direccion = b.direccion; cortes = 0; otroWifi = android.os.SystemClock.elapsedRealtime() + 12000; continue; }
+                }
                 if (++cortes >= 4) { if (mia == vuelta) { usarSolo(false); final String se = "Se fue tu teléfono. Sigo aquí sola y lo busco."; aviso = se; h.postDelayed(new Runnable() { @Override public void run() { if (aviso.equals(se)) aviso = ""; } }, 8000); trabajar(mia, t.id); } return; }
                 try { Thread.sleep(1500); } catch (InterruptedException x) { return; }
             }
@@ -304,6 +320,7 @@ public final class Enlazado extends Service {
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");
         else if (z.startsWith("m:")) solo.orden(z.substring(2));
+        else if (z.startsWith("d:")) solo.orden("sinred:" + z.substring(2));
         else if (z.startsWith("p:") && z.length() > 2) solo.orden("poner:" + z.substring(2));
         else if (z.equals("menu")) { Principal.panel = ""; menu(); }
         else if (z.equals("llamadas") || z.equals("mensajes") || z.equals("traductor")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
@@ -332,6 +349,11 @@ public final class Enlazado extends Service {
     }
     void tamano(int ancho) { mitad.vista(); mitad.tamano(ancho); }
     void agrandar() { mitad.agrandar(); }
+    /** El mapa se queda con toda la pantalla; Alexia sigue en el circulo flotante. */
+    void soloMapa() { bolaQuitada = false; mitad.cerrarTodo(); }
+    String nombreUltima() { return ultima.equals(Mapas.MAPS) ? "Maps" : ultima.equals(Mapas.SPOTIFY) ? "Spotify" : "Waze"; }
+    /** El telefono y el estereo se estan hablando. */
+    boolean enlazado() { return fase == LISTO && !sinSenal; }
     volatile boolean pin; // el telefono pide PIN para ver las llamadas
 
     boolean lanzar(Intent i) {
@@ -467,7 +489,7 @@ public final class Enlazado extends Service {
     void aqui(final String o) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); }
     static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
-        if ((sinSenal || porWifi && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
+        if ((sinSenal || porWifi && musicaAqui && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;

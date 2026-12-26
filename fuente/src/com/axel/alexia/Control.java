@@ -27,7 +27,7 @@ public final class Control {
         String estadoJson();
         boolean orden(String o);
         /** Lo que cuenta la app del estereo de si misma: si ahi suena musica y como se llama. */
-        default void estereo(boolean suena, String nombres) { }
+        default void estereo(boolean suena, boolean fallo, String nombres) { }
         /** Pregunta y respuesta cifradas (contactos y mensajes). null: no se puede. */
         default String privado(String k, String d, String llave) throws Exception { return null; }
     }
@@ -136,7 +136,7 @@ public final class Control {
             if (ruta.equals("/estado") && q.startsWith("app=2&w=1")) {
                 String n = "";
                 for (String x : q.split("&")) if (x.startsWith("n=")) n = URLDecoder.decode(x.substring(2), "UTF-8");
-                dueno.estereo(q.contains("&s=1"), n);
+                dueno.estereo(q.contains("&s=1"), q.contains("&f=1"), n);
             }
             if (ruta.equals("/estado") && (q.equals("app=2") || q.startsWith("app=2&"))) dueno.orden("app"); // la app nueva del estereo abre cosas sola
             responder(out, 200, "application/json; charset=utf-8", dueno.estadoJson().getBytes("UTF-8"));

@@ -32,16 +32,18 @@ final class Solo {
     private int turno = 0;
 
     Solo(Enlazado e, Handler h) {
-        this.e = e; this.h = h;
+        this.e = e; this.h = h; mando = new Mando(e, h);
         IntentFilter f = new IntentFilter();
         f.addAction("com.spotify.music.metadatachanged");
         e.registerReceiver(suena, f);
     }
-    void cerrar() { callar(); soltar.run(); try { e.unregisterReceiver(suena); } catch (RuntimeException x) { /* no estaba */ } }
+    final Mando mando;
+    boolean fallo; // se acabaron los intentos: el telefono decide que hacer
+    void cerrar() { callar(); mando.cerrar(); try { e.unregisterReceiver(suena); } catch (RuntimeException x) { /* no estaba */ } }
 
     private final BroadcastReceiver suena = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         String p = i.getStringExtra("track"), a = i.getStringExtra("artist");
-        if (e.fase == Enlazado.SOLO && p != null) e.cancion = p + (a == null || a.isEmpty() ? "" : ", " + a);
+        if ((e.fase == Enlazado.SOLO || e.porWifi) && p != null) e.cancion = p + (a == null || a.isEmpty() ? "" : ", " + a);
     } };
 
     static boolean hayRed(Context c) {
@@ -50,7 +52,20 @@ final class Solo {
         return n != null && n.isConnected();
     }
 
+    /** Hay WiFi y ademas llega a internet. */
+    static boolean internet(Context c) {
+        if (!hayRed(c)) return false;
+        if (Senal.estado == Senal.BUENA || Senal.estado == Senal.LENTA) return true;
+        if (Build.VERSION.SDK_INT >= 23) try {
+            ConnectivityManager m = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork());
+            return k != null && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException x) { /* no se sabe */ }
+        return Senal.estado != Senal.SIN;
+    }
+
     void orden(String o) {
+        if (o.matches("pausa|seguir|descargadas|poner:.*|sinred:.*")) fallo = false;
         if (o.equals("hablar")) escuchar();
         else if (o.equals("cancelar")) { callar(); e.aviso = ""; }
         else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
@@ -60,12 +75,18 @@ final class Solo {
         else if (o.equals("dj")) Principal.panel = "musica";
         else if (o.equals("parar")) { intento++; e.sonido.parar(new Runnable() { @Override public void run() { tecla(KeyEvent.KEYCODE_MEDIA_PAUSE); } }); }
         else if (o.equals("despierta")) despertar();
+        else if (o.equals("abre")) { if (!falta()) { apuntar(); e.abrir(Mapas.SPOTIFY, "Spotify"); } }
+        else if (o.equals("regresa")) regresa();
         else if (o.equals("seguir")) seguir();
         else if (o.equals("descargadas")) descargadas();
+        else if (o.startsWith("sinred:")) { String u = o.substring(7); if (u.startsWith("spotify:")) Enlazado.p(e).edit().putString("sin_red", u).apply(); sinRed(); }
         else if (o.startsWith("poner:")) poner(o.substring(6));
     }
 
     private void tecla(int k) {
+        String q = k == KeyEvent.KEYCODE_MEDIA_PLAY ? "play" : k == KeyEvent.KEYCODE_MEDIA_PAUSE ? "pausa" : k == KeyEvent.KEYCODE_MEDIA_NEXT ? "siguiente" : "anterior";
+        // Si suena otra cosa (el radio, un video), los botones siguen mandando en esa.
+        if ((mando.suena() == 1 || !activa()) && mando.haz(q, "")) return;
         AudioManager m = (AudioManager) e.getSystemService(Context.AUDIO_SERVICE);
         long t = SystemClock.uptimeMillis();
         m.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
@@ -75,21 +96,9 @@ final class Solo {
     // ---------- Darle play a Spotify ----------
 
     private int intento = 0;
-    private android.media.browse.MediaBrowser puente;
-    private final Runnable soltar = new Runnable() { @Override public void run() { if (puente != null) { try { puente.disconnect(); } catch (RuntimeException x) { /* ya */ } puente = null; } } };
     /** El play va derecho a Spotify. El general de Android le cae a la ultima app que sono, que en un estereo suele ser el radio. */
-    private void playSpotify() { despertar(); darPlay(); }
-    private void despertar() {
-        h.removeCallbacks(soltar);
-        try {
-            java.util.List<android.content.pm.ResolveInfo> l = e.getPackageManager().queryIntentServices(new Intent("android.media.browse.MediaBrowserService").setPackage(Mapas.SPOTIFY), 0);
-            if (!l.isEmpty() && puente == null) {
-                puente = new android.media.browse.MediaBrowser(e, new android.content.ComponentName(Mapas.SPOTIFY, l.get(0).serviceInfo.name), new android.media.browse.MediaBrowser.ConnectionCallback(), null);
-                puente.connect();
-            }
-        } catch (RuntimeException x) { puente = null; }
-        h.postDelayed(soltar, 20000);
-    }
+    private void playSpotify() { despertar(); if (!mando.haz("play", "")) darPlay(); }
+    private void despertar() { mando.despertar(); }
     private void darPlay() {
         try {
             for (android.content.pm.ResolveInfo x : e.getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(Mapas.SPOTIFY), 0)) {
@@ -102,47 +111,86 @@ final class Solo {
         tecla(KeyEvent.KEYCODE_MEDIA_PLAY);
     }
     private boolean instalado() { return e.getPackageManager().getLaunchIntentForPackage(Mapas.SPOTIFY) != null; }
-    /** Sigue con lo ultimo, sin abrir Spotify si se puede. Si en 4 segundos no suena, lo abre, le da play y regresa. */
+    private boolean activa() { return ((AudioManager) e.getSystemService(Context.AUDIO_SERVICE)).isMusicActive(); }
+    private boolean sonando() { int m = mando.suena(); return m >= 0 ? m == 1 : activa(); }
+    private static final String GUARDADAS = "spotify:collection:tracks";
+    /** Lo que sigue si todavia no suena. Cada paso espera su tiempo; en cuanto suena, se acaba. */
+    private void siNo(final int yo, int ms, final Runnable otro) {
+        h.postDelayed(new Runnable() { @Override public void run() { if (yo != intento) return; if (sonando()) { e.aviso = ""; regresa(); return; } otro.run(); } }, ms);
+    }
+    private boolean abri; // se abrio la pantalla de Spotify: hay que regresar a lo que estaba viendo
+    private boolean veia;
+    private String mapa = Mapas.WAZE;
+    private void apuntar() { if (abri) return; abri = true; veia = Principal.visible; if (!e.ultima.equals(Mapas.SPOTIFY)) mapa = e.ultima; }
+    private void regresa() {
+        if (!abri) return;
+        abri = false;
+        e.ultima = mapa;
+        if (Mitad.dividida() || !veia) e.abrir(mapa, mapa.equals(Mapas.MAPS) ? "Google Maps" : "Waze"); else e.menu();
+    }
+    private boolean falta() { if (instalado()) return false; e.aviso = "Este estéreo no tiene Spotify"; fallo = true; return true; }
+
+    /** Sigue con lo ultimo. Si Spotify estaba cerrado, lo enciende por dentro; solo si no hay de otra abre su pantalla. */
     private void seguir() {
-        if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; }
+        if (falta()) return;
         final int yo = ++intento;
         e.aviso = "Poniendo tu música…";
         playSpotify();
-        h.postDelayed(new Runnable() { @Override public void run() {
-            if (yo != intento) return;
-            if (sonando()) { e.aviso = ""; return; }
-            if (hayRed(e)) e.abrir(Mapas.SPOTIFY, "Spotify"); else guardadas();
-            insistir(yo, 4);
-        } }, 4000);
+        siNo(yo, 4000, new Runnable() { @Override public void run() { if (internet(e)) abrirla(yo, null); else sinRed(); } });
     }
-    /** Este estereo es lento para abrir Spotify: le da play cada 3 segundos hasta que suene, y entonces regresa. */
-    private void insistir(final int yo, final int faltan) {
+    /** Lo descargado: la lista que eligio Axel para cuando no hay internet, y si no, sus canciones guardadas. */
+    private void sinRed() {
+        if (falta()) return;
+        final int yo = ++intento;
+        final String u = Enlazado.p(e).getString("sin_red", GUARDADAS);
+        e.aviso = "Sin internet: pongo lo que tienes descargado";
+        despertar();
         h.postDelayed(new Runnable() { @Override public void run() {
             if (yo != intento) return;
-            if (sonando()) { e.aviso = ""; e.menu(); return; }
-            if (faltan == 0) { e.aviso = hayRed(e) ? "Spotify no arrancó. Elige algo ahí una vez y ya queda." : "No encontré canciones descargadas. Descárgalas en el Spotify de este estéreo."; return; }
+            mando.haz("uri", u);
+            siNo(yo, 4500, new Runnable() { @Override public void run() {
+                playSpotify();
+                siNo(yo, 3500, new Runnable() { @Override public void run() { abrirla(yo, u); } });
+            } });
+        } }, mando.listo() ? 100 : 2500);
+    }
+    /** Con su pantalla abierta, Spotify ya puede recibir el play aunque estuviera cerrado del todo. */
+    private void abrirla(final int yo, String u) {
+        apuntar();
+        if (u == null) e.abrir(Mapas.SPOTIFY, "Spotify");
+        else try { e.lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(Mapas.SPOTIFY)); } catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
+        insistir(yo, 5, "", u == null ? "" : u);
+    }
+    /** Cada 3 segundos, hasta que suene. Nunca se queda esperando a que Axel toque algo: si no pudo, regresa y le avisa al telefono. */
+    private void insistir(final int yo, final int faltan, final String que, final String u) {
+        siNo(yo, 3000, new Runnable() { @Override public void run() {
+            if (faltan == 0) { fallo = true; e.aviso = Mando.permitido(e) ? "Spotify no arrancó en el estéreo" : "Falta el permiso para manejar Spotify"; regresa(); return; }
+            if (faltan % 2 == 1 && !que.isEmpty() && mando.haz("buscar", que) || faltan % 2 == 1 && !u.isEmpty() && mando.haz("uri", u)) { insistir(yo, faltan - 1, que, u); return; }
             playSpotify();
-            insistir(yo, faltan - 1);
-        } }, 3000);
+            insistir(yo, faltan - 1, que, u);
+        } });
     }
-    private boolean sonando() { return ((AudioManager) e.getSystemService(Context.AUDIO_SERVICE)).isMusicActive(); }
-    private void guardadas() {
-        try { e.lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:collection:tracks")).setPackage(Mapas.SPOTIFY)); }
-        catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
-    }
-    /** Abre tus canciones guardadas. Con internet no se toca nada mas, para que elijas. */
-    private void descargadas() { if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; } int yo = ++intento; guardadas(); if (!sonando()) insistir(yo, 4); }
+    private void descargadas() { sinRed(); }
 
-    private void poner(String que) {
-        if (!instalado()) { e.aviso = "Este estéreo no tiene Spotify"; return; }
-        if (!hayRed(e) || Senal.estado == Senal.SIN) { seguir(); e.aviso = "Sin internet: pongo lo que tengas descargado"; return; }
+    private void poner(final String que) {
+        if (falta()) return;
+        if (!internet(e)) { sinRed(); return; }
         final int yo = ++intento;
         final boolean ya = sonando();
         e.aviso = "Va " + que;
+        despertar();
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (yo != intento) return;
+            boolean directo = mando.haz("buscar", que);
+            if (directo && ya) { h.postDelayed(new Runnable() { @Override public void run() { if (yo == intento) e.aviso = ""; } }, 4000); return; }
+            if (directo) siNo(yo, 6000, new Runnable() { @Override public void run() { conPantalla(yo, que, false); } }); else conPantalla(yo, que, ya);
+        } }, mando.listo() ? 100 : 2500);
+    }
+    private void conPantalla(final int yo, final String que, final boolean ya) {
+        apuntar();
         try { e.lanzar(new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(Mapas.SPOTIFY).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra("query", que).putExtra(android.app.SearchManager.QUERY, que)); }
         catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
-        // Si ya sonaba algo no se puede saber si cambio: se deja un momento y regresa.
-        h.postDelayed(new Runnable() { @Override public void run() { if (yo != intento) return; if (ya || sonando()) { e.aviso = ""; if (sonando()) e.menu(); } else insistir(yo, 4); } }, 8000);
+        h.postDelayed(new Runnable() { @Override public void run() { if (yo == intento) insistir(yo, 5, que, ""); } }, ya ? 5000 : 2500);
     }
 
     // ---------- Escuchar con el microfono del estereo ----------

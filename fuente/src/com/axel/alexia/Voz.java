@@ -163,6 +163,7 @@ public final class Voz extends Service implements Control.Dueno {
         reclamar = false;
         h.post(avisarTurno);
         h.postDelayed(vigilar, 15000);
+        h.postDelayed(pendientes, 20000);
         h.postDelayed(cuidarLlamada, 1000);
         h.postDelayed(mirarCancion, 3000);
         IntentFilter f = new IntentFilter();
@@ -1769,10 +1770,18 @@ public final class Voz extends Service implements Control.Dueno {
             recibo = new Recibo(Datos.PRODUCTIVIDAD, new Recibo.Oyente() { @Override public boolean confirmo(final String id, String clave, final String e) {
                 int r = entregas.llega(id, clave, Datos.claveEnlace(Voz.this));
                 if (r < 0) return false;
+                if (!e.equals("error")) cola().quitar(id);
                 if (r == 1) h.post(new Runnable() { @Override public void run() {
-                    contarle(Entregas.frase(e));
-                    ultimaNota((e.equals("error") ? "No se guardó: " : "Guardado ✔ ") + notaDe);
-                    if (!e.equals("error") || !porMandar.isEmpty()) { siguienteNota(); if (!e.equals("error")) h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, 700); }
+                    boolean mal = e.equals("error");
+                    ultimaNota((mal ? "No se guardó, queda pendiente: " : "Guardado ✔ ") + notaDe);
+                    if (!mal && !notaCallada) guardadas++;
+                    boolean otra = !mal && cola().sigue(System.currentTimeMillis(), insiste) != null;
+                    if (mal) { guardadas = 0; insiste = false; if (!notaCallada) contarle("No se pudo guardar. Lo dejo pendiente; revisa la pantalla de Productividad."); if (cola().sigue(System.currentTimeMillis(), false) != null) siguienteNota(9000); return; }
+                    if (otra) { siguienteNota(1200); return; }
+                    insiste = false;
+                    if (guardadas > 0) contarle(guardadas == 1 ? Entregas.frase(e) : "Listo, quedaron guardados los " + guardadas);
+                    guardadas = 0;
+                    h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, 700);
                 } });
                 return true;
             } });
@@ -1833,7 +1842,12 @@ public final class Voz extends Service implements Control.Dueno {
         String falta = Cita.faltan(a.hora - t);
         if (c.tipo.equals(Cita.TIEMPO)) decir("Va, " + falta + ".", null, false);
         else if (a.alarma()) decir("Listo, te despierto " + a.cuando(t) + ". Falta" + (falta.matches("(una|un) .*") ? " " : "n ") + falta + ".", null, false);
-        else decir("Listo. Te recuerdo " + a.texto + ", " + a.cuando(t) + (a.antes > 0 ? ". Te aviso " + a.antes + " minutos antes." : "."), null, false);
+        else {
+            // El recordatorio suena desde aqui, con o sin internet; ademas queda escrito en la pestaña Tareas.
+            boolean copia = Datos.p(this).getBoolean("anotar", false) && Datos.p(this).getBoolean("rec_tareas", true);
+            if (copia) { Anotar n = new Anotar(); n.tipo = "tarea"; n.concepto = conFecha(a.texto, a.hora, a.dias); encolar(n, texto, true); }
+            decir("Listo. Te recuerdo " + a.texto + ", " + a.cuando(t) + (a.antes > 0 ? ". Te aviso " + a.antes + " minutos antes." : "."), copia && a.hora - t > 3 * 60000L ? mandarYa() : null, false);
+        }
         if (!Despertador.exacta(this)) aviso = "Permite las alarmas exactas en Ajustes, Alarmas y recordatorios";
         return true;
     }
@@ -1858,19 +1872,73 @@ public final class Voz extends Service implements Control.Dueno {
             }
         }
         porCompletar = null;
-        if (n == null) return false;
+        if (n == null) {
+            if (cola().cuantas() > 0 && Comandos.limpiar(texto).matches("(manda|envia|guarda|pasa)(le)? (ya )?(lo|los|las) (pendientes?|que falta)( a productividad)?")) { int k = cola().cuantas(); decir(k == 1 ? "Va, mando lo que falta." : "Va, mando los " + k + " que faltan." + sinRed(), mandarYa(), false); return true; }
+            return false;
+        }
         if (!Datos.p(this).getBoolean("anotar", false)) {
             decir("Entendí: " + n.resumen() + ". No lo guardé, porque falta activar el enlace con Productividad.", null, false);
             return true;
         }
         String f = n.falta();
         if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
-        final Anotar a = n;
-        final String dicho = texto;
-        Runnable mandar = new Runnable() { @Override public void run() { mandarNota(a, dicho); } };
-        if (entregas.ocupada()) { porMandar.add(mandar); decir("Voy a guardar: " + a.resumen() + ". Primero termino el anterior.", null, false); }
-        else decir("Voy a guardar: " + a.resumen() + ".", mandar, false);
+        n.concepto = Anotar.original(n.concepto, texto);
+        if (n.tipo.equals("compra")) comprar(n, texto);
+        else if (n.tipo.equals("tarea")) tarea(n, texto);
+        else { encolar(n, texto, false); decir("Voy a guardar: " + n.resumen() + "." + sinRed(), mandarYa(), false); }
         return true;
+    }
+    private void encolar(Anotar n, String dicho, boolean callada) { cola().poner(Datos.azar(), n, dicho, System.currentTimeMillis(), callada); }
+    private String sinRed() { return internet() ? "" : " No hay internet: lo guardé aquí y lo paso a Productividad cuando vuelva."; }
+    private Runnable mandarYa() { return new Runnable() { @Override public void run() { insiste = true; mandarCola(); } }; }
+
+    /** Cada producto queda en su propio renglon de Compras. */
+    private void comprar(final Anotar n, final String dicho) {
+        final List<String> l = Anotar.productos(n.concepto);
+        if (l.size() != 1 || n.concepto.split("\\s+").length < 3 || !conGemini() || !internet() || mudo) { comprar(l, dicho); return; }
+        // Al dictar no salen las comas: "leche huevos pan" lo separa Gemini, pero solo con palabras que si dijo.
+        estado = PENSANDO;
+        final int mio = ++turno;
+        final String llave = Datos.p(this).getString("gemini", "");
+        red.execute(new Runnable() { @Override public void run() {
+            final List<String> q = new ArrayList<String>();
+            try {
+                String[] r = Gemini.suelto(llave, "Separa en productos de una lista de compras, sin cambiar ni agregar palabras y dejando junta la cantidad o la marca con su producto: \"" + n.concepto + "\". Contesta SOLO un JSON {\"productos\":[\"...\"]}.", "", null, true);
+                org.json.JSONArray j = new JSONObject(r[0].substring(r[0].indexOf('{'), r[0].lastIndexOf('}') + 1)).getJSONArray("productos");
+                StringBuilder s = new StringBuilder();
+                for (int i = 0; i < j.length(); i++) { s.append(j.getString(i)).append(' '); q.addAll(Anotar.productos(j.getString(i))); }
+                if (!Comandos.limpiar(s.toString()).equals(Comandos.limpiar(n.concepto))) q.clear();
+            } catch (Exception e) { q.clear(); }
+            h.post(new Runnable() { @Override public void run() { if (mio == turno) comprar(q.isEmpty() ? l : q, dicho); else { for (String x : q.isEmpty() ? l : q) { Anotar a = new Anotar(); a.tipo = "compra"; a.concepto = x; encolar(a, dicho, true); } } } });
+        } });
+    }
+    private void comprar(List<String> l, String dicho) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < l.size(); i++) { Anotar a = new Anotar(); a.tipo = "compra"; a.concepto = l.get(i); encolar(a, dicho, false); s.append(i == 0 ? "" : i == l.size() - 1 ? " y " : ", ").append(l.get(i).toLowerCase(Locale.ROOT)); }
+        decir("Va a Compras: " + s + "." + sinRed(), mandarYa(), false);
+    }
+    /** La tarea va a Productividad con su fecha, y si dijo hora, la alarma queda en este telefono: suena aunque no haya internet. */
+    private void tarea(Anotar n, String dicho) {
+        Cita c = Cita.de("recuérdame " + n.concepto, java.util.Calendar.getInstance(), false);
+        String cuando = "";
+        if (c != null && c.hora > 0 && !c.texto.isEmpty()) {
+            Despertador.Aviso a = Despertador.poner(this, c);
+            cuando = a.cuando(System.currentTimeMillis());
+            n.concepto = conFecha(c.texto, a.hora, a.dias);
+            decir("Va a Tareas: " + c.texto + ", " + cuando + ". También te aviso" + (a.antes > 0 ? " " + a.antes + " minutos antes." : ".") + sinRed(), mandarYa(), false);
+        } else decir("Va a Tareas: " + n.concepto + "." + sinRed(), mandarYa(), false);
+        encolar(n, dicho, false);
+    }
+    /** Productividad corta en 80 letras: la fecha se conserva completa. */
+    static String conFecha(String t, long hora, int dias) {
+        java.util.Date d = new java.util.Date(hora);
+        String[] D = {"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}, M = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"};
+        java.util.Calendar k = java.util.Calendar.getInstance(); k.setTime(d);
+        int hh = k.get(java.util.Calendar.HOUR_OF_DAY);
+        String z = String.format(Locale.US, "%d:%02d %s", hh % 12 == 0 ? 12 : hh % 12, k.get(java.util.Calendar.MINUTE), hh < 12 ? "am" : "pm");
+        z = " (" + (dias != 0 ? Cita.diaDicho(hora, System.currentTimeMillis(), dias) : D[k.get(java.util.Calendar.DAY_OF_WEEK) - 1] + " " + k.get(java.util.Calendar.DAY_OF_MONTH) + " " + M[k.get(java.util.Calendar.MONTH)]) + ", " + z + ")";
+        t = t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1);
+        return (t.length() + z.length() > 80 ? t.substring(0, Math.max(10, 80 - z.length())).trim() : t) + z;
     }
 
     // ---------- Depositos de Mercado Pago ----------
@@ -1882,39 +1950,55 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     private final Entregas entregas = new Entregas();
-    private final java.util.ArrayDeque<Runnable> porMandar = new java.util.ArrayDeque<Runnable>();
+    private Cola cola;
+    synchronized Cola cola() { if (cola == null) cola = new Cola(almacen(this)); return cola; }
+    private int guardadas = 0;
+    private boolean insiste, notaCallada, esperandoLlave;
+    private long avisoLlave = -99999999;
+    private boolean internet() { try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork()); return k != null && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); } catch (RuntimeException e) { return true; } }
+    private boolean bloqueadoTel() { return !Pantalla.visible && ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked(); }
+    /** Lo pendiente se manda solo cuando hay internet, el telefono esta en uso y Alexia no hace otra cosa. */
+    private final Runnable pendientes = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        if (!entregas.ocupada() && cola().cuantas() > 0 && internet() && !bloqueadoTel() && libre() && ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive() && cola().sigue(System.currentTimeMillis(), false) != null) mandarCola();
+        h.postDelayed(this, 30000);
+    } };
+    void mandarPendientes() { insiste = true; mandarCola(); }
 
     private void ultimaNota(String s) { Datos.p(this).edit().putString("nota_ultima", s + " · " + android.text.format.DateFormat.format("HH:mm", new java.util.Date())).apply(); }
-    private int bloqueado = 0;
 
-    private void mandarNota(final Anotar a, final String dicho) {
+    private void mandarCola() {
+        if (cerrado || entregas.ocupada()) return;
+        if (!Datos.p(this).getBoolean("anotar", false)) return;
+        final long ya = System.currentTimeMillis();
+        JSONObject x = cola().sigue(ya, insiste);
+        if (x == null) { insiste = false; return; }
+        final Anotar a = Cola.nota(x);
+        if (!internet()) { insiste = false; ultimaNota("Esperando internet: " + a.resumen()); return; }
         // Con el telefono bloqueado Chrome no llega a guardar: se espera a que lo desbloquees.
-        if (!cerrado && !Pantalla.visible && ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked() && bloqueado < 200) {
-            if (bloqueado++ == 0) { ultimaNota("Esperando que desbloquees: " + a.resumen()); contarle("Desbloquea tu teléfono y lo guardo."); }
-            h.postDelayed(new Runnable() { @Override public void run() { mandarNota(a, dicho); } }, 3000);
+        if (bloqueadoTel()) {
+            if (!x.optBoolean("callada") && SystemClock.elapsedRealtime() - avisoLlave > 10 * 60000L) { avisoLlave = SystemClock.elapsedRealtime(); contarle("Desbloquea tu teléfono y lo guardo."); }
+            ultimaNota("Esperando que desbloquees: " + a.resumen());
+            if (!esperandoLlave) { esperandoLlave = true; h.postDelayed(new Runnable() { @Override public void run() { esperandoLlave = false; if (bloqueadoTel() && SystemClock.elapsedRealtime() - avisoLlave > 10 * 60000L) { insiste = false; return; } insiste = true; mandarCola(); } }, 3000); }
             return;
         }
-        bloqueado = 0;
-        if (entregas.ocupada()) { final Anotar b = a; final String d = dicho; porMandar.add(new Runnable() { @Override public void run() { mandarNota(b, d); } }); return; }
-        final String id = Datos.azar();
+        final String id = x.optString("id");
         try {
-            JSONObject j = new JSONObject().put("v", 1).put("id", id).put("clave", Datos.claveEnlace(this)).put("tipo", a.tipo).put("concepto", a.concepto)
-                    .put("pago", a.pago).put("hora", System.currentTimeMillis()).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho);
-            if (a.monto > 0) j.put("monto", a.monto);
-            String b = android.util.Base64.encodeToString(j.toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+            String b = android.util.Base64.encodeToString(Cola.carta(x, Datos.claveEnlace(this), ya).toString().getBytes("UTF-8"), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
             if (!volviendo) desdeAlexia = Pantalla.visible;
             volviendo = true;
+            notaCallada = x.optBoolean("callada");
             ultimaNota("Sin confirmar: " + a.resumen());
             notaDe = a.resumen();
-            if (!lanzar(verProductividad("/#alexia=" + b), "Productividad")) { avisar("No se guardó. " + aviso); volviendo = false; siguienteNota(); return; }
+            cola().intento(id, ya);
+            if (!lanzar(verProductividad("/#alexia=" + b), "Productividad")) { volviendo = false; insiste = false; guardadas = 0; avisar("Queda pendiente para Productividad. " + aviso); return; }
             entregas.mandada(id);
             h.postDelayed(new Runnable() { @Override public void run() {
                 if (!entregas.vencio(id)) return;
-                volviendo = false;
-                contarle("Ojo, no quedó confirmado. Revisa Productividad: si pregunta, toca Permitir.");
-                if (!porMandar.isEmpty()) siguienteNota(); // si no hay otra, deja Productividad a la vista
+                volviendo = false; insiste = false; guardadas = 0;
+                contarle("Ojo, no quedó confirmado. Lo dejo pendiente y lo intento otra vez. Si Productividad pregunta, toca Permitir.");
             } }, Entregas.ESPERA);
-        } catch (Exception e) { avisar("No se guardó en Productividad. Intenta otra vez."); siguienteNota(); }
+        } catch (Exception e) { insiste = false; avisar("Queda pendiente para Productividad."); }
     }
 
     private String notaDe = "";
@@ -1930,7 +2014,7 @@ public final class Voz extends Service implements Control.Dueno {
 
     /** Ya se guardo: quita Productividad de enfrente y regresa a donde estabas. */
     private void regresar() {
-        if (!volviendo || !porMandar.isEmpty()) return;
+        if (!volviendo || entregas.ocupada()) return;
         volviendo = false;
         int m = Datos.p(this).getInt("al_guardar", 0);
         if (m == 3) return;
@@ -1941,13 +2025,8 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     /** Manda la que estaba esperando, ya que la anterior tuvo respuesta. */
-    private void siguienteNota() {
-        h.postDelayed(new Runnable() { @Override public void run() {
-            if (cerrado || entregas.ocupada()) return;
-            if (porMandar.isEmpty()) return;
-            if (estado != ESPERA) { siguienteNota(); return; }
-            porMandar.poll().run();
-        } }, 3000);
+    private void siguienteNota(long ms) {
+        h.postDelayed(new Runnable() { @Override public void run() { if (cerrado || entregas.ocupada()) return; if (estado != ESPERA) { siguienteNota(1500); return; } mandarCola(); } }, ms);
     }
 
     private Runnable productividad() {

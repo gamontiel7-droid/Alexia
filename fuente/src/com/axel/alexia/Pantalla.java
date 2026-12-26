@@ -193,8 +193,12 @@ public final class Pantalla extends Piezas {
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());
 
         LinearLayout an = tarjeta(l, "Anotar en Productividad");
-        an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”. Solo está guardado cuando oyes “Listo, quedó guardado”.", 16, SUAVE));
+        an.addView(texto("Di: “guarda en gastos 200 de gasolina en efectivo”, “necesito comprar leche, pan y huevo” o “nueva tarea: pagar la luz mañana a las 5”.\nSolo está guardado cuando oyes “Listo, quedó guardado”. Sin internet lo guardo aquí y lo mando después.", 16, SUAVE));
         an.addView(interruptor("Mandar a Productividad", "anotar", false));
+        an.addView(interruptor("Mis recordatorios también van a Tareas", "rec_tareas", true));
+        notaCola = texto("", 16, AMBAR); an.addView(notaCola);
+        an.addView(boton("Mandar lo pendiente", new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null) aviso("Primero enciende a Alexia"); else if (v.cola().cuantas() == 0) aviso("No hay nada pendiente"); else v.mandarPendientes(); } }), alto());
+        an.addView(boton("Borrar lo pendiente", new Runnable() { @Override public void run() { if (Voz.actual == null || Voz.actual.cola().cuantas() == 0) { aviso("No hay nada pendiente"); return; } new AlertDialog.Builder(Pantalla.this).setTitle("¿Borrar lo que falta mandar?").setMessage(Voz.actual.cola().lista()).setNegativeButton("No", null).setPositiveButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) { if (Voz.actual != null) Voz.actual.cola().vaciar(); } }).show(); } }), alto());
         notaUltima = texto("", 16, SUAVE); an.addView(notaUltima);
         final String[] dv = {"donde estaba", "Waze", "la pantalla de inicio", "ningún lado: ver Productividad"};
         final Button al = boton("", null);
@@ -774,10 +778,11 @@ public final class Pantalla extends Piezas {
     }
 
 
-    private TextView notaUltima;
+    private TextView notaUltima, notaCola;
     private final Runnable refresco = new Runnable() { @Override public void run() {
         String nu = Datos.p(Pantalla.this).getString("nota_ultima", ""); if (!nu.isEmpty()) nu = "Lo último: " + nu; if (!nu.contentEquals(notaUltima.getText())) notaUltima.setText(nu);
         Voz v = Voz.actual;
+        if (v != null) { String pe = v.cola().cuantas() == 0 ? "" : "Pendiente de mandar:\n" + v.cola().lista(); if (!pe.contentEquals(notaCola.getText())) notaCola.setText(pe); }
         if (v != null && hoja.getVisibility() != View.VISIBLE && escribir.getVisibility() != View.VISIBLE && v.libre()) Actualizador.sola(Pantalla.this);
         if (hoja.getVisibility() != View.VISIBLE && android.os.SystemClock.elapsedRealtime() > otroVecino) { otroVecino = android.os.SystemClock.elapsedRealtime() + 5000; Vecinos.buscar(Pantalla.this); }
         if (escribir.getVisibility() == View.VISIBLE) escribir.vuelta(v);

@@ -1,7 +1,7 @@
 {
- "codigo": 43,
- "nombre": "2.32",
- "archivo": "Alexia-2.32.apk",
- "sha256": "94171ae467790c5818eb04852c3a8af24c9ed37ff3603cb20ac0d392d5e4afda",
- "cambios": "Audiolibros gratis leídos por Alexia, control flotante de música y detener por voz"
+ "codigo": 44,
+ "nombre": "2.33",
+ "archivo": "Alexia-2.33.apk",
+ "sha256": "e45451f33906629e511526aca17436b0b31050cfa44d901d6299389e94f9c0e0",
+ "cambios": "Compras y tareas por voz a Productividad, con alarma, y sin internet no se pierde nada"
 }

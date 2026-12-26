@@ -21,9 +21,14 @@ final class Anotar {
         String t = Comandos.limpiar(dicho);
         Anotar a = new Anotar();
         String ini = "^" + VERBO + "( .*)?";
+        // "Necesito comprar leche", "se acabo el papel", "que no se me olvide la verificacion".
+        Matcher f = Pattern.compile("^(?:(?:necesito|necesitamos|hay que|tengo que|tenemos que|falta|me falta|nos falta|faltan) comprar|compra(?:me)?|comprar|se (?:me |nos )?(?:acabo|acabaron|termino|terminaron|esta acabando))(?: ya)? (?!como\\b|que\\b|esa?\\b|esto\\b)(.+)").matcher(t);
+        if (f.matches() && !t.matches(".*\\b(tiempo|pila|bateria|cancion|fiesta|datos|saldo de|pesos|vuelos?)\\b.*")) { a.tipo = "compra"; a.concepto = pelar(f.group(1)); return a.concepto.isEmpty() ? null : a; }
+        f = Pattern.compile("^(?:(?:nueva|otra|una) )?(?:tarea|pendiente)(?: nueva| pendiente)? (?!de hoy|de mañana$|para hoy|pendiente)(.+)|^(?:que )?no se me (?:olvide|vaya a olvidar) (.+)|^(?:tengo )(?:un |de )?pendiente (.+)").matcher(t);
+        if (f.matches()) { a.tipo = "tarea"; a.concepto = pelar(f.group(1) != null ? f.group(1) : f.group(2) != null ? f.group(2) : f.group(3)); return a.concepto.isEmpty() ? null : a; }
         if (t.matches("^(gaste|pague|me gaste) .+") || t.matches(ini + "\\bgastos?\\b.*")) a.tipo = "gasto";
         else if (t.matches("^(gane|cobre|me pagaron|recibi) .+") || t.matches(ini + "\\b(ingresos?|ganancias?|propinas?)\\b.*")) a.tipo = "ingreso";
-        else if (t.matches(ini + "\\b(compras|lista del super|lista de compras)\\b.*")) a.tipo = "compra";
+        else if (t.matches(ini + "\\b(compras|lista (?:del |de |de la |de el |para el )?(?:super|mandado|compras|despensa|mercado|tienda))\\b.*")) a.tipo = "compra";
         else if (t.matches(ini + "\\b(tareas?|pendientes?|recordatorios?)\\b.*")) a.tipo = "tarea";
         else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?:que )?(?:me )?(gaste|pague|compre)\\b.*")) a.tipo = "gasto";
         else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?:que )?(?:me )?(gane|cobre|pagaron|dieron|depositaron|recibi)\\b.*")) a.tipo = "ingreso";
@@ -67,7 +72,7 @@ final class Anotar {
         c = " " + c + " ";
         c = c.replaceAll("^ (" + VERBO + "|gaste|me gaste|pague|gane|cobre|me pagaron|recibi) ", " ");
         c = c.replaceAll("^ ?(que )?(me )?(gaste|pague|gane|cobre|compre|pagaron|dieron|depositaron|recibi) ", " ");
-        c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del )*(gastos?|ingresos?|ganancias?|compras|super|tareas?|pendientes?|recordatorios?) ", " ");
+        c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del |lista para el )*(gastos?|ingresos?|ganancias?|compras|super|mandado|despensa|mercado|tareas?|pendientes?|recordatorios?) ", " ");
         if (dinero) c = c.replaceAll(" (pesos|varos|mxn|peso)(?= )", " ");
         String antes;
         do { antes = c; c = c.replaceAll("\\s+", " ").replaceAll("^ (de|en|por|para|a|que|del|la|el|los|las|un|una|como|mi) ", " ").replaceAll(" (de|en|por|para|a|que|del|la|el|con|y) $", " "); } while (!c.equals(antes));
@@ -75,6 +80,22 @@ final class Anotar {
         if (a.concepto.isEmpty() && t.contains("propina")) a.concepto = "propina";
         if (a.concepto.length() > 120) a.concepto = a.concepto.substring(0, 120);
         return a;
+    }
+
+    private static String pelar(String c) { String x; do { x = c; c = c.trim().replaceAll("^(?:de|en|por|para|a|que|del|la|el|los|las|un|una|unos|unas|como|mi|mis|tambien) ", "").replaceAll(" (?:de|en|por|para|a|que|del|la|el|con|y|(?:a|en) (?:las |mis )?(?:compras|tareas|pendientes)|(?:a|en) la lista(?: .*)?)$", ""); } while (!c.equals(x)); return c.length() > 120 ? c.substring(0, 120) : c; }
+    /** Las mismas palabras, pero como se dijeron: con acentos y comas. */
+    static String original(String concepto, String dicho) {
+        StringBuilder r = new StringBuilder();
+        for (String p : Cita.plano(concepto).trim().split("\\s+")) r.append(r.length() == 0 ? "\\b" : "\\s+").append(Pattern.quote(p));
+        Matcher m = Pattern.compile(r.toString()).matcher(Cita.plano(dicho));
+        String s = m.find() ? dicho.substring(m.start(), m.end()).trim() : concepto;
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
+    }
+    /** "leche, pan y huevo" son tres productos. */
+    static java.util.List<String> productos(String s) {
+        java.util.List<String> l = new java.util.ArrayList<String>();
+        for (String x : s.split("\\s*[,;]\\s*(?:(?:y|e)\\s+)?(?:tambi[eé]n\\s+)?|\\s+y\\s+(?:tambi[eé]n\\s+)?|\\s+tambi[eé]n\\s+")) { x = x.trim().replaceAll("[.]+$", "").replaceAll("(?i)^(?:una?s?|el|la|los|las)\\s+(?=\\S)", ""); if (!x.isEmpty()) l.add(x.substring(0, 1).toUpperCase(Locale.ROOT) + (x.length() > 60 ? x.substring(1, 60) : x.substring(1))); }
+        return l.size() > 12 ? l.subList(0, 12) : l;
     }
 
     private static boolean cantidad(String crudo, String t) {

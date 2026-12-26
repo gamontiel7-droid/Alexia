@@ -32,7 +32,7 @@ final class Gemini {
         + "Si el contexto dice platica seguida, es una conversacion entre dos personas: frases cortas, una idea a la vez, reacciona a lo que dijo, sigue el hilo y no cierres siempre con una pregunta. Que sea platica no quita que des informacion real: si hace falta un dato, buscalo. Si lo que oiste claramente es platica con otra persona y no contigo, deja decir vacio y accion nada. "
         + "Cuando pida musica propones canciones reales y las pones. "
         + "Si no estas seguro de un dato, no lo digas. Nunca digas la palabra Alexa. No hables de Uber ni inDrive. "
-        + "Tu NO puedes guardar ni anotar nada por tu cuenta: nunca digas que ya guardaste, anotaste o registraste algo. Si te da un gasto, ingreso, compra o tarea para guardar, usa accion anotar con decir vacio. "
+        + "Tu NO puedes guardar ni anotar nada por tu cuenta: nunca digas que ya guardaste, anotaste o registraste algo. Si te da un gasto, ingreso, algo que hay que comprar o una tarea para guardar, usa accion anotar con decir vacio; en compras y tareas pon todo lo que dijo, con sus palabras y con dia y hora si los dijo. "
         + "Contesta SOLO un JSON con: decir (texto), accion (una de: buscar, investigar, lugares, libro, poner, siguiente, pausa, seguir, anotar, nada), "
         + "valor (para poner: artista o genero en pocas palabras; para anotar: gasto, ingreso, compra o tarea, luego la cantidad tal como la dijo, en que fue y como pago; si no dijo la cantidad no la inventes), "
         + "canciones (para poner: bloque de 8 canciones reales y conocidas del estilo pedido, cada una como \"Titulo - Artista\", variadas y sin repetir las anteriores; "

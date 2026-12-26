@@ -118,6 +118,19 @@ public final class Pantalla extends Piezas {
         en.addView(texto("Di “Alexa, ¿dónde estás?” y contesta a todo volumen. También puedes hacer sonar tu otro teléfono, ver dónde quedó o marcarlo como robado.", 16, SUAVE));
         en.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Encontrar.class)); } }), alto());
 
+        LinearLayout bu = tarjeta(l, "Buscador");
+        bu.addView(texto("Busca, lee y te resume. Di: “busca en internet…”, “investiga a fondo…” o “busca tacos cerca”. Lo que buscas viaja a Google o a Tavily para poder contestarte; tu ubicación exacta solo va a Google Maps cuando pides lugares.", 16, SUAVE));
+        bu.addView(boton("Abrir el buscador", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Buscador.class)); } }), alto());
+        bu.addView(boton("Poner la barra en mi pantalla de inicio", new Runnable() { @Override public void run() {
+            android.appwidget.AppWidgetManager w = android.appwidget.AppWidgetManager.getInstance(Pantalla.this);
+            if (!w.isRequestPinAppWidgetSupported() || !w.requestPinAppWidget(new android.content.ComponentName(Pantalla.this, Barra.class), null, null)) aviso("Déjale el dedo a tu pantalla de inicio, toca Widgets y elige Alexia");
+        } }), alto());
+        bu.addView(texto("Solo si te digo que se acabaron las búsquedas gratis: saca una llave gratis de Tavily, sin tarjeta, y pégala aquí.", 16, SUAVE));
+        final EditText tv = campo(Datos.p(this).getString("tavily", "").isEmpty() ? "Llave de Tavily (opcional)" : "Llave guardada. Pega otra para cambiarla");
+        tv.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        bu.addView(tv);
+        bu.addView(boton("Guardar llave", new Runnable() { @Override public void run() { String x = tv.getText().toString().trim(); Datos.p(Pantalla.this).edit().putString("tavily", x).apply(); tv.setText(""); aviso(x.isEmpty() ? "Sin llave: uso el modo gratis" : "Llave guardada"); } }), alto());
+        bu.addView(boton("Conseguir la llave", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.tavily.com"))); } }), alto());
         LinearLayout avs = tarjeta(l, "Alarmas y recordatorios");
         avs.addView(texto("Di: “pon la alarma a las 7” o “recuérdame a las 5 pasar por el paquete”.", 16, SUAVE));
         avs.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Citas.class)); } }), alto());

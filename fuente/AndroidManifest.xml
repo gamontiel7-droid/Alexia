@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="40" android:versionName="2.29">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="41" android:versionName="2.30">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -78,6 +78,11 @@
         <service android:name=".Despertar" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <receiver android:name=".Timbre" android:exported="true">
             <intent-filter><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
+        </receiver>
+        <activity android:name=".Buscador" android:exported="false" android:label="Buscador" android:launchMode="singleTask" android:taskAffinity="com.axel.alexia.buscador" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density"/>
+        <receiver android:name=".Barra" android:exported="true" android:label="Alexia">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/barra"/>
         </receiver>
         <activity android:name=".Citas" android:exported="false" android:label="Alarmas y recordatorios" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <activity android:name=".Sonando" android:exported="false" android:label="Alarma" android:launchMode="singleInstance" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>

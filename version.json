@@ -1,7 +1,7 @@
 {
- "codigo": 40,
- "nombre": "2.29",
- "archivo": "Alexia-2.29.apk",
- "sha256": "06967332997c46603f8e0a259c90e41aac91b22fbee90b9054330a7252d6b01e",
- "cambios": "Música según el momento, listas que se van juntando y actualización automática"
+ "codigo": 41,
+ "nombre": "2.30",
+ "archivo": "Alexia-2.30.apk",
+ "sha256": "b7d70c28a2de019ecd305626ede2fbe2859f3673d489cda290d41d67a996ee5e",
+ "cambios": "Buscador que investiga y te avisa, lugares cercanos con Waze y barra para la pantalla de inicio"
 }

@@ -1,0 +1,265 @@
+package com.axel.alexia;
+
+import android.Manifest;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.List;
+
+/** El buscador de Alexia: respuesta resumida, resultados de Google y lugares cercanos con su boton para ir en Waze. */
+public final class Buscador extends Piezas {
+    static final int RESPUESTA = 0, GOOGLE = 1, LUGARES = 2;
+    static volatile Buscador actual;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private EditText campo;
+    private LinearLayout hoja, pie;
+    private ScrollView rollo;
+    private FrameLayout marco;
+    private WebView web;
+    private final Button[] modos = new Button[3];
+    private Button ir;
+    private int modo = RESPUESTA;
+    private String que = "", enWeb = "", esperando = "";
+    private long mostrado = 0;
+    private Lugar lugar;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        actual = this;
+        final LinearLayout l = columna();
+        l.setBackgroundColor(FONDO);
+        l.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { l.setPadding(dp(10), dp(8) + i.getSystemWindowInsetTop(), dp(10), i.getSystemWindowInsetBottom() + dp(6)); return i; } });
+        setContentView(l);
+        LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        campo = campo("Pregúntame lo que sea");
+        campo.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        campo.setOnEditorActionListener(new TextView.OnEditorActionListener() { @Override public boolean onEditorAction(TextView v, int a, KeyEvent e) { if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true; escrito(); return true; } });
+        f.addView(campo, new LinearLayout.LayoutParams(0, -2, 1));
+        f.addView(chico("🎤", "Preguntar hablando", new Runnable() { @Override public void run() { hablar(); } }));
+        f.addView(chico("🔍", "Buscar", new Runnable() { @Override public void run() { escrito(); } }));
+        l.addView(f);
+        LinearLayout m = new LinearLayout(this);
+        String[] n = {"Respuesta", "Google", "Lugares"};
+        for (int i = 0; i < 3; i++) { final int k = i; modos[i] = boton(n[i], new Runnable() { @Override public void run() { ver(k); } }); modos[i].setTextSize(16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(50), 1); p.setMargins(dp(3), dp(6), dp(3), dp(6)); m.addView(modos[i], p); }
+        l.addView(m);
+        marco = new FrameLayout(this);
+        rollo = new ScrollView(this);
+        hoja = columna();
+        hoja.setPadding(dp(4), 0, dp(4), dp(20));
+        rollo.addView(hoja);
+        marco.addView(rollo);
+        l.addView(marco, new LinearLayout.LayoutParams(-1, 0, 1));
+        pie = columna();
+        ir = boton("", new Runnable() { @Override public void run() { if (lugar != null) waze(lugar); } });
+        ir.setTextSize(21); ir.setTypeface(Typeface.DEFAULT_BOLD); ir.setMaxLines(2);
+        GradientDrawable g = new GradientDrawable(); g.setColor(0xFF1B8A4B); g.setCornerRadius(dp(16)); ir.setBackground(g);
+        LinearLayout.LayoutParams pi = new LinearLayout.LayoutParams(-1, dp(66)); pi.topMargin = dp(8);
+        pie.addView(ir, pi);
+        LinearLayout d = new LinearLayout(this);
+        Button co = boton("Comentarios y fotos", new Runnable() { @Override public void run() { if (web != null && web.getUrl() != null) afuera(web.getUrl()); } }), in = boton("Investígalo", new Runnable() { @Override public void run() { if (lugar != null) investigar("Opiniones, precios aproximados, horario y qué recomiendan de " + lugar.nombre + " en la Ciudad de México y alrededores", true); } });
+        for (Button x : new Button[]{co, in}) { x.setTextSize(16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1); p.setMargins(dp(2), dp(6), dp(2), 0); d.addView(x, p); }
+        pie.addView(d);
+        pie.setVisibility(View.GONE);
+        l.addView(pie);
+        pintar(null);
+        entrar(getIntent());
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); entrar(i); }
+    private Button chico(String s, String d, Runnable r) { Button b = boton(s, r); b.setContentDescription(d); b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(0, 0, 0, 0); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(54), dp(54)); p.leftMargin = dp(6); b.setLayoutParams(p); return b; }
+
+    private void entrar(Intent i) {
+        if (i == null) return;
+        String lug = i.getStringExtra("lugares"), pagina = i.getStringExtra("pagina"), q = i.getStringExtra("q");
+        long id = i.getLongExtra("id", 0);
+        boolean mic = i.getBooleanExtra("mic", false), teclado = i.getBooleanExtra("teclado", false);
+        i.removeExtra("mic"); i.removeExtra("teclado");
+        if (lug != null) { poner(lug); ver(LUGARES); }
+        else if (pagina != null) { poner(q == null ? "" : q); modo = GOOGLE; enWeb = pagina; abrir(pagina, false); pintarModo(); }
+        else if (id != 0) { for (Investigador.Hallazgo x : Investigador.todos(this)) if (x.id == id) { poner(x.pregunta); mostrado = id; modo = RESPUESTA; pintarModo(); pintar(x); } }
+        else if (q != null) { poner(q); modo = RESPUESTA; pintarModo(); esperando = q; pintar(null); }
+        if (mic) h.postDelayed(new Runnable() { @Override public void run() { hablar(); } }, 350);
+        else if (teclado) h.postDelayed(new Runnable() { @Override public void run() { campo.requestFocus(); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(campo, 0); } }, 350);
+    }
+    private void poner(String s) { que = s; campo.setText(s); campo.setSelection(campo.length()); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(campo.getWindowToken(), 0); campo.clearFocus(); }
+
+    private void escrito() {
+        String t = campo.getText().toString().trim();
+        if (t.isEmpty()) return;
+        Pedido p = Pedido.de(t);
+        if (p != null && p.tipo.equals(Pedido.LUGARES)) { poner(p.que); ver(LUGARES); return; }
+        if (p != null && p.tipo.equals(Pedido.MARCA)) { poner(t); marca(p.que); return; }
+        poner(p == null || p.que.isEmpty() ? t : p.que);
+        if (modo == RESPUESTA) investigar(que, p != null && p.tipo.equals(Pedido.HONDO)); else ver(modo);
+    }
+    /** Escribe: contesta con letras, sin voz. */
+    private void investigar(String q, final boolean hondo) {
+        poner(q);
+        modo = RESPUESTA; pintarModo();
+        esperando = q;
+        Investigador.hacer(this, q, hondo, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() { if (hondo && (actual == null || !visible)) Voz.avisarHallazgo(getApplicationContext(), x); } }); } });
+        pintar(null);
+    }
+    private void marca(String m) {
+        ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("marca", m));
+        aviso("Copié “" + m + "”. Pégalo en el buscador del IMPI.");
+        modo = GOOGLE; enWeb = MARCIA; abrir(MARCIA, false); pintarModo();
+    }
+    static final String MARCIA = "https://marcia.impi.gob.mx/marcas/search/quick";
+
+    /** Con voz: la misma Alexia oye y contesta hablando. */
+    private void hablar() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 5); return; }
+        final Voz v = Voz.actual;
+        if (v == null) {
+            try { Voz.encender(this); } catch (RuntimeException e) { aviso("Abre a Alexia para encenderla"); return; }
+            h.postDelayed(new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.preguntar(); else aviso("Alexia no encendió. Ábrela una vez."); } }, 1800);
+        } else if (v.fingida) aviso("Alexia está desactivada. Actívala primero."); else v.preguntar();
+    }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 5 && r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) hablar(); }
+
+    // ---------- Pantallas ----------
+    private void pintarModo() {
+        for (int i = 0; i < 3; i++) { GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(14)); g.setColor(i == modo ? 0xFF1673A8 : 0xFF2A3B5C); modos[i].setBackground(g); }
+        rollo.setVisibility(modo == RESPUESTA ? View.VISIBLE : View.GONE);
+        if (web != null) web.setVisibility(modo == RESPUESTA ? View.GONE : View.VISIBLE);
+        if (modo != LUGARES) { lugar = null; pie.setVisibility(View.GONE); }
+    }
+    private void ver(int m) {
+        String t = campo.getText().toString().trim();
+        if (!t.isEmpty()) que = t;
+        modo = m;
+        pintarModo();
+        if (que.isEmpty()) { if (m != RESPUESTA) aviso("Primero escribe o di qué buscas"); modo = RESPUESTA; pintarModo(); return; }
+        if (m == RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; if (esperando.isEmpty() && (u == null || !u.pregunta.equals(que))) investigar(que, false); return; }
+        String[] p = Datos.p(this).getString("ult_lugar", "").split(",");
+        String u = m == GOOGLE ? Lugar.google(que) : Lugar.cerca(que, p.length == 4 ? p[0] + "," + p[1] : "");
+        if (u.equals(enWeb) && web != null) return;
+        enWeb = u;
+        abrir(u, m == LUGARES);
+        if (m == LUGARES && p.length != 4) aviso("Sin permiso de ubicación, Google busca en tu zona aproximada");
+    }
+
+    private void abrir(String u, boolean mapa) {
+        if (web == null) {
+            try { web = new WebView(this); } catch (RuntimeException e) { afuera(u); return; }
+            WebSettings s = web.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setAllowFileAccess(false);
+            s.setAllowContentAccess(false);
+            s.setGeolocationEnabled(false);
+            s.setUseWideViewPort(true);
+            s.setLoadWithOverviewMode(true);
+            s.setBuiltInZoomControls(true);
+            s.setDisplayZoomControls(false);
+            web.setWebViewClient(new WebViewClient() {
+                // Solo paginas: ninguna puede abrir otra app por su cuenta.
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String x = String.valueOf(r.getUrl().getScheme()); return !x.equals("https") && !x.equals("http"); }
+                @Override public void doUpdateVisitedHistory(WebView v, String x, boolean r) { revisar(x); }
+                @Override public void onPageFinished(WebView v, String x) { if (modo == LUGARES) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=424'})()", null); revisar(x); }
+            });
+            marco.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        }
+        String base = WebSettings.getDefaultUserAgent(this).replace("; wv", "").replaceAll("Version/\\S+ ", "");
+        // La pagina de mapas para celular insiste en abrir su app; la de computadora trae la lista completa y cabe bien.
+        web.getSettings().setUserAgentString(mapa ? base.replaceAll("\\(Linux; Android[^)]*\\)", "(X11; Linux x86_64)").replace(" Mobile", "") : base);
+        web.loadUrl(u);
+    }
+    private void revisar(String u) {
+        Lugar l = modo == LUGARES ? Lugar.de(u) : null;
+        if (l == null ? lugar == null : lugar != null && l.punto.equals(lugar.punto) && l.nombre.equals(lugar.nombre)) return;
+        lugar = l;
+        pie.setVisibility(l == null ? View.GONE : View.VISIBLE);
+        if (l != null) ir.setText("Ir a " + l.nombre);
+    }
+    private void waze(Lugar l) {
+        Uri u = Uri.parse("https://waze.com/ul?ll=" + l.punto.replace(",", "%2C") + "&navigate=yes");
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u).setPackage("com.waze").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { ir(new Intent(Intent.ACTION_VIEW, u)); }
+    }
+    private void afuera(String u) { if (u.matches("https?://.+")) ir(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); }
+
+    private void pintar(final Investigador.Hallazgo x) {
+        hoja.removeAllViews();
+        alInicio = x == null && esperando.isEmpty();
+        rollo.scrollTo(0, 0);
+        if (x == null && !esperando.isEmpty()) {
+            hoja.addView(texto("Buscando y leyendo…", 24, TEXTO));
+            hoja.addView(texto("“" + esperando + "”\n\nPuedes salir o hacer otra cosa: sigo trabajando.", 18, SUAVE));
+            return;
+        }
+        if (x == null) {
+            hoja.addView(texto("¿Qué busco?", 26, TEXTO));
+            hoja.addView(texto("Escribe o toca el micrófono. Por voz también puedes decir:\n• “Alexa, busca en internet…”\n• “Alexa, investiga a fondo…” y te aviso al terminar\n• “Alexa, busca tacos cerca”", 17, SUAVE));
+            final AppWidgetManager w = AppWidgetManager.getInstance(this);
+            if (w.getAppWidgetIds(new ComponentName(this, Barra.class)).length == 0) hoja.addView(boton("Poner la barra en mi pantalla de inicio", new Runnable() { @Override public void run() { barra(); } }), alto());
+            List<Investigador.Hallazgo> l = Investigador.todos(this);
+            if (!l.isEmpty()) { TextView t = texto("Lo último que busqué", 20, TEXTO); t.setPadding(0, dp(22), 0, 0); hoja.addView(t); }
+            for (final Investigador.Hallazgo y : l) { Button b = boton((y.hondo ? "🔎 " : "") + y.pregunta, new Runnable() { @Override public void run() { poner(y.pregunta); mostrado = y.id; pintar(y); } }); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); b.setPadding(dp(16), dp(8), dp(16), dp(8)); hoja.addView(b, alto()); }
+            if (!l.isEmpty()) hoja.addView(boton("Borrar el historial", new Runnable() { @Override public void run() { Investigador.olvidar(Buscador.this); pintar(null); } }), alto());
+            return;
+        }
+        if (!x.error.isEmpty()) { hoja.addView(texto(x.error, 20, AMBAR)); hoja.addView(boton("Intentar otra vez", new Runnable() { @Override public void run() { investigar(x.pregunta, x.hondo); } }), alto()); hoja.addView(boton("Verlo en Google", new Runnable() { @Override public void run() { poner(x.pregunta); ver(GOOGLE); } }), alto()); return; }
+        TextView a = texto(x.breve, 21, TEXTO); a.setTextIsSelectable(true); a.setLineSpacing(0, 1.12f); hoja.addView(a);
+        if (!x.largo.isEmpty()) { TextView d = texto(x.largo, 18, SUAVE); d.setTextIsSelectable(true); d.setLineSpacing(0, 1.15f); d.setPadding(0, dp(14), 0, dp(8)); hoja.addView(d); }
+        hoja.addView(boton("Leer en voz alta", new Runnable() { @Override public void run() { if (Voz.actual != null && !Voz.actual.fingida) Voz.actual.leer(x.breve); else aviso("Primero enciende a Alexia"); } }), alto());
+        if (!x.hondo) hoja.addView(boton("Investigar a fondo", new Runnable() { @Override public void run() { investigar(x.pregunta, true); } }), alto());
+        hoja.addView(boton("Compartir", new Runnable() { @Override public void run() { StringBuilder s = new StringBuilder(x.breve).append("\n\n").append(x.largo).append("\n"); for (String[] f : x.fuentes) s.append("\n").append(f[0]).append(": ").append(f[1]); ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.toString()), "Compartir")); } }), alto());
+        if (!x.fuentes.isEmpty()) { TextView t = texto("De dónde salió", 19, TEXTO); t.setPadding(0, dp(20), 0, 0); hoja.addView(t); }
+        for (final String[] f : x.fuentes) { Button b = boton(f[0], new Runnable() { @Override public void run() { afuera(f[1]); } }); b.setTextSize(16); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); b.setPadding(dp(16), dp(6), dp(16), dp(6)); hoja.addView(b, alto()); }
+        if (!x.sugerencias.isEmpty()) try { // Google pide mostrar sus busquedas sugeridas junto a la respuesta
+            WebView s = new WebView(this);
+            s.setBackgroundColor(0);
+            s.setWebViewClient(new WebViewClient() { @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { afuera(r.getUrl().toString()); return true; } });
+            s.loadDataWithBaseURL(null, x.sugerencias, "text/html", "utf-8", null);
+            hoja.addView(s, new LinearLayout.LayoutParams(-1, dp(70)));
+        } catch (RuntimeException e) { /* sin sugerencias */ }
+        hoja.addView(texto("Puede haber errores: en trámites, dinero o salud, confirma en la fuente oficial.", 14, SUAVE));
+    }
+    void barra() {
+        AppWidgetManager w = AppWidgetManager.getInstance(this);
+        if (!w.isRequestPinAppWidgetSupported() || !w.requestPinAppWidget(new ComponentName(this, Barra.class), null, null)) aviso("Déjale el dedo a tu pantalla de inicio, toca Widgets y elige Alexia");
+    }
+
+    private boolean visible, alInicio;
+    private final Runnable vida = new Runnable() { @Override public void run() {
+        Investigador.Hallazgo u = Investigador.ultimo;
+        String t = Investigador.trabajando;
+        if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); } }
+        else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); }
+        if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ORDENAR, null); }
+        h.postDelayed(this, 700);
+    } };
+    @Override protected void onResume() { super.onResume(); visible = true; if (web != null) web.onResume(); h.removeCallbacks(vida); h.post(vida); }
+    @Override protected void onPause() { super.onPause(); visible = false; if (web != null) web.onPause(); h.removeCallbacks(vida); }
+    @Override protected void onDestroy() { if (actual == this) actual = null; h.removeCallbacksAndMessages(null); if (web != null) { marco.removeView(web); web.destroy(); web = null; } super.onDestroy(); }
+    @Override public void onBackPressed() {
+        if (modo != RESPUESTA && web != null && web.canGoBack()) { web.goBack(); return; }
+        if (!alInicio || modo != RESPUESTA) { Investigador.Hallazgo u = Investigador.ultimo; mostrado = u == null ? 0 : u.id; esperando = ""; que = ""; enWeb = ""; campo.setText(""); modo = RESPUESTA; pintarModo(); if (web != null) web.clearHistory(); pintar(null); return; }
+        super.onBackPressed();
+    }
+}

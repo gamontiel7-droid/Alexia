@@ -886,6 +886,11 @@ public final class Voz extends Service implements Control.Dueno {
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
         if (cita(texto, o)) return;
         if (deListas(texto)) return;
+        boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < 25000;
+        preguntaHora = 0;
+        Pedido pe = Pedido.de(texto);
+        if (pe != null) { atender(pe, texto); return; }
+        if (paraBuscar && o.tipo.equals(Comandos.CHARLA)) { buscarWeb(texto); return; }
         if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
         String t = o.tipo;
@@ -1223,7 +1228,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -1252,6 +1257,9 @@ public final class Voz extends Service implements Control.Dueno {
                     decir("No lo guardé. Dime: anota gasto, la cantidad y en qué fue.", null, false); return;
                 }
                 if (Anotar.presume(r.decir) && Anotar.suena(texto)) { decir("Todavía no lo guardo. Dime: anota gasto, o anota ingreso, la cantidad y en qué fue.", null, true); return; }
+                if (r.accion.equals("buscar")) { buscarWeb(r.valor.isEmpty() ? texto : r.valor); return; }
+                if (r.accion.equals("investigar")) { investigar(r.valor.isEmpty() ? texto : r.valor); return; }
+                if (r.accion.equals("lugares") && !r.valor.isEmpty()) { verLugares(r.valor); return; }
                 Runnable a = null;
                 if (r.accion.equals("poner") && (!r.valor.isEmpty() || !r.canciones.isEmpty())) a = ponerBloque(r.canciones, r.valor.isEmpty() ? r.canciones.get(0) : r.valor);
                 else if (r.accion.equals("siguiente")) a = tecla(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -1263,6 +1271,98 @@ public final class Voz extends Service implements Control.Dueno {
                 decir(r.decir, a, !r.decir.isEmpty() && (r.esperar && a == null || seguir && platica > 0));
             } });
         } });
+    }
+
+    // ---------- Buscar en internet, platicarlo y avisar ----------
+    private long preguntaHora = 0;
+    private volatile boolean buscando;
+    private volatile int hondos = 0;
+    boolean buscando() { return buscando; }
+    /** El microfono del buscador o de la barra: lo que diga se busca, si no es otra orden. */
+    void preguntar() { preguntaHora = SystemClock.elapsedRealtime(); activar(); }
+
+    private void atender(Pedido p, String texto) {
+        if (p.tipo.equals(Pedido.LUGARES)) verLugares(p.que);
+        else if (p.tipo.equals(Pedido.HONDO)) investigar(p.que);
+        else if (p.tipo.equals(Pedido.WEB)) buscarWeb(p.que);
+        else if (p.tipo.equals(Pedido.LEER)) {
+            List<Investigador.Hallazgo> l = Investigador.todos(this);
+            if (l.isEmpty()) { decir(hondos > 0 ? "Todavía sigo investigando." : "Todavía no he buscado nada.", null, false); return; }
+            contar(l.get(0), "Sobre " + l.get(0).pregunta + ": ");
+        } else {
+            final String m = p.que;
+            decir("Te abro el buscador oficial del IMPI y copié el nombre. Pégalo y toca buscar. Aunque no salga una igual, el IMPI puede negarla si hay una parecida.", new Runnable() { @Override public void run() {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("marca", m));
+                lanzar(new Intent(Voz.this, Buscador.class).putExtra("pagina", Buscador.MARCIA).putExtra("q", "marca " + m), "el buscador");
+            } }, false);
+        }
+    }
+    private void verLugares(final String q) { decir("Va, " + q + " cerca de ti, primero los mejor calificados.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("lugares", q), "el buscador"); } }, false); }
+
+    private void relleno(final String t, final int mio, long ms) {
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (mudo || mio != turno || estado != PENSANDO || !ttsListo) return;
+            Dalevoz dv = Datos.p(Voz.this).getString("voz_id", "").isEmpty() ? null : dalevoz();
+            File g = dv == null ? null : dv.guardado(t, Datos.p(Voz.this).getString("voz_id", ""));
+            if (g != null) sonar(g, "", -1);
+            else if (dv == null) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak(t, TextToSpeech.QUEUE_FLUSH, conSesion(), "relleno"); }
+        } }, ms);
+    }
+    /** Una pregunta de datos reales: busca, y contesta platicando. */
+    private void buscarWeb(final String q) {
+        if (!conGemini()) { decir("Para buscar, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+        estado = PENSANDO;
+        final int mio = ++turno;
+        arrancarOido();
+        buscando = true;
+        final boolean seguia = platica > 0;
+        relleno(seguia ? "A ver, déjame checarlo" : "Déjame buscarlo", mio, 150);
+        relleno("Ya casi, estoy leyendo", mio, 9000);
+        Investigador.hacer(this, q, false, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() {
+            buscando = false;
+            if (cerrado) return;
+            if (mio != turno) { if (x.error.isEmpty()) { gemini.sabe(x.pregunta, x.breve, x.largo); avisarHallazgo(Voz.this, x); } return; } // ya andaba en otra cosa: se lo deja de aviso
+            if (!x.error.isEmpty()) { decir(x.error, null, platica > 0); return; }
+            contar(x, "");
+        } }); } });
+    }
+    private void contar(Investigador.Hallazgo x, String antes) {
+        gemini.sabe(x.pregunta, x.breve, x.largo);
+        if (platica == 2) seguirVivo = true;
+        else if (!mudo && Datos.p(this).getBoolean("seguir_platica", true)) platica = 1;
+        decir(antes + x.breve + (mudo && !x.largo.isEmpty() ? "\n\n" + x.largo : ""), null, platica > 0);
+    }
+    /** Un trabajo mas largo: sigue por su cuenta y avisa al terminar. */
+    private void investigar(final String q) {
+        if (!conGemini()) { decir("Para investigar, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+        if (hondos >= 2) { decir("Ya estoy con dos investigaciones. Déjame acabar una.", null, platica > 0); return; }
+        hondos++;
+        decir(platica > 0 ? "Va, me pongo a investigarlo mientras seguimos platicando. Te aviso cuando lo tenga." : "Va, me pongo a investigarlo. Haz tus cosas y te aviso cuando acabe.", null, platica > 0);
+        Investigador.hacer(this, q, true, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() {
+            hondos--;
+            if (x.error.isEmpty()) gemini.sabe(x.pregunta, x.breve, x.largo);
+            avisarHallazgo(Voz.this, x);
+            if (!cerrado) entregar(x, SystemClock.elapsedRealtime());
+        } }); } });
+    }
+    /** Lo dice cuando no estorbe: en la platica cuenta el resumen; si no, solo avisa que ya esta. */
+    private void entregar(final Investigador.Hallazgo x, final long desde) {
+        if (cerrado || SystemClock.elapsedRealtime() - desde > 90000) return; // queda la notificacion
+        boolean quieta = estado == ESPERA || platica == 2 && estado == OYENDO && dicho.isEmpty();
+        if (!quieta || mudo || fingida || pausada() || tel.llamada() != 0 || Interprete.trabajando() || Despertar.actual != null || grabando || aux.activa() || aux.pidiendo()) { h.postDelayed(new Runnable() { @Override public void run() { entregar(x, desde); } }, 1500); return; }
+        if (platica == 2) {
+            if (rec != null) rec.cancel();
+            seguirVivo = true;
+            decir(x.error.isEmpty() ? "Oye, ya tengo lo que investigué. " + x.breve : "Oye, no pude terminar la investigación. " + x.error, null, true);
+        } else decir(x.error.isEmpty() ? "Axel, ya terminé de investigar. Dime: léeme el resultado." : "Axel, no pude terminar la investigación.", null, false);
+    }
+    static void avisarHallazgo(Context c, Investigador.Hallazgo x) {
+        android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new android.app.NotificationChannel("aviso", "Avisos", android.app.NotificationManager.IMPORTANCE_HIGH));
+        String t = x.error.isEmpty() ? x.breve : x.error;
+        int n = (int) (x.id % 100000) + 1000;
+        nm.notify(n, new Notification.Builder(c, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle((x.error.isEmpty() ? "Ya está: " : "No pude: ") + x.pregunta).setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, n, new Intent(c, Buscador.class).putExtra(x.error.isEmpty() ? "id" : "nada", x.id), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
     }
 
     private Runnable tecla(final int k) {

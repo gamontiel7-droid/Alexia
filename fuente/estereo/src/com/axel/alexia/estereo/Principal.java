@@ -239,7 +239,7 @@ public final class Principal extends Activity {
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
         super.onRequestPermissionsResult(c, p, r);
         Enlazado e = Enlazado.actual;
-        if (c == 4 && e != null) { e.medirKm(); if (!e.conGps()) e.aviso = "Sin ese permiso no puedo medir los kilómetros"; return; }
+        if (c == 4 && e != null) { e.medir(); if (!e.conGps()) e.aviso = "Sin ese permiso no puedo medir la velocidad"; return; }
         if (c != 3 || e == null) return;
         if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) e.orden("hablar"); else e.aviso = "Sin el micrófono no puedo escucharte";
     }

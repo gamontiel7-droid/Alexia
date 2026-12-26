@@ -1,0 +1,2 @@
+package com.axel.alexia.estereo;
+public class PruebaVelocidad { public static void main(String[] a){ String[] r={Enlazado.kmh(-1,0),Enlazado.kmh(0,100),Enlazado.kmh(.5f,100),Enlazado.kmh(11.111f,100),Enlazado.kmh(27.78f,900),Enlazado.kmh(20,5000)}, b={"– km/h","0 km/h","0 km/h","40 km/h","100 km/h","– km/h"}; int m=0; for(int i=0;i<r.length;i++) if(!r[i].equals(b[i])){m++;System.out.println("MAL "+r[i]);} System.out.println((r.length-m)+" de "+r.length+" velocidades bien"); } }

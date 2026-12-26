@@ -1,7 +1,7 @@
 {
- "codigo": 36,
- "nombre": "2.25",
- "archivo": "Alexia-2.25.apk",
- "sha256": "7336dd34939e07ee8a8622a82315bf09558741d978721f83bb2f57c3881942ff",
- "cambios": "Estéreo: reloj y kilómetros más grandes, se mueven con el dedo y tienen botones de tamaño. Teléfono: la actualización siempre baja la más nueva"
+ "codigo": 37,
+ "nombre": "2.26",
+ "archivo": "Alexia-2.26.apk",
+ "sha256": "dfcf36cef6d3db1b51e41db2418f19f14b7706e094ada879aac2fa19f962fd33",
+ "cambios": "Estéreo: velocímetro en lugar de kilómetros. Teléfono: si falla la actualización, reintenta y dice la causa"
 }

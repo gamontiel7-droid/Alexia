@@ -1,7 +1,7 @@
 {
- "codigo": 18,
- "nombre": "3.5",
- "archivo": "Estereo-3.5.apk",
- "sha256": "b2d97c85482a594b60c2d78f85f848ce5767162921d2dc5c4803fb66afe8436e",
- "cambios": "Estéreo: reloj y kilómetros más grandes, se mueven con el dedo y tienen botones de tamaño. Teléfono: la actualización siempre baja la más nueva"
+ "codigo": 19,
+ "nombre": "3.6",
+ "archivo": "Estereo-3.6.apk",
+ "sha256": "6b5df79c39c46e4f90d88f9458cef0b94f5f931b821807a5bc8075a1598333c6",
+ "cambios": "Estéreo: velocímetro en lugar de kilómetros. Teléfono: si falla la actualización, reintenta y dice la causa"
 }

@@ -36,7 +36,7 @@ final class Corta {
         this.c = c; this.e = e; this.f = f; this.W = W; this.H = H;
         u = medida(W, H, lado == null);
         orbe = new Orbe(c, true);
-        boolean extra = lado == null; // dividida: con hora arriba del circulo y kilometros abajo
+        boolean extra = lado == null; // dividida: con hora arriba del circulo y velocidad abajo
         float r = radio(W, H, extra), y0 = extra ? 122 * u : 62 * u, y1 = H - (extra ? 164 : 124) * u;
         orbe.lugar(W / 2f, (y0 + y1) / 2, r, u);
         orbe.setContentDescription("Hablar con Alexia");
@@ -54,9 +54,9 @@ final class Corta {
             en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
             remix = boton("Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
             en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
-            Numeros.Toque toque = new Numeros.Toque() { @Override public void es(Numeros n) { if (n == km && !e.conGps()) e.tocarKm(false); else medir(n); } };
-            hora = new Numeros(c, "hora", 62 * u, .5f, 90 * u / H, W, H, 50 * u, toque);
-            km = new Numeros(c, "km", 36 * u, .5f, 1 - 142 * u / H, W, H, 46 * u, toque);
+            Numeros.Toque toque = new Numeros.Toque() { @Override public void es(Numeros n) { if (n == km && !e.conGps()) e.permisoGps(); else medir(n); } };
+            hora = new Numeros(c, "hora", "00:00", 62 * u, .5f, 90 * u / H, W, H, 50 * u, toque);
+            km = new Numeros(c, "km", "188 km/h", 44 * u, .5f, 1 - 142 * u / H, W, H, 46 * u, toque);
             numeros = true;
         } else {
         en(f, b, 78 * u, 8 * u, W - 154 * u, 48 * u);
@@ -92,13 +92,12 @@ final class Corta {
         barra.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); barra.setBackground(g);
         boolean esKm = n == km;
-        float w = W - 20 * u, a = (w - 40 * u) / 3, b = (w - (esKm ? 40 : 30) * u) / (esKm ? 3 : 2);
-        TextView t = new TextView(c); t.setText(esKm ? "Kilómetros: arrástralos para moverlos" : "Reloj: arrástralo para moverlo"); t.setTextColor(TEXTO); t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * u); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
+        float w = W - 20 * u, b = (w - 30 * u) / 2;
+        TextView t = new TextView(c); t.setText(esKm ? "Velocidad: arrástrala para moverla" : "Reloj: arrástralo para moverlo"); t.setTextColor(TEXTO); t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * u); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
         en(barra, t, 0, 4 * u, w, 30 * u);
         en(barra, tecla("\u2212", 40, n, .87f), 10 * u, 38 * u, (w - 30 * u) / 2, 62 * u);
         en(barra, tecla("+", 40, n, 1.15f), 20 * u + (w - 30 * u) / 2, 38 * u, (w - 30 * u) / 2, 62 * u);
         en(barra, boton("Como estaba", new Runnable() { @Override public void run() { n.normal(); espera(); } }), 10 * u, 108 * u, b, 46 * u);
-        if (esKm) en(barra, boton("Poner en 0", new Runnable() { @Override public void run() { e.tocarKm(true); espera(); } }), 20 * u + b, 108 * u, b, 46 * u);
         en(barra, boton("Listo", new Runnable() { @Override public void run() { quitarBarra(); } }), w - 10 * u - b, 108 * u, b, 46 * u);
         // Del lado contrario, para ver como va quedando.
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) n.getLayoutParams();
@@ -118,7 +117,7 @@ final class Corta {
     void vuelta() {
         pausa.musica(e.sonando());
         if (hora != null) {
-            String t = Principal.hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(c)), k = e.kilometros();
+            String t = Principal.hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(c)), k = e.velocidad();
             hora.poner(t); km.poner(k);
             if (barra != null && android.os.SystemClock.elapsedRealtime() > barraHasta) quitarBarra();
         }

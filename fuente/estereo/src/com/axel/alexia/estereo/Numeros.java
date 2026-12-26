@@ -14,7 +14,7 @@ import android.widget.TextView;
 final class Numeros extends TextView {
     static final float MENOR = .6f, MAYOR = 3.5f;
     interface Toque { void es(Numeros n); }
-    final String k;
+    final String k, muestra;
     private final SharedPreferences d;
     private final float base, px, py;
     private final int W, H;
@@ -22,10 +22,10 @@ final class Numeros extends TextView {
     private float ax, ay, ox, oy;
     private boolean movio;
 
-    /** k: con que nombre se guarda. base: tamaño normal en pixeles. px, py: centro normal, como parte de la pantalla. */
-    Numeros(Context c, String k, float base, float px, float py, int W, int H, float minimo, final Toque toque) {
+    /** k: con que nombre se guarda. muestra: el texto mas ancho, para que el tamaño no brinque al cambiar el numero. base: tamaño normal en pixeles. px, py: centro normal, como parte de la pantalla. */
+    Numeros(Context c, String k, String muestra, float base, float px, float py, int W, int H, float minimo, final Toque toque) {
         super(c);
-        this.k = k; this.base = base; this.px = px; this.py = py; this.W = W; this.H = H; this.minimo = minimo;
+        this.k = k; this.muestra = muestra; this.base = base; this.px = px; this.py = py; this.W = W; this.H = H; this.minimo = minimo;
         d = Enlazado.p(c);
         setTextColor(0xFFFFFFFF); setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL)); setGravity(Gravity.CENTER); setSingleLine(true); setIncludeFontPadding(false); setPadding(0, 0, 0, 0);
         setLayoutParams(new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.LEFT));
@@ -38,12 +38,16 @@ final class Numeros extends TextView {
     static float centro(float parte, float total, float lado) { return Math.max(lado / 2, Math.min(total - lado / 2, parte * total)); }
     float veces() { return d.getFloat(k + "_t", 1); }
 
-    void poner(String t) { if (!t.contentEquals(getText())) { setText(t); acomodar(); } }
+    void poner(String t) { if (!t.contentEquals(getText())) { setText(chica(t)); acomodar(); } }
+    /** "km/h" va mas chico que el numero. */
+    private static CharSequence chica(String t) { int i = t.indexOf(" km/h"); if (i < 0) return t; android.text.SpannableString s = new android.text.SpannableString(t); s.setSpan(new android.text.style.RelativeSizeSpan(CHICA), i, t.length(), 0); return s; }
+    private static final float CHICA = .45f;
+    private float ancho(String t) { int i = t.indexOf(" km/h"); return i < 0 ? getPaint().measureText(t) : getPaint().measureText(t, 0, i) + getPaint().measureText(t, i, t.length()) * CHICA; }
     void acomodar() {
         String t = getText().toString();
         if (t.isEmpty()) return;
         getPaint().setTextSize(100);
-        float uno = getPaint().measureText(t) / 100, s = medida(base, veces(), uno, W, H);
+        float uno = Math.max(ancho(t), ancho(muestra)) / 100, s = medida(base, veces(), uno, W, H);
         setTextSize(TypedValue.COMPLEX_UNIT_PX, s);
         setShadowLayer(Math.max(2, s * .13f), 0, 1, 0x99000000);
         FrameLayout.LayoutParams l = (FrameLayout.LayoutParams) getLayoutParams();

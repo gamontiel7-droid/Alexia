@@ -67,40 +67,37 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); medirKm(); }
+        if (actual == null) { actual = this; solo = new Solo(this, h); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
 
-    // ---------- Kilometros del dia ----------
-    private Kilometros km;
-    private String kmDia = "";
-    private double kmGuardado = 0;
+    // ---------- Velocidad ----------
+    private volatile float rapidez = -1;
+    private long rapidezHora = 0, pideVel = 0;
+    private boolean midiendo;
     private final android.location.LocationListener gps = new android.location.LocationListener() {
-        @Override public void onLocationChanged(android.location.Location l) {
-            diaNuevo();
-            if (l.hasAccuracy() && km.punto(l.getLatitude(), l.getLongitude(), l.getAccuracy(), l.hasSpeed() ? l.getSpeed() : -1, l.getElapsedRealtimeNanos() / 1000000) && km.metros - kmGuardado > 150) guardarKm();
-        }
+        @Override public void onLocationChanged(android.location.Location l) { if (l.hasSpeed()) { rapidez = l.getSpeed(); rapidezHora = android.os.SystemClock.elapsedRealtime(); } }
         @Override public void onStatusChanged(String p, int s, android.os.Bundle b) { }
         @Override public void onProviderEnabled(String p) { }
         @Override public void onProviderDisabled(String p) { }
     };
-    private boolean midiendo;
     boolean conGps() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
-    /** Solo cuenta la distancia aqui; los lugares no se guardan ni se mandan. */
-    void medirKm() {
-        if (km == null) { km = new Kilometros(); kmDia = p(this).getString("km_dia", ""); kmGuardado = km.metros = p(this).getFloat("km", 0); }
-        diaNuevo();
+    /** El GPS solo se usa mientras se ve la velocidad. No se guarda ni se manda nada. */
+    void medir() {
         if (midiendo || !conGps()) return;
-        try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 2000, 0, gps, Looper.getMainLooper()); midiendo = true; } catch (RuntimeException e) { /* sin GPS */ }
+        try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 500, 0, gps, Looper.getMainLooper()); midiendo = true; } catch (RuntimeException e) { /* sin GPS */ }
     }
-    private void diaNuevo() { String d = Kilometros.dia(java.util.Calendar.getInstance()); if (!d.equals(kmDia)) { kmDia = d; km.metros = 0; guardarKm(); } }
-    private void guardarKm() { kmGuardado = km.metros; p(this).edit().putFloat("km", (float) km.metros).putString("km_dia", kmDia).apply(); }
-    String kilometros() { return !conGps() ? "km: toca para activar" : Kilometros.texto(km == null ? 0 : km.metros); }
-    void tocarKm(boolean cero) {
-        if (!conGps()) { Principal q = Principal.esta; if (q != null) q.requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 4); return; }
-        medirKm();
-        if (cero) { km.metros = 0; guardarKm(); }
+    private void soltarGps() { if (!midiendo) return; midiendo = false; rapidez = -1; try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(gps); } catch (RuntimeException e) { /* no estaba */ } }
+    String velocidad() {
+        if (!conGps()) return "Velocidad: tocar";
+        long t = android.os.SystemClock.elapsedRealtime();
+        pideVel = t;
+        medir();
+        return kmh(rapidez, t - rapidezHora);
     }
+    /** metros por segundo a texto. Sin dato reciente no se inventa: sale una raya. */
+    static String kmh(float v, long hace) { return v < 0 || hace > 4000 ? "– km/h" : (v < .8f ? 0 : Math.round(v * 3.6f)) + " km/h"; }
+    void permisoGps() { Principal q = Principal.esta; if (q != null) q.requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 4); }
 
     // ---------- Tamaño de la pantalla dividida ----------
     /** El complemento Alexia Linea mueve la linea de en medio con un "dedo", porque Android no deja que una app la mueva. */
@@ -108,7 +105,7 @@ public final class Enlazado extends Service {
     boolean lineaLista() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return lineaPuesta() && s != null && s.contains("com.axel.alexia.linea/"); }
     void moverLinea(int x1, int x2, int y) { sendBroadcast(new Intent().setClassName("com.axel.alexia.linea", "com.axel.alexia.linea.Orden").putExtra("x1", x1).putExtra("x2", x2).putExtra("y", y)); }
 
-    @Override public void onDestroy() { try { ((android.location.LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(gps); } catch (RuntimeException e) { /* no estaba */ } if (km != null) guardarKm(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;
@@ -402,6 +399,7 @@ public final class Enlazado extends Service {
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         if (Principal.visible) bolaQuitada = false;
+        if (midiendo && android.os.SystemClock.elapsedRealtime() - pideVel > 10000) soltarGps();
         bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .8f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);

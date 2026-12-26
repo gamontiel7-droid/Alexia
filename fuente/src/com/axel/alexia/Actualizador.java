@@ -72,7 +72,8 @@ public final class Actualizador extends BroadcastReceiver {
         new Thread(new Runnable() { @Override public void run() {
             try {
                 leer(); // por si salio otra mas nueva desde que se busco
-                byte[] b = bajar(BASE + archivo, 30 << 20);
+                byte[] b = null;
+                for (int v = 1; b == null; v++) try { b = bajar(BASE + (v == 3 ? "Alexia.apk" : archivo), 30 << 20); } catch (IOException e) { if (v == 3) throw e; Thread.sleep(2000); }
                 StringBuilder s = new StringBuilder();
                 for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x & 255));
                 if (!s.toString().equalsIgnoreCase(huella)) { mensaje = "La descarga no llegó completa. Intenta en 5 minutos."; ocupado = false; return; }
@@ -91,7 +92,10 @@ public final class Actualizador extends BroadcastReceiver {
                     mensaje = "Lista. Toca Instalar cuando Android te pregunte.";
                     ses.commit(PendingIntent.getBroadcast(app, 9, new Intent(app, Actualizador.class), f).getIntentSender());
                 } finally { ses.close(); }
-            } catch (Exception e) { mensaje = "No pude descargarla. Revisa tu internet e intenta otra vez."; }
+            } catch (Exception e) {
+                long libre = app.getFilesDir().getUsableSpace() >> 20;
+                mensaje = libre < 200 ? "Le queda poco espacio a este teléfono (" + libre + " MB). Borra algo e intenta otra vez." : "No pude instalarla. Mándale foto a Claude: " + e.getClass().getSimpleName() + " " + (e.getMessage() == null ? "" : e.getMessage().length() > 90 ? e.getMessage().substring(0, 90) : e.getMessage());
+            }
             ocupado = false;
         } }).start();
     }

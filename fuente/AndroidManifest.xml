@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="55" android:versionName="2.44">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="56" android:versionName="2.45">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -32,6 +32,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -78,6 +79,8 @@
         <activity android:name=".Seguridad" android:exported="false" android:label="Seguridad" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <activity android:name=".Clave" android:exported="false" android:label="Alexia" android:launchMode="singleInstance" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <service android:name=".Voz" android:exported="false" android:foregroundServiceType="microphone|location|camera"/>
+        <service android:name=".Lente" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <activity android:name=".PideVer" android:exported="false" android:theme="@style/Invisible" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <service android:name=".Lector" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <activity android:name=".Notas" android:exported="false" android:label="Notas de voz" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <activity android:name=".Libros" android:exported="false" android:label="Audiolibros" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>

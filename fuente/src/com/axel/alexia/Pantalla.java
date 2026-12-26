@@ -328,6 +328,14 @@ public final class Pantalla extends Piezas {
 
         LinearLayout cm = tarjeta(l, "Cámara y traductor");
         cm.addView(texto("Di: “Alexa, graba”, “toma una foto”, “qué es esto” o “abre el traductor”.\nTus fotos y videos se guardan junto a los de tu cámara. Google Fotos los sube solo a tu nube si tiene encendida la copia de seguridad.", 16, SUAVE));
+        cm.addView(texto("Traductor de pantalla: di “Alexa, traduce la pantalla” o “léeme la pantalla”. Queda un botón flotante para traducir encima de cualquier app. La imagen se manda a Gemini de Google para traducirla: no lo uses con tu banco ni con datos privados.", 16, SUAVE));
+        cm.addView(boton("Abrir el traductor de pantalla", new Runnable() { @Override public void run() {
+            if (!Settings.canDrawOverlays(Pantalla.this)) { aviso("Primero da el permiso de mostrar sobre otras apps, arriba en Falta por activar"); return; }
+            moveTaskToBack(true);
+            Lente.pedir(Pantalla.this, Notita.TRADUCE, "español");
+        } }), alto());
+        cm.addView(texto("Contra el mareo: di “Alexa, me estoy mareando”. Salen puntitos en las orillas que se mueven como el auto. Es para quien va de pasajero, no para el que maneja. Para quitarlos: “quita los puntitos”.", 16, SUAVE));
+        cm.addView(boton("Poner o quitar los puntitos", new Runnable() { @Override public void run() { if (Mareo.actual != null) Mareo.quitar(); else if (!Mareo.poner(Pantalla.this)) aviso("Primero da el permiso de mostrar sobre otras apps"); } }), alto());
         cm.addView(boton("Revisar la copia en Google Fotos", new Runnable() { @Override public void run() { abrirApp("com.google.android.apps.photos", "Google Fotos"); } }), alto());
         cm.addView(texto("En Google Fotos toca tu foto, y ahí “Copia de seguridad”.", 16, SUAVE));
 

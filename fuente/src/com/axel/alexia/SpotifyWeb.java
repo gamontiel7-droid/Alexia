@@ -61,7 +61,7 @@ class SpotifyWeb {
     }
 
     private void pedirLlave(String forma) throws Exception {
-        JSONObject j = new JSONObject(llamar("POST", cuentas + "/api/token", forma, null));
+        JSONObject j = new JSONObject(firme("POST", cuentas + "/api/token", forma, null));
         a.guardar("sp_acceso", j.getString("access_token"));
         a.guardar("sp_vence", String.valueOf(System.currentTimeMillis() + j.optInt("expires_in", 3600) * 1000L - 60000));
         String r = j.optString("refresh_token");
@@ -83,11 +83,17 @@ class SpotifyWeb {
         return a.leer("sp_acceso");
     }
 
+    int pausa = 500;
+    /** Cuando Spotify contesta 500, 502, 503 o 504 es una falla suya de un momento: se le vuelve a pedir. Lo que no se debe repetir (siguiente cancion, crear lista) va una sola vez. */
+    private String firme(String m, String url, String cuerpo, String k) throws Exception {
+        for (int i = 0; ; i++) try { return llamar(m, url, cuerpo, k); }
+        catch (Falla f) { if (f.codigo < 500 || i >= 3 || m.equals("POST") && !url.endsWith("/api/token")) throw f; Thread.sleep(pausa * (1 + 2 * i)); }
+    }
     private String pedir(String m, String ruta, String cuerpo) throws Exception {
         String k = llave(null);
         try {
-            try { return llamar(m, api + ruta, cuerpo, k); }
-            catch (Falla f) { if (f.codigo != 401 || f.detalle.toLowerCase(Locale.ROOT).contains("permission")) throw f; return llamar(m, api + ruta, cuerpo, llave(k)); }
+            try { return firme(m, api + ruta, cuerpo, k); }
+            catch (Falla f) { if (f.codigo != 401 || f.detalle.toLowerCase(Locale.ROOT).contains("permission")) throw f; return firme(m, api + ruta, cuerpo, llave(k)); }
         } catch (Falla f) {
             a.guardar("sp_falla", f.codigo + " en " + m + " " + ruta.replaceAll("\\?.*", "") + (f.detalle.isEmpty() ? "" : ": " + f.detalle));
             throw f;
@@ -306,7 +312,7 @@ class SpotifyWeb {
         for (int i = 0; ; i++) {
             try { pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString()); break; }
             catch (Falla f) { // Spotify a veces tarda en despertar: se intenta otra vez
-                if (i >= 2 || f.codigo != 404 && f.codigo < 500) throw f;
+                if (i >= 2 || f.codigo != 404) throw f;
                 Thread.sleep(1500);
             }
         }

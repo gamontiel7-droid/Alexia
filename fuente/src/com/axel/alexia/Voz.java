@@ -621,6 +621,7 @@ public final class Voz extends Service implements Control.Dueno {
             callar();
             voces.shutdownNow();
             if (tts != null) tts.shutdown();
+            Mareo.quitar();
             if (redPropia != null) redPropia.bajar();
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
             if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
@@ -1076,6 +1077,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (o.tipo.equals(Comandos.BUSCA_OTRO)) { buscar.otro(o.valor); return; }
         if (esperaDato(o) && !(o.tipo.equals(Comandos.PONER) && Categorias.buscar(cats().de(porCompletar.tipo.equals("ingreso") ? "ingreso" : "gasto"), o.valor) == null)) { if (completar(texto)) return; }
         if (deCategorias(texto)) return;
+        if (deApoyo(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -1540,6 +1542,21 @@ public final class Voz extends Service implements Control.Dueno {
             contar(x, "");
         } }); } });
     }
+    /** Lo que se leyo en la pantalla. */
+    void contar(String t) { if (cerrado) return; if (estado == ESPERA || estado == PENSANDO) decir(t, null, false); else aviso = t; }
+    /** Puntitos contra el mareo, y traducir o leer lo que se ve en la pantalla. */
+    private boolean deApoyo(String texto) {
+        final String[] q = Notita.orden(texto);
+        if (q[0].isEmpty()) return false;
+        if (q[0].equals(Notita.SIN_MAREO)) { boolean habia = Mareo.actual != null; Mareo.quitar(); decir(habia ? "Listo, quité los puntitos." : "Los puntitos ya estaban apagados.", null, false); return true; }
+        if (q[0].equals(Notita.MAREO)) { boolean si = Mareo.poner(this); decir(si ? "Ya puse los puntitos. Míralos en las orillas y respira despacio. Si vienes manejando, mejor oríllate." : "No pude ponerlos. Ábreme y da el permiso de mostrar sobre otras apps.", null, false); return true; }
+        if (q[0].equals(Notita.CIERRA)) { Lente.cerrar(); decir("Listo, cerré el traductor de pantalla.", null, false); return true; }
+        if (!conGemini()) { decir("Para eso, guarda tu llave de Gemini en los ajustes.", null, false); return true; }
+        if (!internet()) { decir("Para leer la pantalla necesito internet.", null, false); return true; }
+        if (!Settings.canDrawOverlays(this)) { decir("Ábreme y da el permiso de mostrar sobre otras apps.", null, false); return true; }
+        decir(Lente.actual != null ? "Va." : "Va. Toca permitir para que pueda ver la pantalla.", new Runnable() { @Override public void run() { Lente.pedir(Voz.this, q[0], q[1]); } }, false);
+        return true;
+    }
     private void contar(Investigador.Hallazgo x, String antes) {
         gemini.sabe(x.pregunta, x.breve, x.largo);
         if (platica == 2) seguirVivo = true;
@@ -1854,6 +1871,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void tocar(final List<String> cs, final String que, final boolean varias, final SpotifyWeb.Eleccion hecha, final String guardar) {
         musica.execute(new Runnable() { @Override public void run() {
             String mal = null;
+            boolean suya = false;
             final String busca = que != null && !que.isEmpty() ? que : cs != null && !cs.isEmpty() ? cs.get(0) : "";
             try {
                 SpotifyWeb.Eleccion e = hecha != null ? hecha : cs == null || cs.isEmpty() ? null : web.bloque(cs, gustos);
@@ -1901,7 +1919,7 @@ public final class Voz extends Service implements Control.Dueno {
                     }
                 }
             } catch (InterruptedException e) { return; }
-            catch (SpotifyWeb.Falla e) { mal = e.getMessage(); }
+            catch (SpotifyWeb.Falla e) { mal = e.codigo >= 500 ? "Spotify anda fallando de su lado. Intenta en un momento." : e.getMessage(); suya = e.codigo >= 500; }
             catch (java.net.UnknownHostException e) { mal = "No hay internet para Spotify"; }
             catch (java.net.SocketTimeoutException e) { mal = "Spotify tardó demasiado. Intenta otra vez."; }
             catch (Exception e) {
@@ -1910,6 +1928,7 @@ public final class Voz extends Service implements Control.Dueno {
             }
             if (mal != null && !internet()) { h.post(musicaSinRed()); return; }
             if (mal != null && musicaWifi() && !busca.isEmpty()) { ponerAlla(busca); return; } // sin la conexion oficial, el estereo la busca o pone lo descargado
+            if (suya && !busca.isEmpty()) { h.post(new Runnable() { @Override public void run() { aviso = "Spotify anda fallando de su lado. La abro directo en la app."; buscarEnApp(busca).run(); } }); return; }
             if (mal == null) web.sinFalla(); else avisar(mal);
         } });
     }

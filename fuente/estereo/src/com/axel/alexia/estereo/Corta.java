@@ -25,6 +25,9 @@ final class Corta {
     private final TextView letrero;
     private Button dj, remix;
     private Numeros hora, km;
+    private Button vivo;
+    private int vivoAntes = -1;
+    private GradientDrawable redondo(boolean si) { GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(si ? 0xFF6C3BD1 : VIDRIO); g.setStroke(Math.max(1, Math.round(1.5f * u)), si ? 0xFFD9C8FF : 0x66A0CDFF); return g; }
     private boolean numeros;
     private final FrameLayout f;
     private final int W, H;
@@ -55,6 +58,10 @@ final class Corta {
             en(f, dj, 18 * u + t * .48f, 8 * u, t * .22f, 48 * u);
             remix = boton("Remix", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("remix"); } });
             en(f, remix, 26 * u + t * .7f, 8 * u, t * .3f, 48 * u);
+            // Platica en vivo: circulo chico a la izquierda, morado mientras esta prendida.
+            vivo = boton("En\nvivo", new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige tu teléfono en pantalla completa"; } });
+            vivo.setSingleLine(false); vivo.setMaxLines(2); vivo.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); vivo.setIncludeFontPadding(false); vivo.setContentDescription("Platicar en vivo");
+            en(f, vivo, 10 * u, 64 * u, 58 * u, 58 * u);
             Numeros.Toque toque = new Numeros.Toque() { @Override public void es(Numeros n) { if (n == km && !e.conGps()) e.permisoGps(); else medir(n); } };
             hora = new Numeros(c, "hora", "00:00", 62 * u, .5f, 90 * u / H, W, H, 50 * u, toque);
             km = new Numeros(c, "km", "188 km/h", 44 * u, .5f, 1 - 142 * u / H, W, H, 46 * u, toque);
@@ -125,6 +132,7 @@ final class Corta {
             if (!Enlazado.p(c).getBoolean("medidas_vistas", false)) { Enlazado.p(c).edit().putBoolean("medidas_vistas", true).apply(); medir(hora); barraHasta += 18000; }
             if (barra != null && android.os.SystemClock.elapsedRealtime() > barraHasta) quitarBarra();
         }
+        if (vivo != null && vivoAntes != (e.platica ? 1 : 0)) { vivoAntes = e.platica ? 1 : 0; vivo.setBackground(redondo(e.platica)); }
         if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }
         if (remix != null && rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO, u)); }
         orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);

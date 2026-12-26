@@ -1,7 +1,7 @@
 {
- "codigo": 22,
- "nombre": "3.9",
- "archivo": "Estereo-3.9.apk",
- "sha256": "443a0e54632233b0dbfa9a936b9148dfb68eda8bb83623d64f6871df2862c713",
- "cambios": "Pantalla dividida: Waze ya no se queda en pausa al tocar a Alexia, y el círculo gasta menos"
+ "codigo": 23,
+ "nombre": "3.10",
+ "archivo": "Estereo-3.10.apk",
+ "sha256": "ac45215342f9d084dece5f48cd71e466e67c42bd0c41d44fd3124670e3d237cd",
+ "cambios": "Pantalla dividida: círculo En vivo a la izquierda para platicar"
 }

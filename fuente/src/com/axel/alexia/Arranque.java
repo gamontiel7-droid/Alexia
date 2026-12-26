@@ -11,6 +11,7 @@ import android.content.Intent;
 /** Android no deja usar el microfono solo al prender el telefono: por eso avisa para tocar una vez. */
 public final class Arranque extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) Despertador.reponer(c);
         if (!(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) || Voz.actual != null || Pantalla.visible || !Datos.p(c).getBoolean("encendida", false)) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));

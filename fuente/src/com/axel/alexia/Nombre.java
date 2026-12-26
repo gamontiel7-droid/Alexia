@@ -47,12 +47,19 @@ public final class Nombre {
     private static float azar(Random r, double a, double b) { return (float) (a + r.nextDouble() * (b - a)); }
 
     /** La misma palabra con otro tono, eco, ruido y volumen. fin[0] dice donde termina. */
-    static short[] variar(short[] c, Random r, int[] fin) {
+    static short[] variar(short[] c, Random r, int[] fin) { return variar(c, r, fin, null); }
+    /** sigue: voz que va pegada despues, como cuando se dice el nombre y la orden de corrido. */
+    static short[] variar(short[] c, Random r, int[] fin, short[] sigue) {
         float q = r.nextFloat() < 0.35f ? 1f : azar(r, 0.86, 1.16);
         int m = (int) ((c.length - 1) / q), n = 18000 + m + 4800;
         float[] x = new float[n];
         for (int i = 0; i < m; i++) { float p = i * q; int k = (int) p; x[18000 + i] = c[k] + (c[Math.min(k + 1, c.length - 1)] - c[k]) * (p - k); }
         fin[0] = 18000 + m - 160;
+        if (sigue != null) {
+            int hueco = (int) azar(r, -300, 1400), de = r.nextInt(Math.max(1, sigue.length / 2));
+            float k = azar(r, 0.5, 1.1);
+            for (int i = 0; i + de < sigue.length && 18000 + m + hueco + i < n; i++) x[18000 + m + hueco + i] += sigue[i + de] * k * Math.min(1f, i / 160f);
+        }
         if (r.nextFloat() < 0.6f) {
             float[] y = x.clone();
             for (int j = 0; j < 12; j++) {
@@ -70,7 +77,7 @@ public final class Nombre {
         for (float v : x) if (Math.abs(v) > 0.05f * max) { s += v * (double) v; cuantos++; }
         float fuerza = (float) Math.sqrt(s / Math.max(1, cuantos));
         if (r.nextFloat() < 0.75f) {
-            float a = r.nextFloat() < 0.7f ? azar(r, 0.5, 0.98) : 0f, u = 0, g = fuerza * (float) Math.pow(10, -azar(r, 3, 34) / 20) * (float) Math.sqrt(1 - a * a);
+            float a = r.nextFloat() < 0.7f ? azar(r, 0.5, 0.98) : 0f, u = 0, g = fuerza * (float) Math.pow(10, -azar(r, sigue == null ? 3 : 0, 34) / 20) * (float) Math.sqrt(1 - a * a);
             for (int i = 0; i < n; i++) { u = a * u + (float) r.nextGaussian(); x[i] += u * g; }
         }
         max = 1e-6f;
@@ -82,15 +89,17 @@ public final class Nombre {
     }
 
     /** Devuelve 1536 pesos y un sesgo para Oido.propio. */
-    public static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras) throws IOException { return aprender(banco, oido, palabras, 1f); }
+    public static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras) throws IOException { return calcular(banco, rasgos(oido, palabras, 1f, true)); }
     /** parte: en que punto de la frase debe responder. 1 es al final. */
-    static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras, float parte) throws IOException {
+    static float[] aprender(InputStream banco, Oido oido, List<short[]> palabras, float parte) throws IOException { return calcular(banco, rasgos(oido, palabras, parte, false)); }
+    /** Numeros que describen como suena el nombre. No se puede volver a oir la voz con ellos. */
+    static List<float[]> rasgos(Oido oido, List<short[]> palabras, float parte, boolean corrido) {
         Random r = new Random(7);
         List<float[]> v = new ArrayList<float[]>();
         short[] b = new short[Oido.BLOQUE];
         int[] fin = new int[1];
         for (short[] p : palabras) for (int k = 0; k < 8; k++) {
-            short[] x = variar(p, r, fin);
+            short[] x = variar(p, r, fin, corrido && k % 2 == 1 ? palabras.get(r.nextInt(palabras.size())) : null);
             fin[0] = 18000 + Math.round((fin[0] - 18000) * parte);
             oido.reiniciar();
             for (int i = 0; (i + 1) * Oido.BLOQUE <= x.length; i++) {
@@ -100,6 +109,9 @@ public final class Nombre {
                 if (d >= 0 && d <= 2600) v.add(oido.memoria());
             }
         }
+        return v;
+    }
+    static float[] calcular(InputStream banco, List<float[]> v) throws IOException {
         DataInputStream d = new DataInputStream(new BufferedInputStream(banco, 1 << 16));
         int D, nq;
         float[] mu = new float[N], esc;
@@ -158,6 +170,20 @@ public final class Nombre {
             r1[N] -= s * mu[j];
         }
         return r1;
+    }
+
+    /** Responde si suena muy seguro una vez, o bastante seguro dos veces casi seguidas. */
+    static final class Juez {
+        private int hace = 99;
+        void reiniciar() { hace = 99; }
+        boolean oye(float v, float limite, float doble) {
+            hace++;
+            if (v >= limite) { hace = 99; return true; }
+            if (v < doble) return false;
+            boolean si = hace <= 2;
+            hace = 0;
+            return si;
+        }
     }
 
     /** Cuantas de estas palabras reconoce. */

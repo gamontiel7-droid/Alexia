@@ -64,6 +64,23 @@ final class Datos {
         java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(f)));
         try { for (float x : m) o.writeFloat(x); } finally { o.close(); }
     }
+    // Como suena cada nombre, en numeros: con esto se le puede enseñar mas sin empezar de nuevo. No es audio.
+    private static java.io.File archivoRasgos(Context c, String n) { return new java.io.File(new java.io.File(c.getFilesDir(), "rasgos"), archivoNombre(c, n).getName()); }
+    static void borrarNombre(Context c, String n) { archivoNombre(c, n).delete(); archivoRasgos(c, n).delete(); }
+    static List<float[]> rasgos(Context c, String n) {
+        List<float[]> r = new ArrayList<float[]>();
+        try {
+            java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(archivoRasgos(c, n)), 1 << 16));
+            try { int k = d.readInt(); for (int i = 0; i < k; i++) { float[] f = new float[1536]; for (int j = 0; j < 1536; j++) f[j] = d.readFloat(); r.add(f); } } finally { d.close(); }
+        } catch (java.io.IOException e) { r.clear(); }
+        return r;
+    }
+    static void guardarRasgos(Context c, String n, List<float[]> l) throws java.io.IOException {
+        java.io.File f = archivoRasgos(c, n);
+        f.getParentFile().mkdirs();
+        java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(f), 1 << 16));
+        try { o.writeInt(l.size()); for (float[] x : l) for (float y : x) o.writeFloat(y); } finally { o.close(); }
+    }
     /** null: usa el nombre de fabrica. */
     static float[] modelo(Context c) {
         String n = p(c).getString("llamado", "");

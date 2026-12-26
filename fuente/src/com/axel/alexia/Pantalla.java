@@ -118,6 +118,9 @@ public final class Pantalla extends Piezas {
         en.addView(texto("Di “Alexa, ¿dónde estás?” y contesta a todo volumen. También puedes hacer sonar tu otro teléfono, ver dónde quedó o marcarlo como robado.", 16, SUAVE));
         en.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Encontrar.class)); } }), alto());
 
+        LinearLayout avs = tarjeta(l, "Alarmas y recordatorios");
+        avs.addView(texto("Di: “pon la alarma a las 7” o “recuérdame a las 5 pasar por el paquete”.", 16, SUAVE));
+        avs.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Citas.class)); } }), alto());
         LinearLayout ac = tarjeta(l, "Actualización");
         version = texto("", 17, SUAVE);
         ac.addView(version);
@@ -140,7 +143,7 @@ public final class Pantalla extends Piezas {
         LinearLayout no = tarjeta(l, "Nombre al que responde");
         nombreTexto = texto("", 18, TEXTO);
         no.addView(nombreTexto);
-        no.addView(texto("Escribe un nombre y dilo 5 veces. Los largos y poco comunes fallan menos, como “Rigoberta” o “Copiloto”. Hazlo con el auto detenido, y si puedes con el motor prendido.", 16, SUAVE));
+        no.addView(texto("Escribe un nombre y dilo 5 veces, como lo dirías normalmente. Los largos y poco comunes fallan menos, como “Rigoberta” o “Copiloto”.\nSi a veces no te oye, usa “Enseñarle más”: repítelo con música, con el motor prendido o desde donde te sientas. Hazlo con el auto detenido.", 16, SUAVE));
         final EditText nn = campo("Nombre nuevo");
         nn.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
         no.addView(nn);
@@ -148,6 +151,11 @@ public final class Pantalla extends Piezas {
             String x = nn.getText().toString().trim().replaceAll("\\s+", " ");
             if (x.length() < 3) { aviso("Escribe un nombre de 3 letras o más"); return; }
             grabarNombre(x);
+        } }), alto());
+        no.addView(boton("Enseñarle más el nombre que uso", new Runnable() { @Override public void run() {
+            String x = Datos.p(Pantalla.this).getString("llamado", "");
+            if (x.isEmpty()) { aviso("“Alexa” ya viene de fábrica. Esto es para un nombre que tú grabaste."); return; }
+            grabarNombre(x, !Datos.rasgos(Pantalla.this, x).isEmpty());
         } }), alto());
         no.addView(boton("Cambiar a otro nombre guardado", new Runnable() { @Override public void run() { elegirNombre(false); } }), alto());
         no.addView(boton("Borrar un nombre", new Runnable() { @Override public void run() { elegirNombre(true); } }), alto());
@@ -349,13 +357,15 @@ public final class Pantalla extends Piezas {
         if (l.isEmpty()) { aviso("Todavía no has grabado ninguno"); return; }
         lista(borrar ? "¿Cuál borro?" : "¿A cuál responde?", l.toArray(new String[0]), new Elegido() { @Override public void es(int w) {
             if (!borrar) { usarNombre(w == 0 ? "" : l.get(w)); aviso("Listo. Di: " + Datos.llamado(Pantalla.this)); return; }
-            Datos.archivoNombre(Pantalla.this, l.get(w)).delete();
+            Datos.borrarNombre(Pantalla.this, l.get(w));
             if (l.get(w).equals(Datos.p(Pantalla.this).getString("llamado", ""))) usarNombre("");
             aviso("Borrado");
         } });
     }
 
-    private void grabarNombre(final String n) {
+    private void grabarNombre(String n) { grabarNombre(n, false); }
+    /** mas: se suma a lo que ya sabia de ese nombre. */
+    private void grabarNombre(final String n, final boolean mas) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7); return; }
         final TextView t = texto("Prepárate…", 24, TEXTO);
         t.setGravity(Gravity.CENTER);
@@ -375,10 +385,13 @@ public final class Pantalla extends Piezas {
                 if (grabador != yo) return;
                 decirEn(t, "Aprendiendo tu voz…\nPuede tardar medio minuto.");
                 Oido o = new Oido(getAssets().open("oido.bin"));
-                float[] m = Nombre.aprender(getAssets().open("nombre.bin"), o, l);
-                if (Nombre.prueba(o, m, l, 0.95f) < 4) throw new IllegalStateException("No te salió parecido las 5 veces. Intenta otra vez, sin ruido.");
+                List<float[]> ra = Nombre.rasgos(o, l, 1f, true);
+                if (mas) { List<float[]> de = Datos.rasgos(Pantalla.this, n); de.addAll(ra); ra = de.size() > 420 ? new java.util.ArrayList<float[]>(de.subList(de.size() - 420, de.size())) : de; }
+                float[] m = Nombre.calcular(getAssets().open("nombre.bin"), ra);
+                if (Nombre.prueba(o, m, l, 0.95f) < (mas ? 3 : 4)) throw new IllegalStateException("No te salió parecido las 5 veces. Intenta otra vez, sin ruido.");
                 if (grabador != yo) return;
                 Datos.guardarNombre(Pantalla.this, n, m);
+                Datos.guardarRasgos(Pantalla.this, n, ra);
             } catch (IllegalStateException e) { mal = e.getMessage(); }
             catch (Exception e) { mal = "No pude grabar. Cierra otras apps que usen el micrófono."; }
             final String r = mal;

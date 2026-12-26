@@ -1,7 +1,7 @@
 {
- "codigo": 45,
- "nombre": "2.34",
- "archivo": "Alexia-2.34.apk",
- "sha256": "e053c1192ddf6f282678191224e4d7c71cd7ce2a0f4cf81f009afcdba68e9e65",
- "cambios": "Grabadora de notas con texto, tickets a Productividad y dónde comprar lo que ves"
+ "codigo": 46,
+ "nombre": "2.35",
+ "archivo": "Alexia-2.35.apk",
+ "sha256": "c4499741b57fb278f4992f25a8d06b6fbb7c2e25248e9e0c2139a63ae212b8cf",
+ "cambios": "Quité el cuadro flotante de música; queda un circulito opcional, apagado"
 }

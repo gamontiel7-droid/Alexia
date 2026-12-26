@@ -314,7 +314,7 @@ public final class Pantalla extends Piezas {
             aviso("Listo");
         } }), alto());
         aj.addView(interruptor("Círculo flotante sobre otras apps", "flotante", true));
-        aj.addView(interruptor("Control flotante de música y audiolibros", "mando", true));
+        aj.addView(interruptor("Circulito para controlar la música (no sale con el auto conectado)", "mando_bola", false));
         aj.addView(gira("luz", new String[]{"Pantalla: automática (día y noche)", "Pantalla: de día", "Pantalla: de noche"}), alto());
         aj.addView(texto("Qué tan fácil se activa con su nombre", 17, TEXTO));
         final Button s = boton("", null);

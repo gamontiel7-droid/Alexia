@@ -76,10 +76,10 @@ public final class Principal extends Activity {
     private void luz() {
         int n = Noche.ahora(Enlazado.p(this).getInt("luz", 0)) ? 1 : 0;
         if (n == nocheAntes) return;
-        velo.animate().alpha(n == 1 ? .55f : 0).setDuration(nocheAntes < 0 ? 0 : 1500);
+        velo.animate().alpha(n == 1 ? Noche.VELO : 0).setDuration(nocheAntes < 0 ? 0 : 400);
         nocheAntes = n;
         WindowManager.LayoutParams l = getWindow().getAttributes();
-        l.screenBrightness = n == 1 ? .15f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; // si el estereo lo permite, baja tambien la luz
+        l.screenBrightness = n == 1 ? .4f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; // si el estereo lo permite, baja tambien la luz
         getWindow().setAttributes(l);
     }
 
@@ -103,6 +103,7 @@ public final class Principal extends Activity {
             poner(reloj, hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(Principal.this)));
             pausa.musica(e.sonando());
             if (vvAntes != (e.platica ? 1 : 0)) { vvAntes = e.platica ? 1 : 0; vivo.setBackground(fondo(e.platica ? 0xFF6C3BD1 : VIDRIO)); vivo.setText(e.platica ? "En vivo" : "Platicar"); }
+            if (cieloAntes != nocheAntes) { cieloAntes = nocheAntes; cielo.noche(nocheAntes == 1); }
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
@@ -142,7 +143,7 @@ public final class Principal extends Activity {
             raiz.setPadding(0, 0, 0, 0);
             android.widget.FrameLayout f = new android.widget.FrameLayout(this);
             raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
-            corta = new Corta(this, e, f, raiz.getWidth(), raiz.getHeight(), new Runnable() { @Override public void run() { e.agrandar(); } }, new Runnable() { @Override public void run() { e.cerrarMitad(); } });
+            corta = new Corta(this, e, f, raiz.getWidth(), raiz.getHeight(), new Runnable() { @Override public void run() { e.agrandar(); } }, new Runnable() { @Override public void run() { e.cerrarMitad(); } }, new Runnable() { @Override public void run() { e.otroLado(); } });
             return;
         }
         if (v.equals("listo")) { djAntes = rxAntes = -1; controles(e); return; }
@@ -191,6 +192,7 @@ public final class Principal extends Activity {
         b.addView(lz[0], fila());
         b.addView(boton("Abrir WiFi", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (RuntimeException x) { e.aviso = "Este estéreo no abrió el WiFi"; } } }), fila());
         b.addView(boton("Regresar", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.regresar(); } }), fila());
+        TextView dv = texto(Mitad.diagnostico(), 14, SUAVE); dv.setGravity(Gravity.CENTER); b.addView(dv);
         f.addView(a, new LinearLayout.LayoutParams(0, -1, 3)); f.addView(b, new LinearLayout.LayoutParams(0, -1, 2));
         raiz.addView(f, new LinearLayout.LayoutParams(-1, 0, 1));
     }
@@ -222,14 +224,18 @@ public final class Principal extends Activity {
         en(f, orbe, 0, 0, W, H);
         // Arriba a la izquierda: el telefono conectado. Tocarlo es cambiar de telefono.
         Button tel = boton(e.nombre.isEmpty() ? "Elegir teléfono" : e.nombre, VIDRIO, 0xFFDBE9FF, 0, new Runnable() { @Override public void run() { e.menuTelefonos(); } });
-        px(tel, 20 * u); tel.setSingleLine(true); tel.setEllipsize(TextUtils.TruncateAt.END); tel.setPadding(Math.round(12 * u), 0, Math.round(12 * u), 0); en(f, tel, 10 * u, 8 * u, 220 * u, 48 * u);
+        px(tel, 20 * u); tel.setSingleLine(true); tel.setEllipsize(TextUtils.TruncateAt.END); tel.setPadding(Math.round(12 * u), 0, Math.round(12 * u), 0); en(f, tel, 10 * u, 8 * u, 168 * u, 48 * u);
+        // Junto al telefono: sol es de dia, luna es de noche. Se queda como lo dejes.
+        cielo = new Simbolo(this, Simbolo.SOL); cielo.setBackground(fondo(VIDRIO)); cieloAntes = -1;
+        cielo.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Enlazado.p(Principal.this).edit().putInt("luz", nocheAntes == 1 ? 1 : 2).apply(); h.removeCallbacks(refresco); h.post(refresco); } });
+        en(f, cielo, 184 * u, 8 * u, 58 * u, 48 * u);
         // Señal de internet: verde buena, amarillo lenta, rojo sin internet.
         punto = new View(this);
         GradientDrawable pg = new GradientDrawable();
         pg.setShape(GradientDrawable.OVAL); pg.setColor(Senal.color(Senal.estado)); pg.setStroke(Math.max(1, Math.round(2 * u)), 0x66FFFFFF);
         punto.setBackground(pg);
         puntoAntes = Senal.estado;
-        en(f, punto, 242 * u, 21 * u, 22 * u, 22 * u);
+        en(f, punto, 248 * u, 22 * u, 20 * u, 20 * u);
         arriba = texto("", 0, TEXTO); arriba.setTypeface(Typeface.DEFAULT_BOLD); arriba.setMaxLines(4); arriba.setEllipsize(TextUtils.TruncateAt.END); arriba.setShadowLayer(6 * u, 0, u, 0xFF000000); px(arriba, 25 * u);
         en(f, arriba, 8 * u, 62 * u, 285 * u, 122 * u);
         abajo = texto("", 0, SUAVE); abajo.setMaxLines(3); abajo.setEllipsize(TextUtils.TruncateAt.END); abajo.setShadowLayer(6 * u, 0, u, 0xFF000000); px(abajo, 21 * u);
@@ -292,6 +298,8 @@ public final class Principal extends Activity {
         salir.bringToFront();
     }
     private Button reloj;
+    private Simbolo cielo;
+    private int cieloAntes = -1;
     /** Como la tenga puesta el estereo: 18:05 o 6:05 pm. */
     static String hora(java.util.Calendar c, boolean de24) { int k = c.get(java.util.Calendar.HOUR_OF_DAY), m = c.get(java.util.Calendar.MINUTE); return (de24 ? k : k % 12 == 0 ? 12 : k % 12) + ":" + (m < 10 ? "0" : "") + m + (de24 ? "" : k < 12 ? " am" : " pm"); }
     private View punto;

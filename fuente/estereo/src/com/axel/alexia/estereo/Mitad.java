@@ -18,7 +18,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 
-/** La pregunta al tocar el circulo, y dividir: Alexia a la izquierda y el mapa a la derecha. Si el estereo no deja, Alexia va encima, a la derecha. */
+/** La pregunta al tocar el circulo, y dividir: Alexia de un lado y el mapa del otro. Si el estereo no deja, Alexia va encima, del lado que se elija. */
 final class Mitad {
     private static final int VIDRIO = 0xE016284E, TEXTO = 0xFFEEF4FF;
     private final Enlazado e;
@@ -56,7 +56,7 @@ final class Mitad {
         FrameLayout f = new FrameLayout(e);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(22 * u); g.setStroke(1, 0x66A0CDFF); f.setBackground(g);
         int a = Math.round(600 * u), b = Math.round(200 * u);
-        en(f, boton("Dividir pantalla", 0xFF19B6D9, 28, new Runnable() { @Override public void run() { dividir(); } }), 16 * u, 16 * u, 568 * u, 88 * u);
+        en(f, boton(seIntenta() ? "Dividir pantalla" : "Alexia junto al mapa", 0xFF19B6D9, 28, new Runnable() { @Override public void run() { dividir(); } }), 16 * u, 16 * u, 568 * u, 88 * u);
         abrir = boton("", VIDRIO, 24, new Runnable() { @Override public void run() { completa(); } });
         en(f, abrir, 16 * u, 114 * u, 472 * u, 70 * u);
         en(f, cerrar(new Runnable() { @Override public void run() { cerrarPregunta(); } }), 498 * u, 114 * u, 86 * u, 70 * u);
@@ -80,14 +80,15 @@ final class Mitad {
     /** Es el modo de dos ventanas de Android. No todos los estereos lo traen; si este no pudo, se recuerda hasta la siguiente version. */
     private void dividir() {
         cerrarPregunta();
-        if (Build.VERSION.SDK_INT < 28 || Enlazado.p(e).getInt("no_divide", 0) == version()) { poner(); return; }
+        if (!seIntenta()) { poner(); return; }
         cerrarMenu();
         final int mio = ++intento;
         h.postDelayed(new Runnable() { @Override public void run() {
             try {
                 Bundle b = ActivityOptions.makeBasic().toBundle();
-                b.putInt("android.activity.windowingMode", 3); // mitad principal
-                b.putInt("android:activity.splitScreenCreateMode", 0); // del lado izquierdo
+                int l = izquierda() ? 0 : 1;
+                if (Build.VERSION.SDK_INT >= 28) { b.putInt("android.activity.windowingMode", 3); b.putInt("android:activity.splitScreenCreateMode", l); }
+                else { b.putInt("android.activity.launchStackId", 3); b.putInt("android:activity.dockCreateMode", l); } // asi se llamaba en Android 7 y 8
                 e.startActivity(new Intent(e, Principal.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), b);
             } catch (RuntimeException x) { noSePudo(); return; }
             h.postDelayed(new Runnable() { @Override public void run() {
@@ -98,6 +99,28 @@ final class Mitad {
                 h.postDelayed(new Runnable() { @Override public void run() { if (mio == intento && !dividida()) noSePudo(); } }, 3500);
             } }, 1800);
         } }, 500);
+    }
+    private boolean izquierda() { return Enlazado.p(e).getBoolean("izquierda", true); }
+    private boolean seIntenta() { return Build.VERSION.SDK_INT >= 24 && permitido() && Enlazado.p(e).getInt("no_divide", 0) != version(); }
+    /** Lo que trae puesto de fabrica el estereo: si las dos ventanas estan apagadas ahi, ninguna app puede prenderlas. */
+    static boolean permitido() {
+        String[] n = {"config_supportsMultiWindow", "config_supportsSplitScreenMultiWindow"};
+        for (String x : n) try {
+            android.content.res.Resources r = android.content.res.Resources.getSystem();
+            int id = r.getIdentifier(x, "bool", "android");
+            if (id != 0 && !r.getBoolean(id)) return false;
+        } catch (RuntimeException z) { /* no se sabe: se intenta */ }
+        Enlazado k = Enlazado.actual;
+        return k == null || !((ActivityManager) k.getSystemService(android.content.Context.ACTIVITY_SERVICE)).isLowRamDevice();
+    }
+    static String diagnostico() {
+        Enlazado k = Enlazado.actual;
+        String s = Build.VERSION.SDK_INT < 24 || !permitido() ? "apagadas de fábrica" : k != null && Enlazado.p(k).getInt("no_divide", 0) == Actualizador.actual(k) ? "permitidas, pero no se logró" : "permitidas";
+        return "Dos ventanas: " + s + " · Android " + Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + ")";
+    }
+    void otroLado() {
+        Enlazado.p(e).edit().putBoolean("izquierda", !izquierda()).apply();
+        if (panel != null) { quitar(); poner(); } else if (dividida()) { intento++; dividir(); }
     }
     private int intento = 0; // si Axel la cierra o la agranda, ya no se revisa
     void cerrarTodo() { intento++; cerrarMenu(); }
@@ -119,22 +142,32 @@ final class Mitad {
     /** De media pantalla a completa. */
     void agrandar() { cerrarTodo(); h.postDelayed(new Runnable() { @Override public void run() { e.menu(); } }, 700); }
 
-    // ---------- Si no se pudo dividir: encima, a la derecha, para no tapar la vuelta que marca Waze ----------
+    // ---------- Si no se pudo dividir: encima. A la izquierda empieza mas abajo, para no tapar la vuelta que marca Waze ----------
+    /** Waze escribe la vuelta en la quinta parte de arriba, del lado izquierdo. */
+    static int alto(int total) { return Math.round(total * .77f); }
+    private int libre = 0; // alto que de verdad deja usar el estereo
+
     private void poner() {
         if (panel != null || Principal.visible) return;
         final FrameLayout f = new FrameLayout(e) {
             @Override protected void onSizeChanged(int a, int b, int c, int d) { super.onSizeChanged(a, b, c, d); if (a > 0 && b > 0) { final FrameLayout y = this; post(new Runnable() { @Override public void run() { llenar(y); } }); } }
         };
-        WindowManager.LayoutParams l = lugar(0, 0, ancho(W), WindowManager.LayoutParams.MATCH_PARENT); // el alto lo da el estereo: asi no se cortan los botones
-        l.gravity = Gravity.TOP | Gravity.RIGHT;
+        // El alto lo da el estereo: asi no se cortan los botones.
+        WindowManager.LayoutParams l = lugar(0, 0, ancho(W), izquierda() && libre > 0 ? alto(libre) : WindowManager.LayoutParams.MATCH_PARENT);
+        l.gravity = izquierda() ? Gravity.BOTTOM | Gravity.LEFT : Gravity.TOP | Gravity.RIGHT;
         try { w.addView(f, l); } catch (RuntimeException x) { e.menu(); return; }
         panel = f;
         h.post(vida);
     }
     private void llenar(FrameLayout f) {
         if (f != panel) return;
+        WindowManager.LayoutParams l = (WindowManager.LayoutParams) f.getLayoutParams();
+        if (l.height == WindowManager.LayoutParams.MATCH_PARENT) {
+            libre = f.getHeight();
+            if (izquierda()) { l.height = alto(libre); try { w.updateViewLayout(f, l); return; } catch (RuntimeException x) { /* se queda completa */ } }
+        }
         f.removeAllViews();
-        corta = new Corta(e, e, f, f.getWidth(), f.getHeight(), new Runnable() { @Override public void run() { completa(); } }, new Runnable() { @Override public void run() { quitar(); } });
+        corta = new Corta(e, e, f, f.getWidth(), f.getHeight(), new Runnable() { @Override public void run() { completa(); } }, new Runnable() { @Override public void run() { quitar(); } }, new Runnable() { @Override public void run() { otroLado(); } });
         velo = new View(e); velo.setBackgroundColor(0xFF000000); velo.setAlpha(0);
         f.addView(velo, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -143,7 +176,7 @@ final class Mitad {
         if (Principal.visible) { quitar(); return; }
         if (corta != null) {
             corta.vuelta();
-            float n = Noche.ahora(Enlazado.p(e).getInt("luz", 0)) ? .5f : 0;
+            float n = Noche.ahora(Enlazado.p(e).getInt("luz", 0)) ? Noche.VELO : 0;
             if (velo.getAlpha() != n) velo.setAlpha(n);
         }
         h.postDelayed(this, 300);

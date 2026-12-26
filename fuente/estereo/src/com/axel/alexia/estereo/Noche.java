@@ -19,5 +19,7 @@ final class Noche {
         java.util.Calendar c = java.util.Calendar.getInstance();
         return es(modo, c.get(java.util.Calendar.DAY_OF_YEAR), c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
     }
+    /** Que tanto se oscurece de noche. */
+    static final float VELO = .2f;
     private Noche() { }
 }

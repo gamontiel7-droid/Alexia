@@ -24,7 +24,7 @@ final class Corta {
     private final Simbolo pausa;
     private final TextView letrero;
 
-    Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar) {
+    Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar, Runnable lado) {
         this.c = c; this.e = e;
         u = medida(W, H);
         orbe = new Orbe(c, true);
@@ -40,7 +40,10 @@ final class Corta {
         Button b = new Button(c);
         b.setText("Pantalla completa"); b.setAllCaps(false); b.setTextColor(TEXTO); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * u); b.setBackground(fondo(VIDRIO, u)); b.setPadding(0, 0, 0, 0); b.setMinHeight(0); b.setMinimumHeight(0);
         b.setOnClickListener(toque(completa));
-        en(f, b, 10 * u, 8 * u, W - 86 * u, 48 * u);
+        en(f, b, 78 * u, 8 * u, W - 154 * u, 48 * u);
+        Simbolo l = new Simbolo(c, Simbolo.LADO);
+        l.setBackground(fondo(VIDRIO, u)); l.setContentDescription("Pasar al otro lado"); l.setOnClickListener(toque(lado));
+        en(f, l, 10 * u, 8 * u, 60 * u, 48 * u);
         Simbolo x = new Simbolo(c, Simbolo.CERRAR);
         x.setAlpha(.7f); x.setContentDescription("Quitar"); x.setOnClickListener(toque(cerrar));
         en(f, x, W - 66 * u, 8 * u, 56 * u, 48 * u);

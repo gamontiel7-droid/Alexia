@@ -264,6 +264,7 @@ public final class Enlazado extends Service {
     }
     void agrandar() { mitad.agrandar(); }
     void cerrarMitad() { mitad.cerrarTodo(); }
+    void otroLado() { mitad.otroLado(); }
 
     boolean lanzar(Intent i) {
         if (Build.VERSION.SDK_INT >= 29 && !Principal.visible && !puede(this)) { aviso = "Toca “Dar permiso” para que los mapas se abran solos"; return false; }
@@ -355,7 +356,7 @@ public final class Enlazado extends Service {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         if (Principal.visible) bolaQuitada = false;
         bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
-        if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .5f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
+        if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .8f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);
     } };

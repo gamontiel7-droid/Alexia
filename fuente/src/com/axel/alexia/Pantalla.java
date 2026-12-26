@@ -131,6 +131,10 @@ public final class Pantalla extends Piezas {
         bu.addView(tv);
         bu.addView(boton("Guardar llave", new Runnable() { @Override public void run() { String x = tv.getText().toString().trim(); Datos.p(Pantalla.this).edit().putString("tavily", x).apply(); tv.setText(""); aviso(x.isEmpty() ? "Sin llave: uso el modo gratis" : "Llave guardada"); } }), alto());
         bu.addView(boton("Conseguir la llave", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.tavily.com"))); } }), alto());
+        LinearLayout nv = tarjeta(l, "Notas de voz y tickets");
+        nv.addView(texto("Di: “graba una nota”, “toma nota: …”, “guarda este ticket” o “dónde compro esto”.", 16, SUAVE));
+        nv.addView(boton("Mis notas y grabadora", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Notas.class)); } }), alto());
+        nv.addView(interruptor("Mandar mis notas a Productividad", "notas_prod", true));
         LinearLayout lb = tarjeta(l, "Audiolibros gratis");
         lb.addView(texto("Di: “dame un audiolibro de ventas y finanzas”, “sigue con mi audiolibro”, “adelanta 30 segundos” o “más rápido”.", 16, SUAVE));
         lb.addView(boton("Mis audiolibros", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Libros.class)); } }), alto());

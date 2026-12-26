@@ -127,6 +127,8 @@ public final class Voz extends Service implements Control.Dueno {
             actual = this;
             arrancar();
         }
+        if ("nota_fin".equals(a) && grabadora != null) grabadora.terminar(true);
+        if ("nota_pausa".equals(a) && grabadora != null) grabadora.alternar();
         if ("calla".equals(a) && sonar != null) sonar.callar();
         if (HABLAR.equals(a)) activar();
         if (USAR.equals(a) && pausada()) usarAqui();
@@ -150,6 +152,7 @@ public final class Voz extends Service implements Control.Dueno {
         tel = new Telefono(this, audio);
         if (Datos.p(this).getInt("vol_normal", -1) >= 0) normalizar(); // se apago a media platica
         aux = new Auxilio(this, h);
+        grabadora = new Grabadora(this, h);
         flota = new Flotante(this, h);
         Mando.de(this);
         sonar = new Sonar(this, h);
@@ -892,6 +895,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (deListas(texto)) return;
         boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < 25000;
         preguntaHora = 0;
+        if (contestaPropuesta(texto)) return;
         Pedido pe = Pedido.de(texto);
         if (pe != null) { atender(pe, texto); return; }
         if (paraBuscar && o.tipo.equals(Comandos.CHARLA)) { buscarWeb(texto); return; }
@@ -1286,7 +1290,12 @@ public final class Voz extends Service implements Control.Dueno {
     /** El microfono del buscador o de la barra: lo que diga se busca, si no es otra orden. */
     void preguntar() { preguntaHora = SystemClock.elapsedRealtime(); activar(); }
 
-    private void atender(Pedido p, String texto) {
+    private void atender(Pedido p, final String texto) {
+        if (p.tipo.equals(Pedido.GRABAR)) { decir("Grabando.", new Runnable() { @Override public void run() { if (!grabadora.empezar()) avisar("No pude grabar. Revisa el micrófono y el espacio."); } }, false); return; }
+        if (p.tipo.equals(Pedido.MIS_NOTAS)) { decir("Aquí están tus notas.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Notas.class), "tus notas"); } }, false); return; }
+        if (p.tipo.equals(Pedido.NOTA)) { if (p.que.isEmpty()) { notaHora = SystemClock.elapsedRealtime(); decir("¿Qué anoto?", null, true); return; } notaEscrita(Anotar.original(p.que, texto)); return; }
+        if (p.tipo.equals(Pedido.TICKET)) { abrirCamara(Camara.TICKET, "Apunta al ticket completo"); return; }
+        if (p.tipo.equals(Pedido.COMPRAR)) { abrirCamara(Camara.COMPRAR, "Enséñame qué es"); return; }
         if (p.tipo.equals(Pedido.LIBRO)) { pedirLibro(p.que, true); return; }
         if (p.tipo.equals(Pedido.MIS_LIBROS)) { decir("Aquí están.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Libros.class), "tus audiolibros"); } }, false); return; }
         if (p.tipo.equals(Pedido.SEGUIR_LIBRO)) {
@@ -1473,6 +1482,116 @@ public final class Voz extends Service implements Control.Dueno {
             if (web.conectado()) musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } });
             if (van < 2) rematar(van + 1);
         } }, 1500);
+    }
+
+    // ---------- Notas de voz y escritas ----------
+    Grabadora grabadora;
+    private long notaHora = -99999;
+    private String propuesta = "";
+    private long propuestaHora = 0;
+    void notaEscrita(String t) {
+        Apunte a = new Apunte();
+        a.id = Datos.azar(); a.hora = System.currentTimeMillis(); a.texto = t; a.decidida = true;
+        a.guardar(Apunte.dir(this));
+        notaAProductividad(a);
+        if (mudo || estado != ESPERA) decir("Nota guardada.", null, false); else aviso = "Nota guardada";
+    }
+    /** Al terminar cada parte: se pasa a texto y se busca que hay que guardar. */
+    void notaGrabada(Apunte a, boolean fin) {
+        if (fin) contarle(a == null ? "La nota salió muy corta. No guardé nada." : "Guardé tu nota de voz." + (internet() ? " La estoy pasando a texto." : " La paso a texto cuando haya internet."));
+        if (a != null) transcribir(a.id);
+    }
+    private final java.util.Set<String> escribiendo = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    void transcribir(final String id) {
+        if (!conGemini() || !internet() || !escribiendo.add(id)) return;
+        final String llave = Datos.p(this).getString("gemini", "");
+        new Thread(new Runnable() { @Override public void run() {
+            final File d = Apunte.dir(Voz.this);
+            final Apunte a = Apunte.leer(d, id);
+            String mal = "";
+            if (a != null && a.texto.isEmpty()) try {
+                byte[] b = Libro.todo(new java.io.FileInputStream(Apunte.sonido(Voz.this, id)), 12 << 20);
+                String[] r = Gemini.suelto(llave, Analista.DE_AUDIO, "audio/aac", b, true, 150000);
+                if (r[0].isEmpty()) mal = r[1];
+                else {
+                    JSONObject j = Analista.json(r[0]);
+                    a.titulo = j.optString("titulo").trim();
+                    a.texto = Apunte.conHoras(j.optJSONArray("partes"), a.hora, a.seg);
+                    if (a.texto.isEmpty()) { a.texto = "(No se oyó voz en esta grabación)"; a.decidida = true; }
+                    else { a.acciones = Analista.json(Analista.acciones(j.optJSONArray("acciones"), a.texto.replaceAll("(?m)^\\[[^\\]]*\\] ", ""))); if (a.acciones.length() == 0) a.decidida = true; }
+                    a.error = "";
+                }
+            } catch (Exception e) { mal = "No pude pasarla a texto. El audio sí está guardado."; }
+            escribiendo.remove(id);
+            if (a == null || Apunte.leer(d, id) == null) return; // la borro mientras tanto
+            if (!mal.isEmpty()) { a.error = mal; a.veces++; }
+            a.guardar(d);
+            if (mal.isEmpty() || a.veces >= 4) { if (a.texto.isEmpty()) a.texto = ""; notaAProductividad(a); }
+            if (mal.isEmpty()) h.post(new Runnable() { @Override public void run() { notaLista(a); } });
+        } }, "nota").start();
+    }
+    private void notaAProductividad(Apunte a) {
+        if (!Datos.p(this).getBoolean("anotar", false) || !Datos.p(this).getBoolean("notas_prod", true) || a.mandada) return;
+        List<String> l = a.tramos();
+        for (int i = 0; i < l.size(); i++) cola().nota(i == 0 ? a.id : Datos.azar(), l.get(i), a.hora, i == 0 && a.audio ? Math.max(1, a.seg) : 0);
+    }
+    private void notaLista(Apunte a) {
+        List<Anotar> l = a.decidida ? new ArrayList<Anotar>() : Analista.acciones(a.acciones, null);
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new android.app.NotificationChannel("aviso", "Avisos", android.app.NotificationManager.IMPORTANCE_HIGH));
+        String t = l.isEmpty() ? a.texto : "Encontré: " + Analista.resumen(l) + ". Toca para guardarlo o no.";
+        nm.notify((int) (a.hora / 1000), new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("Nota lista" + (a.titulo.isEmpty() ? "" : ": " + a.titulo)).setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 63, new Intent(this, Notas.class), PendingIntent.FLAG_IMMUTABLE)).build());
+        if (!l.isEmpty()) proponer(a, l, SystemClock.elapsedRealtime());
+    }
+    private void proponer(final Apunte a, final List<Anotar> l, final long desde) {
+        if (cerrado || SystemClock.elapsedRealtime() - desde > 60000) return; // queda el aviso y la pantalla de notas
+        if (!libre() || mudo) { h.postDelayed(new Runnable() { @Override public void run() { proponer(a, l, desde); } }, 1500); return; }
+        propuesta = a.id; propuestaHora = SystemClock.elapsedRealtime();
+        decir("En tu nota encontré: " + Analista.resumen(l) + ". ¿Lo guardo en Productividad?", null, true);
+    }
+    private boolean contestaPropuesta(String texto) {
+        if (SystemClock.elapsedRealtime() - notaHora < 40000) { notaHora = -99999; if (!Comandos.entender(texto).tipo.equals(Comandos.CANCELAR)) { notaEscrita(texto); return true; } }
+        if (propuesta.isEmpty() || SystemClock.elapsedRealtime() - propuestaHora > 60000) { propuesta = ""; return false; }
+        int r = Permiso.respuesta(texto);
+        String t = Comandos.limpiar(texto);
+        if (r < 0 && t.matches("(si )?(guarda|guardalo|guardala|guardalos)( todo| en productividad)?")) r = 1;
+        if (r < 0 && t.matches("no (lo )?guard.*")) r = 0;
+        if (r < 0) return false;
+        String id = propuesta;
+        propuesta = "";
+        if (r == 1) decidirNota(id, true); else { decidirNota(id, false); decir("Va, solo queda en la nota.", null, false); }
+        return true;
+    }
+    void decidirNota(String id, boolean si) {
+        Apunte a = Apunte.leer(Apunte.dir(this), id);
+        if (a == null || a.decidida) return;
+        if (si && !Datos.p(this).getBoolean("anotar", false)) { contarle("Primero activa Mandar a Productividad en mis ajustes."); return; }
+        a.decidida = true;
+        a.guardar(Apunte.dir(this));
+        if (si) guardarVarias(Analista.acciones(a.acciones, null), a.texto);
+    }
+    /** Todo lo encontrado, cada cosa en su lugar. */
+    void guardarVarias(List<Anotar> l, String dicho) {
+        for (Anotar n : l) {
+            if (n.tipo.equals("compra")) for (String x : Anotar.productos(n.concepto)) { Anotar a = new Anotar(); a.tipo = "compra"; a.concepto = x; encolar(a, dicho, false); }
+            else { if (n.tipo.equals("tarea")) fechar(n); encolar(n, dicho, false); }
+        }
+        decir("Voy a guardar: " + Analista.resumen(l) + "." + sinRed(), mandarYa(), false);
+    }
+    /** Pregunta una vez cada rato si Productividad ya sabe recibir notas; en cuanto sepa, se mandan solas. */
+    private long pregunteNotas = -99999999;
+    private void revisarNotas() {
+        cola().notas = Datos.p(this).getBoolean("prod_notas", false);
+        for (Apunte a : Apunte.todos(Apunte.dir(this))) if (a.audio && a.texto.isEmpty() && a.veces < 4 && a.seg > 0 && !(grabadora != null && grabadora.activa)) { transcribir(a.id); break; }
+        if (cola().notas || !cola().conNotas() || SystemClock.elapsedRealtime() - pregunteNotas < 20 * 60000L) return;
+        pregunteNotas = SystemClock.elapsedRealtime();
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(Datos.PRODUCTIVIDAD + "/alexia.js?t=" + System.currentTimeMillis()).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(12000);
+                try { if (c.getResponseCode() == 200 && new String(Libro.todo(c.getInputStream(), 1 << 20), "UTF-8").matches("(?s).*\\bnota\\s*:\\s*[\"'].*")) { Datos.p(Voz.this).edit().putBoolean("prod_notas", true).apply(); cola().notas = true; } } finally { c.disconnect(); }
+            } catch (Exception e) { /* se pregunta despues */ }
+        } }).start();
     }
 
     private Runnable tecla(final int k) {
@@ -1770,7 +1889,7 @@ public final class Voz extends Service implements Control.Dueno {
             recibo = new Recibo(Datos.PRODUCTIVIDAD, new Recibo.Oyente() { @Override public boolean confirmo(final String id, String clave, final String e) {
                 int r = entregas.llega(id, clave, Datos.claveEnlace(Voz.this));
                 if (r < 0) return false;
-                if (!e.equals("error")) cola().quitar(id);
+                if (!e.equals("error")) { cola().quitar(id); Apunte n = Apunte.leer(Apunte.dir(Voz.this), id); if (n != null) { n.mandada = true; n.guardar(Apunte.dir(Voz.this)); } }
                 if (r == 1) h.post(new Runnable() { @Override public void run() {
                     boolean mal = e.equals("error");
                     ultimaNota((mal ? "No se guardó, queda pendiente: " : "Guardado ✔ ") + notaDe);
@@ -1784,6 +1903,10 @@ public final class Voz extends Service implements Control.Dueno {
                     h.postDelayed(new Runnable() { @Override public void run() { regresar(); } }, 700);
                 } });
                 return true;
+            }
+            @Override public byte[] audio(String id, String clave) {
+                if (!Apunte.valido(id) || !java.security.MessageDigest.isEqual(clave.getBytes(), Datos.claveEnlace(Voz.this).getBytes())) return null;
+                try { return Libro.todo(new java.io.FileInputStream(Apunte.sonido(Voz.this, id)), 12 << 20); } catch (IOException e) { return null; }
             } });
         } catch (Exception e) { aviso = "No pude preparar la confirmación de Productividad"; }
     }
@@ -1882,11 +2005,27 @@ public final class Voz extends Service implements Control.Dueno {
         }
         String f = n.falta();
         if (!f.isEmpty()) { porCompletar = n; porCompletarHora = SystemClock.elapsedRealtime(); decir(f, null, true); return true; }
+        if (conGemini() && internet() && !mudo && Analista.varias(texto)) { separar(n, texto); return true; }
+        guardarUna(n, texto);
+        return true;
+    }
+    /** Dijo varias cosas juntas: se separan y se guarda cada una. Si algo no cuadra, se guarda como siempre. */
+    private void separar(final Anotar n, final String texto) {
+        estado = PENSANDO;
+        final int mio = ++turno;
+        final String llave = Datos.p(this).getString("gemini", "");
+        red.execute(new Runnable() { @Override public void run() {
+            List<Anotar> l = new ArrayList<Anotar>();
+            try { l = Analista.acciones(Analista.json(Gemini.suelto(llave, Analista.deTexto(texto), "", null, true)[0]).optJSONArray("acciones"), texto); } catch (Exception e) { /* como siempre */ }
+            final List<Anotar> z = l;
+            h.post(new Runnable() { @Override public void run() { if (mio != turno) return; if (z.size() >= 2) guardarVarias(z, texto); else guardarUna(n, texto); } });
+        } });
+    }
+    private void guardarUna(Anotar n, String texto) {
         n.concepto = Anotar.original(n.concepto, texto);
         if (n.tipo.equals("compra")) comprar(n, texto);
         else if (n.tipo.equals("tarea")) tarea(n, texto);
         else { encolar(n, texto, false); decir("Voy a guardar: " + n.resumen() + "." + sinRed(), mandarYa(), false); }
-        return true;
     }
     private void encolar(Anotar n, String dicho, boolean callada) { cola().poner(Datos.azar(), n, dicho, System.currentTimeMillis(), callada); }
     private String sinRed() { return internet() ? "" : " No hay internet: lo guardé aquí y lo paso a Productividad cuando vuelva."; }
@@ -1919,15 +2058,20 @@ public final class Voz extends Service implements Control.Dueno {
     }
     /** La tarea va a Productividad con su fecha, y si dijo hora, la alarma queda en este telefono: suena aunque no haya internet. */
     private void tarea(Anotar n, String dicho) {
-        Cita c = Cita.de("recuérdame " + n.concepto, java.util.Calendar.getInstance(), false);
-        String cuando = "";
-        if (c != null && c.hora > 0 && !c.texto.isEmpty()) {
-            Despertador.Aviso a = Despertador.poner(this, c);
-            cuando = a.cuando(System.currentTimeMillis());
-            n.concepto = conFecha(c.texto, a.hora, a.dias);
-            decir("Va a Tareas: " + c.texto + ", " + cuando + ". También te aviso" + (a.antes > 0 ? " " + a.antes + " minutos antes." : ".") + sinRed(), mandarYa(), false);
-        } else decir("Va a Tareas: " + n.concepto + "." + sinRed(), mandarYa(), false);
+        String que = n.concepto;
+        Despertador.Aviso a = fechar(n);
+        if (a != null) {
+            decir("Va a Tareas: " + a.texto + ", " + a.cuando(System.currentTimeMillis()) + ". También te aviso" + (a.antes > 0 ? " " + a.antes + " minutos antes." : ".") + sinRed(), mandarYa(), false);
+        } else decir("Va a Tareas: " + que + "." + sinRed(), mandarYa(), false);
         encolar(n, dicho, false);
+    }
+    /** Si la tarea trae hora, pone su aviso aqui y le escribe la fecha. null si no trae. */
+    private Despertador.Aviso fechar(Anotar n) {
+        Cita c = Cita.de("recuérdame " + n.concepto, java.util.Calendar.getInstance(), false);
+        if (c == null || c.hora <= 0 || c.texto.isEmpty()) return null;
+        Despertador.Aviso a = Despertador.poner(this, c);
+        n.concepto = conFecha(c.texto, a.hora, a.dias);
+        return a;
     }
     /** Productividad corta en 80 letras: la fecha se conserva completa. */
     static String conFecha(String t, long hora, int dias) {
@@ -1960,6 +2104,7 @@ public final class Voz extends Service implements Control.Dueno {
     /** Lo pendiente se manda solo cuando hay internet, el telefono esta en uso y Alexia no hace otra cosa. */
     private final Runnable pendientes = new Runnable() { @Override public void run() {
         if (cerrado) return;
+        if (internet()) revisarNotas();
         if (!entregas.ocupada() && cola().cuantas() > 0 && internet() && !bloqueadoTel() && libre() && ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive() && cola().sigue(System.currentTimeMillis(), false) != null) mandarCola();
         h.postDelayed(this, 30000);
     } };

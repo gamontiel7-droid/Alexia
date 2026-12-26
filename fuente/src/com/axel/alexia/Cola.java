@@ -6,6 +6,8 @@ import org.json.JSONObject;
 
 /** Lo que falta mandar a Productividad. Vive en el telefono: no se pierde sin internet ni al reiniciar. Cada cosa conserva su numero, asi nunca se guarda dos veces. */
 final class Cola {
+    volatile boolean notas; // Productividad ya sabe recibir notas
+    synchronized boolean conNotas() { JSONArray t = todo(); for (int i = 0; i < t.length(); i++) if (t.optJSONObject(i).optString("tipo").equals("nota")) return true; return false; }
     static final long[] ESPERAS = {0, 5 * 60000L, 30 * 60000L};
     private final SpotifyWeb.Almacen a;
     Cola(SpotifyWeb.Almacen a) { this.a = a; }
@@ -14,12 +16,16 @@ final class Cola {
     synchronized void poner(String id, Anotar n, String dicho, long hora, boolean callada) {
         try { a.guardar("notas_cola", todo().put(new JSONObject().put("id", id).put("tipo", n.tipo).put("concepto", n.concepto).put("pago", n.pago).put("monto", n.monto).put("dicho", dicho.length() > 200 ? dicho.substring(0, 200) : dicho).put("hora", hora).put("callada", callada).put("veces", 0).put("ultima", 0)).toString()); } catch (JSONException e) { /* no pasa */ }
     }
+    /** Una nota; seg mayor que cero avisa que Productividad puede pedir su audio. */
+    synchronized void nota(String id, String texto, long hora, int seg) {
+        try { a.guardar("notas_cola", todo().put(new JSONObject().put("id", id).put("tipo", "nota").put("concepto", texto).put("pago", "").put("monto", -1).put("dicho", "").put("hora", hora).put("seg", seg).put("callada", true).put("veces", 0).put("ultima", 0)).toString()); } catch (JSONException e) { /* no pasa */ }
+    }
     synchronized int cuantas() { return todo().length(); }
     /** La primera que ya toca; insiste: sin importar cuantas veces fallo. null si no hay. */
     synchronized JSONObject sigue(long ya, boolean insiste) {
         JSONArray t = todo();
         JSONObject r = null;
-        for (int i = 0; i < t.length(); i++) { JSONObject x = t.optJSONObject(i); int v = x.optInt("veces"); if ((insiste && ya - x.optLong("ultima") > 20000 || v < ESPERAS.length && ya - x.optLong("ultima") >= ESPERAS[v]) && (r == null || v < r.optInt("veces"))) r = x; } // las que ya fallaron van al final
+        for (int i = 0; i < t.length(); i++) { JSONObject x = t.optJSONObject(i); if (x.optString("tipo").equals("nota") && !notas) continue; int v = x.optInt("veces"); if ((insiste && ya - x.optLong("ultima") > 20000 || v < ESPERAS.length && ya - x.optLong("ultima") >= ESPERAS[v]) && (r == null || v < r.optInt("veces"))) r = x; } // las que ya fallaron van al final
         return r;
     }
     synchronized void quitar(String id) { JSONArray t = todo(), r = new JSONArray(); for (int i = 0; i < t.length(); i++) if (!t.optJSONObject(i).optString("id").equals(id)) r.put(t.optJSONObject(i)); a.guardar("notas_cola", r.toString()); }
@@ -35,6 +41,7 @@ final class Cola {
         boolean dinero = x.optString("tipo").matches("gasto|ingreso");
         if (dinero && ya - hora > 11 * 3600000L) c = (c + " (del " + new java.text.SimpleDateFormat("d/M", java.util.Locale.US).format(new java.util.Date(hora)) + ")").trim();
         JSONObject j = new JSONObject().put("v", 1).put("id", x.getString("id")).put("clave", clave).put("tipo", x.getString("tipo")).put("concepto", c).put("pago", x.optString("pago")).put("hora", hora).put("dicho", x.optString("dicho"));
+        if (x.optInt("seg") > 0) j.put("seg", x.optInt("seg")).put("audio", true);
         if (x.optDouble("monto", -1) > 0) j.put("monto", x.optDouble("monto"));
         return j;
     }

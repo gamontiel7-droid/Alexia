@@ -124,7 +124,8 @@ final class Gemini {
     }
 
     /** Una pregunta suelta con imagen o sonido; no entra a la platica. Devuelve {respuesta, error}. */
-    static String[] suelto(String llave, String pide, String tipo, byte[] datos, boolean json) {
+    static String[] suelto(String llave, String pide, String tipo, byte[] datos, boolean json) { return suelto(llave, pide, tipo, datos, json, 25000); }
+    static String[] suelto(String llave, String pide, String tipo, byte[] datos, boolean json, int espera) {
         String error = "No pude contestar.";
         try {
             JSONArray partes = new JSONArray();
@@ -136,7 +137,7 @@ final class Gemini {
             for (String m : MODELOS) {
                 HttpURLConnection c = (HttpURLConnection) new URL(BASE + m + ":generateContent").openConnection();
                 try {
-                    c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(25000); c.setDoOutput(true);
+                    c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(espera); c.setDoOutput(true);
                     c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                     c.setRequestProperty("x-goog-api-key", llave);
                     c.getOutputStream().write(b);

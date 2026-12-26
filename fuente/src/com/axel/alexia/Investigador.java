@@ -193,6 +193,27 @@ class Investigador {
         } catch (JSONException e) { throw new IOException("El buscador contestó algo que no entendí."); }
     }
 
+    /** Ligas de tiendas para comprar algo: {titulo, direccion}. Vacio si no hay busquedas disponibles. */
+    List<String[]> tiendas(String q) {
+        List<String[]> l = new ArrayList<String[]>();
+        String llave = a.leer("tavily");
+        try {
+            JSONArray d = new JSONArray();
+            for (String x : new String[]{"mercadolibre.com.mx", "amazon.com.mx", "walmart.com.mx", "coppel.com", "liverpool.com.mx", "homedepot.com.mx", "elektra.mx", "sams.com.mx", "autozone.com.mx", "sodimac.com.mx"}) d.put(x);
+            String[] r = mandar(tavily, new JSONObject().put("query", (q.length() > 200 ? q.substring(0, 200) : q) + " comprar precio").put("max_results", 8).put("search_depth", "basic").put("include_domains", d).toString(), llave.isEmpty() ? "X-Tavily-Access-Mode" : "Authorization", llave.isEmpty() ? "keyless" : "Bearer " + llave, null);
+            if (!r[0].equals("200")) return l;
+            JSONArray j = new JSONObject(r[1]).optJSONArray("results");
+            for (int i = 0; j != null && i < j.length(); i++) { String u = j.getJSONObject(i).optString("url"), t = j.getJSONObject(i).optString("title").trim(); if (u.matches("https://.+") && !t.isEmpty()) l.add(new String[]{t.length() > 90 ? t.substring(0, 90) + "…" : t, u}); }
+        } catch (Exception e) { /* quedan las busquedas directas */ }
+        return l;
+    }
+    /** Siempre sirven: abren la busqueda dentro de cada tienda. */
+    static String[][] enTiendas(String q) {
+        String c;
+        try { c = java.net.URLEncoder.encode(q, "UTF-8"); } catch (Exception e) { c = ""; }
+        return new String[][]{{"Mercado Libre", "https://listado.mercadolibre.com.mx/" + c.replace("+", "-")}, {"Amazon México", "https://www.amazon.com.mx/s?k=" + c}, {"Google Shopping", "https://www.google.com/search?tbm=shop&hl=es-419&gl=mx&q=" + c}};
+    }
+
     /** {codigo, respuesta} */
     private static String[] mandar(String u, String cuerpo, String k, String v, String nada) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();

@@ -26,8 +26,8 @@ final class Anotar {
         if (f.matches() && !t.matches(".*\\b(tiempo|pila|bateria|cancion|fiesta|datos|saldo de|pesos|vuelos?)\\b.*")) { a.tipo = "compra"; a.concepto = pelar(f.group(1)); return a.concepto.isEmpty() ? null : a; }
         f = Pattern.compile("^(?:(?:nueva|otra|una) )?(?:tarea|pendiente)(?: nueva| pendiente)? (?!de hoy|de mañana$|para hoy|pendiente)(.+)|^(?:que )?no se me (?:olvide|vaya a olvidar) (.+)|^(?:tengo )(?:un |de )?pendiente (.+)").matcher(t);
         if (f.matches()) { a.tipo = "tarea"; a.concepto = pelar(f.group(1) != null ? f.group(1) : f.group(2) != null ? f.group(2) : f.group(3)); return a.concepto.isEmpty() ? null : a; }
-        if (t.matches("^(gaste|pague|me gaste) .+") || t.matches(ini + "\\bgastos?\\b.*")) a.tipo = "gasto";
-        else if (t.matches("^(gane|cobre|me pagaron|recibi) .+") || t.matches(ini + "\\b(ingresos?|ganancias?|propinas?)\\b.*")) a.tipo = "ingreso";
+        if (t.matches("^(gaste|pague|me gaste) .+") || t.matches("^(un )?gasto( nuevo)? (de|por) .+") || t.matches(ini + "\\bgastos?\\b.*")) a.tipo = "gasto";
+        else if (t.matches("^(gane|cobre|me pagaron|recibi) .+") || t.matches(ini + "\\b(ingresos?|ganancias?|propinas?|cobros?|pago de cliente)\\b.*") || t.matches("^(un |el )?(ingreso|cobro)( nuevo)? (de|por) .+")) a.tipo = "ingreso";
         else if (t.matches(ini + "\\b(compras|lista (?:del |de |de la |de el |para el )?(?:super|mandado|compras|despensa|mercado|tienda))\\b.*")) a.tipo = "compra";
         else if (t.matches(ini + "\\b(tareas?|pendientes?|recordatorios?)\\b.*")) a.tipo = "tarea";
         else if (t.matches("^(?:guarda|anota|apunta|registra|agrega|añade|mete|suma)(?:me|lo|le)? (?:que )?(?:me )?(gaste|pague|compre)\\b.*")) a.tipo = "gasto";
@@ -62,17 +62,17 @@ final class Anotar {
                 }
             }
             if (a.monto == 0 || a.monto > 9999999) a.monto = -1;
-            Matcher m = Pattern.compile("(?:^| )(?:en|con|por|de|a)?(?: la| mi)? ?(efectivo|tarjeta(?: de (?:credito|debito))?|transferencia|credito|debito|mercado pago)\\b").matcher(c);
+            Matcher m = Pattern.compile("(?:^| )(?:en|con|por|de|a)?(?: la| mi)? ?(efectivo|tarjeta(?: de (?:credito|debito))?|transferencia(?: bancaria)?|spei|deposito|credito|debito|terminal|clip|(?:qr de )?mercado ?pago|cash)\\b").matcher(c);
             if (m.find()) {
                 String g = m.group(1);
-                a.pago = g.startsWith("tarjeta") || g.contains("credito") || g.contains("debito") ? "tarjeta" : g;
+                a.pago = g.startsWith("tarjeta") || g.matches("credito|debito|terminal|clip") ? "tarjeta" : g.startsWith("transferencia") || g.matches("spei|deposito") ? "transferencia" : g.contains("mercado") ? "mercado pago" : "efectivo";
                 c = (c.substring(0, m.start()) + " " + c.substring(m.end())).trim();
             }
         }
         c = " " + c + " ";
         c = c.replaceAll("^ (" + VERBO + "|gaste|me gaste|pague|gane|cobre|me pagaron|recibi) ", " ");
         c = c.replaceAll("^ ?(que )?(me )?(gaste|pague|gane|cobre|compre|pagaron|dieron|depositaron|recibi) ", " ");
-        c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del |lista para el )*(gastos?|ingresos?|ganancias?|compras|super|mandado|despensa|mercado|tareas?|pendientes?|recordatorios?) ", " ");
+        c = c.replaceFirst(" (?:en |a |como |de |mi |mis |la |las |los |un |una |el |otro |otra |lista de |lista del |lista para el )*(gastos?|ingresos?|cobros?|ganancias?|compras|super|mandado|despensa|mercado|tareas?|pendientes?|recordatorios?) ", " ");
         if (dinero) c = c.replaceAll(" (pesos|varos|mxn|peso)(?= )", " ");
         String antes;
         do { antes = c; c = c.replaceAll("\\s+", " ").replaceAll("^ (de|en|por|para|a|que|del|la|el|los|las|un|una|como|mi) ", " ").replaceAll(" (de|en|por|para|a|que|del|la|el|con|y) $", " "); } while (!c.equals(antes));
@@ -114,7 +114,7 @@ final class Anotar {
     static boolean presume(String s) { return Comandos.limpiar(s).matches(".*\\b(guarde|guardado|guardada|guardo|anote|anotado|anotada|anoto|registre|registrado|registrada|registro|apunte|apuntado|apuntada|agregue|agregado|agregada|ya quedo|queda)\\b.*"); }
     static boolean suena(String s) { String t = Comandos.limpiar(s); return t.matches(".*\\b(guard|anot|apunt|registr|agreg|gast|pag|cobr|gan|ingres)\\w*.*") && cantidad(s.toLowerCase(Locale.ROOT), t); }
 
-    private static double valor(String s) {
+    static double valor(String s) {
         if (s.equals("ciento")) return 100;
         if (s.equals("mil")) return 0;
         if (s.equals("uno") || s.equals("una")) return -1;
@@ -135,6 +135,7 @@ final class Anotar {
     String resumen() {
         if (tipo.equals("compra")) return "Compras: " + concepto;
         if (tipo.equals("tarea")) return "Tarea: " + concepto;
+        if (tipo.equals("nota")) return "Nota: " + (concepto.length() > 50 ? concepto.substring(0, 50).replace('\n', ' ') + "…" : concepto);
         return (tipo.equals("gasto") ? "Gasto" : "Ingreso") + " de " + montoTexto() + " pesos" + (concepto.isEmpty() ? "" : ", " + concepto) + (pago.isEmpty() ? "" : ", " + pago);
     }
 }

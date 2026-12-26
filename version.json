@@ -1,7 +1,7 @@
 {
- "codigo": 44,
- "nombre": "2.33",
- "archivo": "Alexia-2.33.apk",
- "sha256": "e45451f33906629e511526aca17436b0b31050cfa44d901d6299389e94f9c0e0",
- "cambios": "Compras y tareas por voz a Productividad, con alarma, y sin internet no se pierde nada"
+ "codigo": 45,
+ "nombre": "2.34",
+ "archivo": "Alexia-2.34.apk",
+ "sha256": "e053c1192ddf6f282678191224e4d7c71cd7ce2a0f4cf81f009afcdba68e9e65",
+ "cambios": "Grabadora de notas con texto, tickets a Productividad y dónde comprar lo que ves"
 }

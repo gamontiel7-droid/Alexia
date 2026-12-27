@@ -329,7 +329,7 @@ public final class Enlazado extends Service {
         telWifi = j.optInt("wifi") == 1;
         porWifi = j.optBoolean("porwifi");
         final long vz = j.optLong("voz");
-        final int mo = modo; final boolean pl = j.optBoolean("platica"), pw = porWifi;
+        final int mo = modo; final boolean pl = j.optBoolean("platica") || j.optBoolean("bajito"), pw = porWifi;
         h.post(new Runnable() { @Override public void run() { if (sonido != null && fase == LISTO) sonido.fijar(pw, mo, pl, vz); } });
         String tr = j.optString("traje", "?");
         if (!tr.equals("?") && !tr.equals(Orbe.traje()) && tr.length() < 4000) { Orbe.ponerTraje(tr); p(this).edit().putString("traje", tr).apply(); }

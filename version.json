@@ -1,7 +1,39 @@
 {
- "codigo": 69,
- "nombre": "2.58",
- "archivo": "Alexia-2.58.apk",
- "sha256": "d7ee322bdfe3557bf009b4dcbc335d5e9e6ff3828ea218e4b979cd14e1c3cbfd",
- "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
+ "codigo": 70,
+ "nombre": "2.59",
+ "archivo": "Alexia-2.59.apk",
+ "sha256": "0ba89a885b49f68253cfe85aed488fa34b546c2c5c3fd82943efdb3e55ffd5d5",
+ "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado",
+ "historia": [
+  {
+   "codigo": 70,
+   "nombre": "2.59",
+   "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado"
+  },
+  {
+   "codigo": 69,
+   "nombre": "2.58",
+   "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
+  },
+  {
+   "codigo": 68,
+   "nombre": "2.57",
+   "cambios": "Botón Animar: con él apagado, el personaje solo toma nota y busca"
+  },
+  {
+   "codigo": 67,
+   "nombre": "2.56",
+   "cambios": "El personaje es solo la imagen y no bloquea nada. Spotify del teléfono primero, canción correcta, Gomi con pareja y vestuario, reloj grande"
+  },
+  {
+   "codigo": 65,
+   "nombre": "2.54",
+   "cambios": "Personaje animado, diseñador y “vamos al más cercano”"
+  },
+  {
+   "codigo": 64,
+   "nombre": "2.53",
+   "cambios": "Sigue la plática y razona sobre el tema"
+  }
+ ]
 }

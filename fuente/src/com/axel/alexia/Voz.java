@@ -1102,6 +1102,7 @@ public final class Voz extends Service implements Control.Dueno {
         estado = OYENDO;
         intentos = 0;
         final int mio = ++turno;
+        encima = natural = false;
         final Corrido co = corrido;
         if (co != null) co.turno = mio;
         segunda = false;
@@ -3104,6 +3105,7 @@ public final class Voz extends Service implements Control.Dueno {
     void decir(String t, final Runnable despues, boolean oirDespues) {
         callar();
         turno++;
+        encima = natural = false;
         contesto = t;
         preguntando = oirDespues;
         // Lo que se resuelve sin Gemini tambien se le cuenta, para que siga el hilo. Mensajes y llamadas no.
@@ -3133,8 +3135,8 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     // Tono en semitonos y velocidad en por ciento; valen igual para las dos voces.
-    private float tonoVoz() { return (float) Math.pow(2, Datos.p(this).getInt("voz_tono", 0) / 12.0); }
-    private float ritmo() { return Datos.p(this).getInt("voz_ritmo", 100) / 100f; }
+    private float tonoVoz() { return natural ? 1 : (float) Math.pow(2, Datos.p(this).getInt("voz_tono", 0) / 12.0); }
+    private float ritmo() { return natural ? 1 : Datos.p(this).getInt("voz_ritmo", 100) / 100f; }
 
     /** Voces en español guardadas en el telefono: no usan internet ni tienen tope. */
     java.util.List<android.speech.tts.Voice> vocesPropias() {
@@ -3246,7 +3248,7 @@ public final class Voz extends Service implements Control.Dueno {
     private void ecualizar(MediaPlayer m) {
         android.content.SharedPreferences p = Datos.p(this);
         int g = p.getInt("voz_graves", 0), d = p.getInt("voz_medios", 0), a = p.getInt("voz_agudos", 0);
-        if (g == 0 && d == 0 && a == 0) return;
+        if (natural || g == 0 && d == 0 && a == 0) return;
         try {
             ecual = new android.media.audiofx.Equalizer(0, m.getAudioSessionId());
             short[] r = ecual.getBandLevelRange();
@@ -3285,8 +3287,9 @@ public final class Voz extends Service implements Control.Dueno {
     private AudioFocusRequest bajo;
     private boolean conBajo;
     private void pedirFoco() {
+        if (conBajo && platica != 2 && !encima) { conBajo = false; if (bajo != null) audio.abandonAudioFocusRequest(bajo); } // venia hablando el DJ y ahora si hay que callar la musica
         if (conBajo) { if (bajo != null) audio.requestAudioFocus(bajo); return; } // si empezo otra cancion, se le vuelve a pedir que baje
-        if (platica == 2) {
+        if (platica == 2 || encima) {
             // Primero se suelta la pausa para que la musica regrese, y luego se le pide que baje.
             if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; }
             conBajo = true;
@@ -3301,6 +3304,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!conFoco) conFoco = audio.requestAudioFocus(foco) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
     private void soltarFoco() {
+        encima = natural = false;
         if (conBajo) { conBajo = false; if (bajo != null) audio.abandonAudioFocusRequest(bajo); }
         if (conFoco) { audio.abandonAudioFocusRequest(foco); conFoco = false; } }
 
@@ -3332,23 +3336,112 @@ public final class Voz extends Service implements Control.Dueno {
             if (id.equals(pistaId)) return;
             if (audio.isMusicActive()) revive();
             pistaId = id;
+            if (dj && !remix) h.postDelayed(new Runnable() { @Override public void run() { if (!cerrado) prepararCabina(); } }, 15000);
             if (!dj || remix || antes.isEmpty()) return;
-            if (++djCuenta % 2 != 0) return;
+            boolean lista = vozDj() != 2 && deCancion(pista, artista).exists();
+            if (++djCuenta % 2 != 0 && !lista) return;
+            if (lista) djCuenta = 0;
             final String esta = id;
             h.postDelayed(new Runnable() { @Override public void run() { if (dj && !remix && estado == ESPERA && esta.equals(pistaId)) presentar(); } }, 1200);
     }
 
+    // ---------- La cabina: el DJ habla encima de la cancion, sin pararla ----------
+    /** encima: se habla mientras la musica sigue, solo le baja. natural: el audio ya viene con su propia voz. */
+    private volatile boolean encima, natural;
+    private volatile boolean grabandoDj;
+    private long djPedida = 0;
+    private int sueltaN = -1;
+    private int vozDj() { return Datos.p(this).getInt("dj_voz", 0); } // 0 hombre, 1 mujer, 2 la misma de Alexia
+    private File cabina() { File d = new File(getFilesDir(), "dj"); d.mkdirs(); return d; }
+    private File deCancion(String p, String a) { return new File(cabina(), "c" + vozDj() + "_" + Locutor.clave(p, a) + ".wav"); }
+    private File deSuelta(int k) { return new File(cabina(), "g" + vozDj() + "_" + k + ".wav"); }
+    /** Una presentacion que no nombra la cancion; se quedan guardadas, asi siempre hay una con buena voz. */
+    private File sueltaLista() {
+        List<Integer> l = new ArrayList<Integer>();
+        for (int k = 0; k < Locutor.CUANTAS; k++) if (k != sueltaN && deSuelta(k).exists()) l.add(k);
+        if (l.isEmpty()) return null;
+        sueltaN = l.get(new java.util.Random().nextInt(l.size()));
+        return deSuelta(sueltaN);
+    }
     private void presentar() {
-        final String p = pista, a = artista;
-        if (!conGemini()) { decir("Aquí con ustedes, " + p + ", de " + a, null, false); return; }
-        final int mio = turno;
+        File f = vozDj() == 2 ? null : deCancion(pista, artista);
+        String t = pista + ", de " + artista;
+        if (f != null && !f.exists()) f = sueltaLista();
+        djDice(f, f == null ? Locutor.presenta(pista, artista) : t);
+        prepararCabina();
+    }
+    private void djDice(File a, String t) {
+        callar();
+        turno++;
+        contesto = t;
+        preguntando = false;
+        if (mudo || a == null && !ttsListo) return;
+        estado = HABLANDO;
+        alTerminar = null;
+        oirAlTerminar = false;
+        encima = true;
+        natural = a != null;
+        pedirFoco();
+        final int f = ++frase;
+        if (a != null) sonar(a, t, f); else delTelefono(t, f);
+        if (estado != HABLANDO) return;
+        arrancarOido();
+        h.postDelayed(new Runnable() { @Override public void run() { fin("f" + f); } }, 22000);
+    }
+    /** Ve que canciones siguen y graba de una vez sus presentaciones. Si ya estan, aprovecha para guardar frases sueltas. */
+    private void prepararCabina() {
+        if (!dj || remix || vozDj() == 2 || !conGemini() || !internet() || grabandoDj || SystemClock.elapsedRealtime() < djPedida || !Gemini.puedeHablar()) return;
+        grabandoDj = true;
+        djPedida = SystemClock.elapsedRealtime() + 90000;
         final String llave = Datos.p(this).getString("gemini", "");
-        red.execute(new Runnable() { @Override public void run() {
-            final Gemini.Respuesta r = gemini.preguntar(llave, "Presenta como DJ esta canción que acaba de empezar, en una sola frase, sin cambiarla: " + p + " de " + a, "modo DJ activo");
-            h.post(new Runnable() { @Override public void run() {
-                if (mio == turno && estado == ESPERA && dj && !remix && r.error == null && p.equals(pista)) decir(r.decir, null, false);
-            } });
+        final boolean hombre = vozDj() == 0;
+        musica.execute(new Runnable() { @Override public void run() {
+            final List<File> fs = new ArrayList<File>(); final List<String> ts = new ArrayList<String>();
+            try {
+                List<String[]> l = web.conectado() ? web.fila() : new ArrayList<String[]>();
+                boolean cerca = l.size() < 2 || deCancion(l.get(0)[0], l.get(0)[1]).exists() || deCancion(l.get(1)[0], l.get(1)[1]).exists();
+                // Una si y una no, como las presenta: cuatro por peticion.
+                if (!cerca) for (int i = 1; i < l.size() && ts.size() < 4; i += 2) { File f = deCancion(l.get(i)[0], l.get(i)[1]); if (!f.exists() && !fs.contains(f)) { fs.add(f); ts.add(Locutor.presenta(l.get(i)[0], l.get(i)[1])); } }
+            } catch (Exception e) { /* se graban sueltas */ }
+            if (ts.isEmpty()) for (int k = 0; k < Locutor.CUANTAS && ts.size() < 5; k++) if (!deSuelta(k).exists()) { fs.add(deSuelta(k)); ts.add(Locutor.suelta(k)); }
+            if (ts.isEmpty()) { grabandoDj = false; return; }
+            new Thread(new Runnable() { @Override public void run() { // aparte: grabar tarda y no debe atrasar las respuestas
+                try {
+                    short[] s = Gemini.hablar(llave, Locutor.pide(ts, hombre), hombre ? "Puck" : "Laomedeia");
+                    List<short[]> r = s == null ? null : Locutor.separar(s, Gemini.hzVoz, ts.size());
+                    if (r != null) for (int i = 0; i < r.size(); i++) escribir(fs.get(i), Locutor.wav(r.get(i), Gemini.hzVoz));
+                    if (r == null) djPedida = SystemClock.elapsedRealtime() + 5 * 60000L; // no salio: que no se gaste el cupo de hoy
+                    limpiarCabina();
+                } catch (Exception e) { /* sigue con lo que haya */ }
+                grabandoDj = false;
+            } }, "cabina").start();
         } });
+    }
+    private static void escribir(File f, byte[] b) throws java.io.IOException { File t = new File(f.getPath() + ".t"); java.io.FileOutputStream o = new java.io.FileOutputStream(t); try { o.write(b); } finally { o.close(); } if (!t.renameTo(f)) t.delete(); }
+    /** De canciones se guardan las 14 ultimas. */
+    private void limpiarCabina() {
+        File[] l = cabina().listFiles();
+        if (l == null) return;
+        java.util.Arrays.sort(l, new java.util.Comparator<File>() { @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
+        int n = 0;
+        for (File f : l) if (f.getName().startsWith("c") && ++n > 14 || f.getName().endsWith(".t")) f.delete();
+    }
+    /** Desde los ajustes: oir como suena. */
+    void probarDj() {
+        if (estado == OYENDO) return;
+        if (vozDj() == 2) { djDice(null, Locutor.suelta(1)); return; }
+        File f = sueltaLista();
+        if (f != null) { djDice(f, "Voz del DJ"); return; }
+        if (!conGemini()) { decir("Para esa voz, guarda tu llave de Gemini en los ajustes.", null, false); return; }
+        aviso = "Grabando la voz del DJ. Tarda unos segundos…";
+        final String llave = Datos.p(this).getString("gemini", ""); final boolean hombre = vozDj() == 0;
+        new Thread(new Runnable() { @Override public void run() {
+            final List<String> ts = new ArrayList<String>(); for (int k = 0; k < 5; k++) ts.add(Locutor.suelta(k));
+            boolean ok = false;
+            try { short[] s = Gemini.hablar(llave, Locutor.pide(ts, hombre), hombre ? "Puck" : "Laomedeia"); List<short[]> r = s == null ? null : Locutor.separar(s, Gemini.hzVoz, 5); if (r != null) { for (int i = 0; i < 5; i++) escribir(deSuelta(i), Locutor.wav(r.get(i), Gemini.hzVoz)); ok = true; } } catch (Exception e) { /* se avisa */ }
+            final boolean si = ok;
+            h.post(new Runnable() { @Override public void run() { if (cerrado) return; File g = si ? sueltaLista() : null; if (g != null) { aviso = ""; djDice(g, "Voz del DJ"); } else { aviso = "La voz natural no contestó ahorita. Mientras, el DJ usa la del teléfono."; djDice(null, Locutor.suelta(1)); } } });
+        } }, "cabina").start();
     }
 
     // ---------- Control desde el estereo ----------
@@ -3386,7 +3479,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!destinoEstereo.isEmpty() && SystemClock.elapsedRealtime() - destinoHora > 30 * 60000L) destinoEstereo = "";
         try {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
-                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
+                    .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("bajito", encima).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
                     .put("traje", Orbe.traje()).put("baile", baile()).put("liga", ligaBuzon()).put("pide", pideDireccion() == null || !porPermitir.peek().suelta ? "" : porPermitir.peek().lugar())
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();

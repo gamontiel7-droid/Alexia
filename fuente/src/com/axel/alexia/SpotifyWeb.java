@@ -286,6 +286,15 @@ class SpotifyWeb {
         return l;
     }
 
+    /** Las que siguen en la fila: titulo y artista. */
+    java.util.List<String[]> fila() throws Exception {
+        java.util.List<String[]> r = new java.util.ArrayList<String[]>();
+        String s = pedir("GET", "/me/player/queue", null);
+        JSONArray l = s.trim().isEmpty() ? null : new JSONObject(s).optJSONArray("queue");
+        for (int i = 0; l != null && i < l.length() && r.size() < 10; i++) { JSONObject x = l.optJSONObject(i); if (x != null && !x.optString("name").isEmpty() && x.optJSONArray("artists") != null) r.add(new String[]{x.optString("name"), artista(x)}); }
+        return r;
+    }
+
     void revolver(boolean si, String aparato) { try { pedir("PUT", "/me/player/shuffle?state=" + si + "&device_id=" + u(aparato), ""); } catch (Exception e) { /* suena en orden */ } }
 
     private static Eleccion contexto(Eleccion e, JSONObject x) throws Exception {

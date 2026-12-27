@@ -82,7 +82,7 @@ final class Muneco {
         g = l; t = ahora; modo = m; baile = b == null ? "" : b;
         float d = antes < 0 ? 1 : Math.max(0, Math.min(.1f, ahora - antes));
         antes = ahora;
-        boolean laptop = m == PENSANDO || m == ESPERA && baile.equals("laptop"), esc = baile.equals("traduce") && m != PENSANDO && m != DORMIDO || m == ESPERA && baile.matches(ESCENAS), baila = m == ESPERA && !baile.isEmpty() && !laptop && !esc;
+        boolean laptop = m == PENSANDO || m == ESPERA && baile.equals("laptop"), esc = baile.equals("traduce") && m != PENSANDO && m != DORMIDO || m == ESPERA && baile.matches(ESCENAS) || m == HABLANDO && baile.matches("dj|remix"), baila = m == ESPERA && !baile.isEmpty() && !laptop && !esc;
         if (rol < 1) latido += d * ritmo(baile) / 60f;
         vestir(baila ? baile : "");
         if (esc && !baile.equals("maneja")) { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; }
@@ -108,6 +108,7 @@ final class Muneco {
         if (esc) mueble(); else if (laptop) compu(); else if (m == OYENDO) libreta();
         brazo(-1); brazo(1);
         if (m != OYENDO && !laptop && !esc) enMano();
+        if (esc && m == HABLANDO && !baile.equals("traduce")) { String su = mano; mano = "microfono"; enMano(); mano = su; }
         g.regresa();
         if (dg >= 0 && dg < .8f) estrellas(dg); else if (t - cambio < .7f && rol < 1) nubecita(t - cambio); else if (esc) { if (baile.equals("traduce")) globos(); else if (!baile.equals("maneja")) notas(); } else if (baila) { if (rol < 1) notas(); } else if (m == DORMIDO) zetas(); else if (laptop) ideas();
         g.regresa();
@@ -183,7 +184,8 @@ final class Muneco {
             float ra = 13 * sen(b * 12.566f) * ((int) b % 4 > 1 ? 1 : .2f);
             q[AI] = 38; q[BI] = -14 + ra; q[AD] = 38; q[BD] = -14 - ra;
             if (v == 0) { q[AD] = 104; q[BD] = 208; } else { q[AI] = 104; q[BI] = 208; }
-            if (aire) { q[AI] = q[AD] = 132 + 14 * s; q[BI] = q[BD] = 172 + 12 * s; q[Y] = -14 * r; }
+            if (modo == HABLANDO) { q[BOCA] = .25f + .75f * Math.abs(sen(t * 9) * sen(t * 5.3f + 1)); q[AI] = 38; q[BI] = -14 + ra; q[AD] = 38; q[BD] = 192; } // al microfono
+            else if (aire) { q[AI] = q[AD] = 132 + 14 * s; q[BI] = q[BD] = 172 + 12 * s; q[Y] = -14 * r; }
         }
     }
     /** Lo que va enfrente de el: la mesa de mezclas o el coche. */

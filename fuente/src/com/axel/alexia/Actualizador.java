@@ -55,7 +55,7 @@ public final class Actualizador extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() { @Override public void run() {
             try {
-                leer();
+                leer(); juntar(actual(app));
                 Datos.p(app).edit().putLong("buscado", System.currentTimeMillis()).apply();
                 if (!hay(app)) { Paquete.archivo(app).delete(); revisado = ""; }
                 mensaje = hay(app) ? "Hay una versión nueva" : avisar ? "Ya tienes la versión más nueva" : "";
@@ -64,6 +64,14 @@ public final class Actualizador extends BroadcastReceiver {
         } }).start();
     }
 
+    private static volatile org.json.JSONArray historia;
+    /** Cada version trae completas a las anteriores: aqui se juntan las novedades de todas las que se salto. */
+    private static void juntar(int tiene) { cambios = Novedades.juntas(historia, tiene, cambios); }
+    static final class Novedades { static String juntas(org.json.JSONArray l, int tiene, String sola) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; l != null && i < l.length() && i < 12; i++) { JSONObject x = l.optJSONObject(i); if (x != null && x.optInt("codigo") > tiene) s.append(s.length() == 0 ? "" : "\n").append("• ").append(x.optString("nombre")).append(": ").append(x.optString("cambios")); }
+        return s.length() == 0 ? sola : s.toString();
+    } }
     private static void leer() throws Exception {
         JSONObject j = new JSONObject(datos("version.json"));
         String a = j.getString("archivo");
@@ -72,6 +80,7 @@ public final class Actualizador extends BroadcastReceiver {
         archivo = a;
         huella = j.getString("sha256");
         cambios = j.optString("cambios");
+        historia = j.optJSONArray("historia");
         nueva = j.getInt("codigo");
     }
 
@@ -90,7 +99,7 @@ public final class Actualizador extends BroadcastReceiver {
     private static boolean enCamino() { return mandada > 0 && System.currentTimeMillis() - mandada < 90000; }
     /** El primer toque instala como siempre; si no quedo, el segundo usa el instalador normal del telefono, que si dice que paso. */
     static void instalar(Context c) {
-        if (enlaceListo(c) && Datos.p(c).getInt("act_toque", 0) == nueva) { mensaje = "Lo intento con el instalador del teléfono. Toca Instalar."; abrirEnlace(c); return; }
+        if (System.currentTimeMillis() - Datos.p(c).getLong("buscado", 0) < 300000 && enlaceListo(c) && Datos.p(c).getInt("act_toque", 0) == nueva) { mensaje = "Lo intento con el instalador del teléfono. Toca Instalar."; abrirEnlace(c); return; }
         Datos.p(c).edit().putInt("act_toque", nueva).apply();
         instalar(c, false, false);
     }

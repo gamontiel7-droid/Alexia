@@ -1,7 +1,39 @@
 {
- "codigo": 36,
- "nombre": "3.23",
- "archivo": "Estereo-3.23.apk",
- "sha256": "8f8f7778bbd7d3726a94df8ba2627905d2c622caac3e66b1eca052ab26f7802f",
- "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
+ "codigo": 37,
+ "nombre": "3.24",
+ "archivo": "Estereo-3.24.apk",
+ "sha256": "13fbcfdf06c0225fb78bc679e3292a05ac375f868b469ebb9a4ed0d4027f7583",
+ "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado",
+ "historia": [
+  {
+   "codigo": 37,
+   "nombre": "3.24",
+   "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado"
+  },
+  {
+   "codigo": 36,
+   "nombre": "3.23",
+   "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
+  },
+  {
+   "codigo": 35,
+   "nombre": "3.22",
+   "cambios": "Botón Animar: con él apagado, el personaje solo toma nota y busca"
+  },
+  {
+   "codigo": 34,
+   "nombre": "3.21",
+   "cambios": "El personaje es solo la imagen y no bloquea nada. Spotify del teléfono primero, canción correcta, Gomi con pareja y vestuario, reloj grande"
+  },
+  {
+   "codigo": 32,
+   "nombre": "3.19",
+   "cambios": "Personaje animado, diseñador y “vamos al más cercano”"
+  },
+  {
+   "codigo": 31,
+   "nombre": "3.18",
+   "cambios": "Sigue la plática y razona sobre el tema"
+  }
+ ]
 }

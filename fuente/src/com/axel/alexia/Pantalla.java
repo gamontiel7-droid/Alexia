@@ -199,6 +199,8 @@ public final class Pantalla extends Piezas {
         vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
         vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
         vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(gira("dj_voz", new String[]{"Voz del DJ: hombre, natural", "Voz del DJ: mujer, natural", "Voz del DJ: la misma de Alexia"}), alto());
+        vo.addView(boton("Oír al DJ", new Runnable() { @Override public void run() { if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.probarDj(); } }), alto());
         vo.addView(interruptor("Entenderte de corrido, sin esperar después del nombre", "de_corrido", false));
         vo.addView(interruptor("Voz más natural cuando hay internet", "voz_fina", true));
         vo.addView(boton("Estilo mayordomo elegante", new Runnable() { @Override public void run() { mayordomo(true); } }), alto());
@@ -910,7 +912,7 @@ public final class Pantalla extends Piezas {
         }
         if (!sb.toString().contentEquals(estereo.getText())) estereo.setText(sb);
         String nv = "Tienes la versión " + Actualizador.version(Pantalla.this) + (Actualizador.mensaje.isEmpty() ? "" : "\n" + Actualizador.mensaje)
-                + (Actualizador.hay(Pantalla.this) && !Actualizador.novedades().isEmpty() ? "\n" + Actualizador.novedades() : "");
+                + (Actualizador.hay(Pantalla.this) && !Actualizador.novedades().isEmpty() ? "\nTrae todo lo que te falta:\n" + Actualizador.novedades() : "");
         if (!nv.contentEquals(version.getText())) version.setText(nv);
         String tb = Actualizador.textoBoton(Pantalla.this);
         if (!tb.contentEquals(actualizar.getText())) actualizar.setText(tb);

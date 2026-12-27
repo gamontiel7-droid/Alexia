@@ -199,6 +199,41 @@ final class Gemini {
         return new String[]{"", error};
     }
 
+    // Voces naturales. Cada modelo tiene su propio cupo gratis al dia; si uno se acaba, se prueba el que sigue.
+    private static final String[] HABLAN = {"gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"};
+    private static final java.util.Map<String, Long> DESCANSA = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+    static volatile int hzVoz = 24000;
+    static boolean puedeHablar() { for (String m : HABLAN) if (!DESCANSA.containsKey(m) || DESCANSA.get(m) < System.currentTimeMillis()) return true; return false; }
+    /** Texto a voz natural. null: hoy ya no se puede o no hay internet. */
+    static short[] hablar(String llave, String pide, String voz) {
+        for (String m : HABLAN) {
+            Long d = DESCANSA.get(m);
+            if (d != null && d > System.currentTimeMillis()) continue;
+            HttpURLConnection c = null;
+            try {
+                JSONObject cu = new JSONObject().put("contents", new JSONArray().put(turno("user", pide))).put("generationConfig", new JSONObject().put("responseModalities", new JSONArray().put("AUDIO"))
+                    .put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", voz)))));
+                c = (HttpURLConnection) new URL(BASE + m + ":generateContent").openConnection();
+                c.setRequestMethod("POST"); c.setConnectTimeout(8000); c.setReadTimeout(60000); c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                c.setRequestProperty("x-goog-api-key", llave);
+                c.getOutputStream().write(cu.toString().getBytes("UTF-8"));
+                int k = c.getResponseCode();
+                if (k != 200) { DESCANSA.put(m, System.currentTimeMillis() + (k == 429 ? 40 : k >= 500 ? 3 : 24 * 60) * 60000L); continue; }
+                JSONArray p = new JSONObject(todo(c.getInputStream())).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+                ByteArrayOutputStream b = new ByteArrayOutputStream(); String tipo = "";
+                for (int i = 0; i < p.length(); i++) { JSONObject x = p.getJSONObject(i).optJSONObject("inlineData"); if (x != null) { tipo = x.optString("mimeType"); b.write(android.util.Base64.decode(x.optString("data"), android.util.Base64.DEFAULT)); } }
+                if (b.size() < 20000) continue;
+                java.util.regex.Matcher z = java.util.regex.Pattern.compile("rate=(\\d{4,6})").matcher(tipo);
+                hzVoz = z.find() ? Integer.parseInt(z.group(1)) : 24000;
+                return Locutor.sonido(b.toByteArray());
+            } catch (java.net.UnknownHostException e) { return null; }
+            catch (Exception e) { DESCANSA.put(m, System.currentTimeMillis() + 3 * 60000L); }
+            finally { if (c != null) c.disconnect(); }
+        }
+        return null;
+    }
+
     private static String corto(String s) { return s.length() > 1300 ? s.substring(0, 1300) : s; }
     private static JSONObject turno(String rol, String t) throws Exception {
         return new JSONObject().put("role", rol).put("parts", new JSONArray().put(new JSONObject().put("text", t)));

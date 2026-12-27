@@ -57,7 +57,7 @@ public final class Disenar extends Piezas {
         dice.setGravity(Gravity.CENTER);
         c.addView(dice);
         LinearLayout bs = new LinearLayout(this);
-        String[][] m = {{"Baila cumbia", "cumbia"}, {"Salsa", "salsa"}, {"Reggaetón", "reggaeton"}, {"Pop", "pop"}, {"Balada", "balada"}, {"Rock", "rock"}, {"Banda", "banda"}, {"Bachata", "bachata"}, {"Electrónica", "electronica"}, {"Hip hop", "hiphop"}, {"Jazz", "jazz"}, {"Escucha", "1"}, {"Busca", "2"}, {"Habla", "3"}, {"Duerme", "4"}, {"DJ", "dj"}, {"Remix", "remix"}, {"Traduce", "traduce"}, {"Maneja", "maneja"}, {"Quieto", ""}};
+        String[][] m = {{"Baila cumbia", "cumbia"}, {"Salsa", "salsa"}, {"Reggaetón", "reggaeton"}, {"Pop", "pop"}, {"Balada", "balada"}, {"Rock", "rock"}, {"Banda", "banda"}, {"Bachata", "bachata"}, {"Electrónica", "electronica"}, {"Hip hop", "hiphop"}, {"Jazz", "jazz"}, {"Escucha", "1"}, {"Busca", "2"}, {"Habla", "3"}, {"Duerme", "4"}, {"DJ", "dj"}, {"Traduce", "traduce"}, {"Maneja", "maneja"}, {"Quieto", ""}};
         for (final String[] x : m) bs.addView(chico(x[0], new Runnable() { @Override public void run() { boolean n = x[1].matches("\\d"); orbe.modo(n ? Integer.parseInt(x[1]) : 0); orbe.bailaMuestra = n ? "" : x[1]; } }));
         c.addView(rueda(bs), alto());
         filaMios = new LinearLayout(this);

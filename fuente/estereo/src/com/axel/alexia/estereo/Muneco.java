@@ -179,7 +179,7 @@ final class Muneco {
             if (modo == HABLANDO) { hablar(); q[Y] = 6; q[MX] = .6f * sen(t * 1.3f); }
             else { boolean izq = t % 5 < 2.5f; q[CG] = izq ? -11 : 11; q[MX] = izq ? -.9f : .9f; q[CY] = 1.5f * Math.abs(sen(t * 3)); q[AI] = izq ? 104 : 26; q[BI] = izq ? 208 : -40; q[AD] = izq ? 26 : 104; q[BD] = izq ? -40 : 208; q[OJO] = t % 3.3f < .12f ? .05f : 1.18f; }
         } else { // DJ: una mano en el audifono, la otra raya el disco; en remix las dos al aire
-            boolean aire = baile.equals("remix") && (int) (b / 8) % 3 == 2; int v = (int) (b / 8) % 2;
+            boolean aire = (int) (b / 8) % 6 == 5; int v = (int) (b / 8) % 2;
             q[Y] = -4 * r; q[CG] = 8 * s; q[CY] = 5 * r; q[X] = 5 * sen(b * 1.57f); q[BOCA] = aire ? .9f : .3f;
             float ra = 13 * sen(b * 12.566f) * ((int) b % 4 > 1 ? 1 : .2f);
             q[AI] = 38; q[BI] = -14 + ra; q[AD] = 38; q[BD] = -14 - ra;
@@ -201,7 +201,7 @@ final class Muneco {
             g.color(0xFFE5383B); g.figura(new float[]{-60, 58 + y, 60, 58 + y, 70, 74 + y, 68, 96 + y, -68, 96 + y, -70, 74 + y}, false, 0); g.color(0xFFFF6B6B); g.linea(new float[]{-58, 60 + y, 58, 60 + y}, 4);
             g.color(0xFF1B2136); g.caja(-30, 76 + y, 30, 88 + y, 5, 0); g.color(0xFF9AA8C4); for (int i = -2; i <= 2; i++) g.linea(new float[]{i * 11, 78 + y, i * 11, 86 + y}, 2); for (int k = -1; k <= 1; k += 2) { g.color(alfa(0xFFFFF3B0, .35f)); g.ovalo(k * 50, 77 + y, 16, 14, 0); g.color(0xFFFFF8D8); g.ovalo(k * 50, 77 + y, 9.5f, 8.5f, 0); }
         } else {
-            boolean re = baile.equals("remix"); float e = (float) Math.exp(-4 * (latido % 1));
+            boolean re = (int) (latido / 8) % 6 > 3; float e = (float) Math.exp(-4 * (latido % 1));
             if (re) for (int i = 0; i < 4; i++) { float a = 34 * sen(t * 1.7f + i * 1.6f); g.guarda(); g.mueve(-66 + i * 44, 62); g.gira(a); g.color(alfa(i % 2 == 0 ? c2 : 0xFFFF4FD8, .1f + .14f * e)); g.figura(new float[]{-3, 0, 3, 0, 20, -150, -20, -150}, false, 0); g.regresa(); }
             g.color(0xFF232B45); g.caja(-76, 58, 76, 102, 9, 0); g.color(0xFF3A4568); g.caja(-76, 54, 76, 68, 7, 0);
             for (int k = -1; k <= 1; k += 2) { g.color(0xFF10131F); g.ovalo(k * 45, 60, 25, 9.5f, 0); g.color(0xFF55618A); g.ovalo(k * 45, 60, 18, 6.6f, 1.3f); g.ovalo(k * 45, 60, 12.5f, 4.6f, 1.3f); g.color(k < 0 ? c2 : c3); g.ovalo(k * 45, 60, 7, 2.7f, 0); double a = t * 7 * k; g.color(0xCCFFFFFF); g.linea(new float[]{k * 45 + 10 * cos(a), 60 + 3.6f * sen(a), k * 45 + 22 * cos(a), 60 + 8.2f * sen(a)}, 2); }

@@ -16,7 +16,21 @@ final class Locutor {
         "¡Y esto apenas comienza! No le cambies.", "Aquí la música manda, y tú nada más disfruta.", "Desde la cabina, puro ritmo para tu camino.", "¡Eso! Que se oiga hasta la última bocina.", "Relájate, respira, y deja que la música haga lo suyo.",
         "Si vas cantando, vas bien. ¡Con sentimiento!", "Buen camino, buena música y mejor compañía.", "¡Arriba ese ánimo! Que la que sigue también está buena.", "Tu DJ de confianza, sin comerciales y sin pausas.", "Y seguimos, seguimos, seguimos, porque aquí no se apaga nada.",
         "Un saludo para todos los que van trabajando. ¡Ánimo, que ya casi!", "¿Se siente el ritmo? ¡Claro que se siente!", "Manos al volante, oídos a la música.", "Esta cabina no descansa, y el buen gusto tampoco.", "Que no pare la fiesta, aunque vayamos despacito.",
-        "Puro sabor, puro sentimiento, pura buena vibra.", "Déjate llevar, que de la música me encargo yo.", "¡Venga ese coro! Nadie te está oyendo. Bueno, yo sí."};
+        "Puro sabor, puro sentimiento, pura buena vibra.", "Déjate llevar, que de la música me encargo yo.", "¡Venga ese coro! Nadie te está oyendo. Bueno, yo sí.",
+        "¿Se te antoja una en especial? Pídela, que esta cabina complace.", "Aquí se aceptan peticiones. Tú di cuál, y yo la pongo.", "¿Qué quieres oír después? Tú mandas, yo mezclo."};
+    /** Lo que alguien le pide al DJ: {que, "ya" o "luego"}. null: no es una cancion o artista en concreto; eso lo arma el DJ a su gusto. */
+    static String[] peticion(String dicho) {
+        String t = Comandos.limpiar(dicho);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^((?:(?:oye|dj|diyei|una peticion|te pido|me|puedes|podrias|quiero que|a ver|y|ahora|despues|luego|al rato|enseguida|porfa|por favor|ahi|ya) )*)"
+            + "(?:pon|pones|poner|ponernos|pongas|ponme|ponte|ponnos|toca|tocas|tocar|tocame|tocanos|echa|echame|echate|aventate|avientate|suelta|sueltame|sueltate|complaceme con|reproduce|reproduceme|quiero (?:oir|escuchar)|dedicame|dedica|forma)"
+            + " ((?:(?:en la fila|a la fila|en la lista|despues|luego|al rato|ahora|por favor|porfa) )*)(.+?)((?: (?:en la fila|a la fila|despues|luego|al rato|despues de esta|al terminar esta|cuando acabe(?: esta)?|para la que sigue|por favor|porfa|dj))*)$").matcher(t);
+        if (!m.matches()) return null;
+        String q = m.group(3).replaceAll("^(?:(?:la|una|otra|esa) )?(?:cancion|rola|rolita|tema|pieza) (?:(?:de|del|que se llama|llamada|que dice) )?", "").replaceAll("^(?:la|una|esa) (?:de|que dice|que se llama) (?=.)", "").replaceAll("^(?:a|al) (?=.)", "").replaceAll(" (?:en|de) spotify$", "").trim();
+        if (q.length() < 2 || Trato.idea(q) || SpotifyWeb.estilo(q) || q.matches("(?:algo|otra|otras|otro|mas|musica|canciones|rolas|puras?|puros?|lo que|la que|las que|esa|esta|eso|play|pausa|bloque|mis|unas?|unos?|variado|de todo)\\b.*") || q.matches(".*\\b(?:volumen|alarma|temporizador|recordatorio|mapa|ruta|waze|traductor|gasto|ingreso|tarea|nota|pesos|modo|animacion)\\b.*")) return null;
+        return new String[]{q, (m.group(1) + " " + m.group(2) + " " + m.group(4)).matches(".*\\b(?:fila|despues|luego|al rato|cuando acabe|al terminar|para la que sigue)\\b.*") ? "luego" : "ya"};
+    }
+    private static final String[] VA = {"¡Va la petición!", "¡Petición aceptada!", "¡Uf, qué buen gusto! Ahí te va.", "¡Esa me la sé! Va.", "Lo que tú pidas, en esta cabina se cumple.", "¡Complaciendo peticiones!"};
+    static String va() { return VA[R.nextInt(VA.length)]; }
     static final int CUANTAS = SUELTAS.length;
     private static final Random R = new Random();
     private static final List<Integer> usadas = new ArrayList<Integer>();

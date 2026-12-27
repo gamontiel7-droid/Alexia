@@ -326,16 +326,13 @@ public final class Pantalla extends Piezas {
         } }), alto());
 
         dj.addView(interruptor("Seguir oyendo después de contestar", "seguir_platica", true));
-        LinearLayout me = tarjeta(l, "Remix: canciones entrelazadas");
-        me.addView(texto("La mezcla la hace Spotify. Actívala una sola vez en este teléfono, con el auto detenido:\n1. Abre Spotify y toca tu foto.\n2. Ajustes y privacidad > Reproducción.\n3. Sube Crossfade a 12 segundos.\n4. Prende Automix, si aparece.\nLuego di: “pon un remix de cumbias”.", 16, SUAVE));
+        LinearLayout me = tarjeta(l, "Que el DJ una las canciones");
+        me.addView(texto("La mezcla la hace Spotify. Actívala una sola vez en este teléfono, con el auto detenido:\n1. Abre Spotify y toca tu foto.\n2. Ajustes y privacidad > Reproducción.\n3. Sube Crossfade a 12 segundos.\n4. Prende Automix, si aparece.\nLuego di: “modo DJ”, o “pon una mezcla de cumbias”.", 16, SUAVE));
         me.addView(boton("Abrir Spotify", new Runnable() { @Override public void run() {
             Intent i = getPackageManager().getLaunchIntentForPackage(Voz.SPOTIFY);
             if (i == null) aviso("No tienes instalado Spotify"); else ir(i);
         } }), alto());
         me.addView(interruptor("Ya lo activé en Spotify", "mezcla_lista", false));
-        me.addView(boton("Poner o quitar el remix", new Runnable() { @Override public void run() {
-            if (Voz.actual == null) aviso("Primero enciende a Alexia"); else Voz.actual.orden("remix");
-        } }), alto());
 
         LinearLayout go = tarjeta(l, "Usar a Alexia en lugar de Google");
         go.addView(texto("Deja apretado el botón de inicio, o desliza desde una esquina, y sale Alexia.\n1. Toca el botón de abajo.\n2. Entra a “App de asistente digital” y elige Alexia.\nNo borres la app Google: Alexia usa su servicio para entender tu voz.", 16, SUAVE));

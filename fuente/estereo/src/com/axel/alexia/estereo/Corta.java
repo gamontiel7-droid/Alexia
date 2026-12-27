@@ -23,7 +23,7 @@ final class Corta {
     private final Orbe orbe;
     private final Simbolo pausa;
     private final TextView letrero;
-    private Button dj, remix;
+    private Button dj;
     private Numeros hora, km;
     private Button vivo;
     private int vivoAntes = -1;
@@ -36,7 +36,7 @@ final class Corta {
     private final Button grande;
     /** Esta encima de Waze porque la division no salio: el boton grande sirve para volver a intentarla. */
     void dividir() { grande.setText("Dividir pantalla"); }
-    private int djAntes = -1, rxAntes = -1;
+    private int djAntes = -1;
 
     Corta(Context c, final Enlazado e, FrameLayout f, int W, int H, Runnable completa, Runnable cerrar, Runnable lado) {
         this.c = c; this.e = e; this.f = f; this.W = W; this.H = H;
@@ -111,7 +111,7 @@ final class Corta {
         if (numeros) { f.addView(hora); f.addView(km); } // hasta arriba, para poder agarrarlos donde esten
     }
     private FrameLayout cajon;
-    private void cerrarMenu() { if (cajon != null) { f.removeView(cajon); cajon = null; dj = remix = null; } }
+    private void cerrarMenu() { if (cajon != null) { f.removeView(cajon); cajon = null; dj = null; } }
     /** Los mismos botones que en pantalla completa, en grande. encima: no esta dividida de verdad, sino sobre el mapa. */
     private void menu(final boolean encima) {
         if (cajon != null) { cerrarMenu(); return; }
@@ -120,7 +120,7 @@ final class Corta {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF80B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); cajon.setBackground(g);
         final boolean sin = e.fase == Enlazado.SOLO;
-        String[][] z = {{"Llamadas", "llamadas"}, {sin ? "Buscar" : "Remix", "remix"}, {sin ? "Géneros" : "DJ", "dj"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {Orbe.traje().isEmpty() ? "Pantalla completa" : Orbe.animar ? "Animar: SÍ" : "Animar: NO", Orbe.traje().isEmpty() ? "menu" : "animar"}, {"Traductor", "traductor"}, {"Cerrar menú", ""}};
+        String[][] z = {{"Llamadas", "llamadas"}, {sin ? "Buscar" : "DJ", sin ? "remix" : "dj"}, {sin ? "Géneros" : "Mensajes", sin ? "dj" : "mensajes"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {Orbe.traje().isEmpty() ? "Pantalla completa" : Orbe.animar ? "Animar: SÍ" : "Animar: NO", Orbe.traje().isEmpty() ? "menu" : "animar"}, {"Traductor", "traductor"}, {"Cerrar menú", ""}};
         float w = W - 20 * u, al = H - 72 * u, bw = (w - 30 * u) / 2, bh = (al - 60 * u) / 5;
         for (int i = 0; i < z.length; i++) {
             final String q = z[i][1];
@@ -128,7 +128,8 @@ final class Corta {
                 cerrarMenu();
                 if (q.isEmpty()) return;
                 e.aviso = "";
-                if (q.equals("llamadas") || q.equals("traductor")) Principal.abrirPanel(e, q, encima);
+                if (q.equals("mensajes")) { if (encima) e.hacer(q); else Principal.panel = q; }
+                else if (q.equals("llamadas") || q.equals("traductor")) Principal.abrirPanel(e, q, encima);
                 else if (q.equals("animar")) { e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; }
                 else if (q.equals("menu")) grande.performClick();
                 else if (q.equals("productividad")) e.productividad();
@@ -137,7 +138,7 @@ final class Corta {
             } });
             b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22 * u);
             if (q.equals("animar") && Orbe.animar) b.setBackground(fondo(0xE01B8A4B, u));
-            if (q.equals("dj")) { dj = b; djAntes = -1; } else if (q.equals("remix")) { remix = b; rxAntes = -1; }
+            if (q.equals("dj")) { dj = b; djAntes = -1; }
             en(cajon, b, 10 * u + i % 2 * (bw + 10 * u), 10 * u + i / 2 * (bh + 10 * u), bw, bh);
         }
         en(f, cajon, 10 * u, 62 * u, w, al);
@@ -190,7 +191,6 @@ final class Corta {
         }
         if (vivo != null && vivoAntes != (e.platica ? 1 : 0)) { vivoAntes = e.platica ? 1 : 0; vivo.setBackground(redondo(e.platica)); }
         if (dj != null && djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO, u)); }
-        if (remix != null && rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO, u)); }
         orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
         String t = !e.aviso.isEmpty() ? e.aviso : e.modo != 0 && !e.estado.isEmpty() ? e.estado : e.cancion.isEmpty() && e.fase == Enlazado.SOLO ? Principal.linea() : e.cancion;
         if (!t.contentEquals(letrero.getText())) letrero.setText(t);

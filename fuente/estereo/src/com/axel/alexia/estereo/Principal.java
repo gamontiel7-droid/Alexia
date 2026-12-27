@@ -172,7 +172,6 @@ public final class Principal extends Activity {
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
             if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO)); }
-            if (rxAntes != (e.remix ? 1 : 0)) { rxAntes = e.remix ? 1 : 0; remix.setBackground(fondo(e.remix ? 0xFF6C3BD1 : VIDRIO)); }
             if (punto != null) {
                 Senal.medir(Solo.hayRed(Principal.this), android.os.SystemClock.elapsedRealtime());
                 int fo = Senal.foco(e.enlazado(), Senal.estado); if (fo != puntoAntes) { puntoAntes = fo; ((GradientDrawable) punto.getBackground()).setColor(fo); punto.setContentDescription(Senal.dice(e.enlazado(), Senal.estado)); }
@@ -383,7 +382,7 @@ public final class Principal extends Activity {
         });
         en(fondoCaja, barra, 6 * u, 30 * u, 272 * u, 42 * u);
         final boolean sin = e.fase == Enlazado.SOLO; // sin telefono, estos dos son para poner musica
-        remix = orden(e, sin ? "Buscar" : "Remix", "remix", VIDRIO, TEXTO, 0);
+        remix = sin ? orden(e, "Buscar", "remix", VIDRIO, TEXTO, 0) : null;
         dj = orden(e, sin ? "Géneros" : "DJ", "dj", VIDRIO, TEXTO, 0);
         Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });
         Button lla = boton("Llamadas", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
@@ -395,9 +394,11 @@ public final class Principal extends Activity {
         // Animar: baila y actua, o solo toma nota y busca. Arriba del traductor.
         anima = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { if (Orbe.traje().isEmpty()) { e.aviso = "El círculo no baila. Elige un personaje en tu teléfono, en Diseñar"; return; } e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; } });
         animaAntes = -1;
-        Button[] c = {lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod, anima, tra};
-        float a = (H - 16 * u - 8 * 5 * u) / 9;
-        for (int k = 0; k < 9; k++) { px(c[k], (c[k] == prod ? 18 : 21) * u); c[k].setPadding(0, 0, 0, 0); c[k].setSingleLine(true); en(f, c[k], W - 136 * u, 8 * u + k * (a + 5 * u), 128 * u, a); }
+        java.util.List<Button> lb = new java.util.ArrayList<Button>(java.util.Arrays.asList(lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod, anima, tra));
+        lb.removeAll(java.util.Collections.singleton(null)); // se reparten todo el alto los que haya
+        Button[] c = lb.toArray(new Button[0]);
+        float a = (H - 16 * u - (c.length - 1) * 5 * u) / c.length;
+        for (int k = 0; k < c.length; k++) { px(c[k], (c[k] == prod ? 18 : 21) * u); c[k].setPadding(0, 0, 0, 0); c[k].setSingleLine(true); en(f, c[k], W - 136 * u, 8 * u + k * (a + 5 * u), 128 * u, a); }
         // Version instalada, muy chica, en la esquina.
         TextView ve = texto("v" + Actualizador.version(this), 0, SUAVE); px(ve, 12 * u); ve.setPadding(0, 0, 0, 0); ve.setIncludeFontPadding(false); ve.setGravity(Gravity.LEFT | Gravity.BOTTOM);
         en(f, ve, 5 * u, H - 17 * u, 70 * u, 15 * u);

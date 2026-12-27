@@ -1356,6 +1356,7 @@ public final class Voz extends Service implements Control.Dueno {
         boolean paraBuscar = SystemClock.elapsedRealtime() - preguntaHora < (mudo ? 120000 : 25000);
         preguntaHora = 0;
         if (contestaPropuesta(texto)) return;
+        if (tel.redaccion == null && (o.tipo.equals(Comandos.PONER) || o.tipo.equals(Comandos.CHARLA)) && peticionDj(texto)) return;
         Pedido pe = Pedido.de(texto);
         if (pe != null) { atender(pe, texto); return; }
         if (!ajena && Hilo.pideGoogle(texto) && !gemini.tema().isEmpty()) { final String te = gemini.tema(); decir("Aquí están los resultados.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("google", te), "el buscador"); } }, false); return; }
@@ -1462,7 +1463,7 @@ public final class Voz extends Service implements Control.Dueno {
         } }, false);
         else if (t.equals(Comandos.DJ_SI)) ponerDj(v);
         else if (t.equals(Comandos.REMIX)) ponerRemix(v);
-        else if (t.equals(Comandos.DJ_NO)) { String m = remix ? "remix" : "modo DJ"; dj = false; remix = false; ultimaDelBloque = ""; gemini.olvidar(); decir("Listo, quité el " + m + ". La música sigue.", null, false); }
+        else if (t.equals(Comandos.DJ_NO)) { String m = "modo DJ"; dj = false; remix = false; ultimaDelBloque = ""; gemini.olvidar(); decir("Listo, quité el " + m + ". La música sigue.", null, false); }
         else if (conGemini()) platicar(texto);
         else decir("Eso todavía no lo sé hacer. Para platicar, guarda tu llave de Gemini en los ajustes.", null, false);
     }
@@ -1501,25 +1502,45 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
-    /** Remix: canciones seguidas y sin platica. La mezcla entre una y otra la hace Spotify con su Crossfade. */
+    /** Remix o mezcla: lo hace el DJ. Diez canciones acomodadas para entrelazarse; la union entre una y otra la hace Spotify. */
     private void ponerRemix(String tema) {
         List<String> f = gustos.favoritos();
-        if (tema.isEmpty() && remix) tema = djTema;
         if (tema.isEmpty() && !conGemini() && !f.isEmpty()) tema = f.get(new java.util.Random().nextInt(Math.min(5, f.size())));
         dj = true;
-        remix = true;
+        remix = false;
         djTema = tema;
+        djCuenta = 0;
         ultimaDelBloque = "";
         gemini.olvidar();
-        if (tema.isEmpty() && f.isEmpty()) { esperaTema = true; decir("¿De qué género quieres el remix?", null, true); return; }
+        if (tema.isEmpty() && f.isEmpty()) { esperaTema = true; decir("¿De qué quieres la mezcla?", null, true); return; }
         if (!tema.isEmpty()) gustos.anotar(tema, 1);
-        String falta = "";
-        int veces = Datos.p(this).getInt("aviso_mezcla", 0);
-        if (!Datos.p(this).getBoolean("mezcla_lista", false) && veces < 2) {
-            Datos.p(this).edit().putInt("aviso_mezcla", veces + 1).apply();
-            falta = " Para que se entrelacen, con el auto detenido activa Crossfade en Spotify. En mi pantalla están los pasos.";
-        }
-        decir((tema.isEmpty() ? "Va un remix a tu gusto." : "Va el remix de " + tema + ".") + falta, armarRemix(tema), false);
+        decir(tema.isEmpty() ? "¡Arranca la mezcla! A tu gusto." : "¡Arranca la mezcla! Va de " + tema + ".", armarRemix(tema), false);
+    }
+
+    /** Le piden una cancion al DJ: se pone esa, no una parecida, y luego sigue mezclando. */
+    private boolean peticionDj(String texto) {
+        if (!dj || ajena) return false;
+        final String[] p = Locutor.peticion(texto);
+        if (p == null) return false;
+        final String q = Anotar.original(p[0], texto);
+        gustos.anotar(p[0], 1);
+        pedidoMusica = p[0]; ritmoDe = ""; momento = "";
+        if (p[1].equals("ya") || !web.conectado() || !sonando()) { decir(Locutor.va(), poner(q, false), false); return true; }
+        final int mio = turno;
+        musica.execute(new Runnable() { @Override public void run() {
+            String di;
+            try {
+                SpotifyWeb.Eleccion e = web.elegir(q, false);
+                org.json.JSONArray us = e == null ? null : e.cuerpo.optJSONArray("uris");
+                String ap = us == null ? null : musicaEstereo() ? aparatoEstereo() : miAparato(false);
+                if (us == null) di = e == null ? "Esa no la encontré." : "De " + e.nombre + ", ¿cuál canción te formo?";
+                else if (ap == null) di = "No pude formarla. Dime: pon " + q + ", y la pongo de una vez.";
+                else { e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0))); web.formar(e, ap); di = "¡Anotada! Después de esta va " + e.nombre + "."; }
+            } catch (InterruptedException e) { return; } catch (Exception e) { di = "No pude formarla ahorita. Intenta otra vez."; }
+            final String z = di;
+            h.post(new Runnable() { @Override public void run() { if (!cerrado && mio == turno) decir(z, null, false); } });
+        } });
+        return true;
     }
 
     private Runnable armarRemix(final String tema) {
@@ -1529,9 +1550,9 @@ public final class Voz extends Service implements Control.Dueno {
             final String gusto = gustos.resumen();
             final int mio = ++pedidoRemix;
             red.execute(new Runnable() { @Override public void run() {
-                final Gemini.Respuesta r = gemini.preguntar(llave, "Arma el remix" + (tema.isEmpty() ? " a mi gusto" : " de " + tema) + " con accion poner y 10 canciones.", "modo remix activo. " + gusto);
+                final Gemini.Respuesta r = gemini.preguntar(llave, "Arma el remix" + (tema.isEmpty() ? " a mi gusto" : " de " + tema) + " con accion poner y 10 canciones.", "modo DJ activo: las 10 van ordenadas para mezclarse como en una fiesta, con ritmo parecido entre una y la siguiente y subiendo poco a poco. " + gusto);
                 h.post(new Runnable() { @Override public void run() {
-                    if (cerrado || !remix || mio != pedidoRemix) return;
+                    if (cerrado || !dj || mio != pedidoRemix) return;
                     // Si el DJ de Gemini no contesta, Spotify busca una lista de ese estilo.
                     if (r.canciones.isEmpty()) poner(tema.isEmpty() ? "exitos para fiesta" : tema, true).run();
                     else ponerBloque(r.canciones, tema.isEmpty() ? r.canciones.get(0) : tema).run();
@@ -1836,7 +1857,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (sinBusquedas ? "Ahorita NO hay busquedas en internet disponibles: no uses accion buscar ni investigar; contesta en decir con lo que sabes, de forma util, y aclara en pocas palabras que el dato puede haber cambiado. Precios, horarios o noticias de hoy no los inventes. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto que no sigue lo que vienen hablando, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (dj ? "Si pide una cancion o un artista en concreto, esa va PRIMERO en canciones, tal cual la pidio. " : "") + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (sinBusquedas ? "Ahorita NO hay busquedas en internet disponibles: no uses accion buscar ni investigar; contesta en decir con lo que sabes, de forma util, y aclara en pocas palabras que el dato puede haber cambiado. Precios, horarios o noticias de hoy no los inventes. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto que no sigue lo que vienen hablando, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -1855,6 +1876,8 @@ public final class Voz extends Service implements Control.Dueno {
                     // Si pedia musica, no hace falta la platica: se pone directo.
                     Comandos.Orden q = Comandos.entender(texto);
                     if (q.tipo.equals(Comandos.PONER) && web.conectado()) { decir("Va " + q.valor, poner(q.valor, true), false); return; }
+                    // El DJ no se queda callado porque Gemini descanse.
+                    if (dj && texto.startsWith("Empieza el modo DJ")) { List<String> fa = gustos.favoritos(); String te = !djTema.isEmpty() ? djTema : fa.isEmpty() ? "exitos del momento" : fa.get(new java.util.Random().nextInt(Math.min(5, fa.size()))); decir("¡Arranca la cabina! Pídeme la que quieras.", poner(te, true), false); return; }
                     aviso = r.error; decir(r.error, null, platica == 2); return;
                 }
                 if (r.accion.equals("hacer")) { hacerOrdenes(r.ordenes, texto); return; }
@@ -3507,7 +3530,7 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.equals("siguiente")) tecla(KeyEvent.KEYCODE_MEDIA_NEXT).run();
             else if (o.equals("pausa")) pausaOpon();
             else if (o.equals("dj")) procesar(dj && !remix ? "quita el modo dj" : "modo dj");
-            else if (o.equals("remix")) procesar(remix ? "quita el remix" : "modo remix");
+            else if (o.equals("remix")) procesar(dj ? "quita el modo dj" : "modo dj"); // estereos sin actualizar
             else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");
             else if (o.equals("waze") || o.equals("maps")) mapa("", o.equals("maps")).run();
             else productividad().run();

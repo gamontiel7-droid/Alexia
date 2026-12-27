@@ -1,10 +1,15 @@
 {
- "codigo": 37,
- "nombre": "3.24",
- "archivo": "Estereo-3.24.apk",
- "sha256": "13fbcfdf06c0225fb78bc679e3292a05ac375f868b469ebb9a4ed0d4027f7583",
- "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado",
+ "codigo": 38,
+ "nombre": "3.25",
+ "archivo": "Estereo-3.25.apk",
+ "sha256": "5cc17437114af33a1e4326ee1620fb55ce2a3d02997e532515598239ad81f7cb",
+ "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás",
  "historia": [
+  {
+   "codigo": 38,
+   "nombre": "3.25",
+   "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás"
+  },
   {
    "codigo": 37,
    "nombre": "3.24",

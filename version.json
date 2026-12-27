@@ -1,10 +1,15 @@
 {
- "codigo": 70,
- "nombre": "2.59",
- "archivo": "Alexia-2.59.apk",
- "sha256": "0ba89a885b49f68253cfe85aed488fa34b546c2c5c3fd82943efdb3e55ffd5d5",
- "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado",
+ "codigo": 71,
+ "nombre": "2.60",
+ "archivo": "Alexia-2.60.apk",
+ "sha256": "d04b7028e505d4a5db190fd275fda251fefa70c7ecc9a5db8e1bf4b7b2fca88a",
+ "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás",
  "historia": [
+  {
+   "codigo": 71,
+   "nombre": "2.60",
+   "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás"
+  },
   {
    "codigo": 70,
    "nombre": "2.59",

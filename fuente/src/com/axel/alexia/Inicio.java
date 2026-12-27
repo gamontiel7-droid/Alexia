@@ -42,7 +42,7 @@ final class Inicio extends FrameLayout {
     private float u;
     private Orbe orbe;
     private TextView estado, cancion;
-    private Button quien, donde, suena, vivo, dj, remix;
+    private Button quien, donde, suena, vivo, dj;
     private Simbolo engrane, pausa;
     private FrameLayout cajon;
     private FrameLayout fondoCaja;
@@ -135,10 +135,10 @@ final class Inicio extends FrameLayout {
         en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 454 * u);
         vivo = boton("Platicar en vivo", 19, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.orden("platicar"); } });
         en(cajon, vivo, 12 * u, 12 * u, cw - 24 * u, 54 * u);
-        dj = de("DJ", "dj"); remix = de("Remix", "remix");
-        Button[] l = {dj, remix, boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
+        dj = de("DJ", "dj");
+        Button[] l = {dj, null, boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
                 boton("Spotify", 18, new Runnable() { @Override public void run() { p.abrirApp(Voz.SPOTIFY, "Spotify"); } }), de("Waze", "waze"), de("Maps", "maps"), de("Productividad", "productividad")};
-        for (int i = 0; i < 8; i++) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, b, 54 * u);
+        for (int i = 0; i < 8; i++) if (l[i] != null) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, i == 0 ? cw - 24 * u : b, 54 * u);
         suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
         en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         en(cajon, boton("Diseñar mi asistente", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Disenar.class)); } }), 12 * u, 74 * u + 5 * 62 * u, cw - 24 * u, 54 * u);
@@ -245,7 +245,7 @@ final class Inicio extends FrameLayout {
         if (!clave.equals(antes)) {
             antes = clave;
             vivo.setBackground(fondo(v != null && v.enVivo() ? MORADO : 0xFF1F5FA8)); vivo.setText(v != null && v.enVivo() ? "En vivo: tocar para terminar" : "Platicar en vivo");
-            dj.setBackground(fondo(v != null && v.enDj() ? MORADO : VIDRIO)); remix.setBackground(fondo(v != null && v.enRemix() ? MORADO : VIDRIO));
+            dj.setBackground(fondo(v != null && v.enDj() ? MORADO : VIDRIO));
             marca.setVisibility(ac || falta ? VISIBLE : GONE); engrane.setContentDescription(ac ? "Ajustes: hay versión nueva" : falta ? "Ajustes: falta un permiso" : "Ajustes");
         }
         int modo = Datos.p(p).getInt("luz", 0);

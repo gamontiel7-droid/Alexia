@@ -172,12 +172,14 @@ class SpotifyWeb {
         for (int i = 0; i < l.length(); i++) pedir("POST", "/me/player/queue?uri=" + u(l.getString(i)) + "&device_id=" + u(aparato), "");
     }
 
+    /** "Cumbias viejitas", "rock en español": es un estilo, no una cancion. */
+    static boolean estilo(String q) { return (" " + Comandos.limpiar(q) + " ").replaceAll("(?<= )" + GENEROS + "(?= )", "").replaceAll("(?<= )" + RELLENO + "(?= )", "").trim().isEmpty(); }
     Eleccion elegir(String que, boolean varias) throws Exception {
         String q = Comandos.limpiar(que);
         JSONObject r = new JSONObject(pedir("GET", "/search?type=track,artist,playlist&limit=10&q=" + u(consulta(q, que)), null));
         JSONArray artistas = lista(r, "artists"), pistas = lista(r, "tracks"), listas = lista(r, "playlists");
         Eleccion e = new Eleccion();
-        boolean puroEstilo = (" " + q + " ").replaceAll("(?<= )" + GENEROS + "(?= )", "").replaceAll("(?<= )" + RELLENO + "(?= )", "").trim().isEmpty();
+        boolean puroEstilo = estilo(q);
         for (int i = 0; i < artistas.length() && !puroEstilo; i++) {
             JSONObject x = artistas.optJSONObject(i);
             if (x != null && n(x.optString("name")).equals(q)) return contexto(e, x);

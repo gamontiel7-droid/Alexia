@@ -48,7 +48,16 @@ public final class Comandos {
     static boolean despide(String dicho) { return es(limpiar(dicho), "(ok |okay |bueno |no |ya |si |va |listo |sale )*(gracias|muchas gracias|eso es todo|seria todo|es todo|adios|bye|hasta luego|nos vemos|luego platicamos|luego hablamos|ya no|ya estuvo|terminamos|fin de la platica|termina la platica|ya terminamos|pon la musica|regresa la musica|que siga la musica)( gracias| alexa| alexia| por hoy)*"); }
 
     /** Habla de musica con todas sus letras. */
-    static boolean musical(String t) { return limpiar(t).matches(".*\\b(musica|musical(?:es)?|cancion(?:es)?|rolas?|rolitas?|playlists?|disco|album|albumes|spotify|spotifai|espotifai|artista|cantante|genero|remix|dj)\\b.*"); }
+    private static final String RITMOS = "cumbias?|cumbion|salsas?|bachatas?|merengues?|reggaeton|regueton|rock|pop|banda|norteñas?|corridos?|rancheras?|mariachi|boleros?|baladas?|electronica|rap|jazz|huapangos?|vallenatos?|villancicos?|sonideras?|quebraditas?|musiquita";
+    private static final String BUSCA = "(?:busca|buscar|buscame|buscarme|busques|encuentra|encuentrame)";
+    /** "Busca una cumbia", "busca el tono de Nokia", "busca y pon Querida", "busca Querida y ponla": es para que suene. */
+    static boolean quiereOirlo(String t) {
+        t = " " + limpiar(t) + " ";
+        if (t.matches(".* " + BUSCA + "(?:me)? .* y (?:ponla|ponlo|ponmela|ponmelo|ponlas|ponme|pon|reproducela|reproducelo|reproduce|tocala|tocalo|que suene) .*") || t.matches(".* " + BUSCA + " y (?:pon|ponme|reproduce|reproduceme|toca|tocame) .*")) return true;
+        if (t.matches(".* (?:receta|tacos?|picante|verde|roja|comida|cocinar|piel|voz|pelo|cabello|uñas|pintura|color|restaurantes?|clases?|bailar) .*")) return false;
+        return t.matches(".* (?:una|unas|un|unos|algo de|pura|puras|puro|puros|otra|buena) (?:buenas? )?(?:" + RITMOS + ") .*") || t.matches(".* (?:tonos?|tonadas?|melodias?|pista) .*");
+    }
+    static boolean musical(String t) { return quiereOirlo(t) || limpiar(t).matches(".*\\b(musica|musical(?:es)?|cancion(?:es)?|rolas?|rolitas?|playlists?|disco|album|albumes|spotify|spotifai|espotifai|artista|cantante|genero|remix|dj)\\b.*"); }
     /** Pidio que suene algo: solo asi se pone musica. */
     static boolean pideMusica(String dicho) { return musical(dicho) || limpiar(dicho).matches(".*\\b(pon|pone|ponme|ponle|ponte|poner|pongas|toca|tocame|tocar|toques|reproduce|reproduceme|reproducir|escuchar|oir|echate|cambiale|cambia|otra|suena|suene)\\b.*"); }
 
@@ -160,6 +169,12 @@ public final class Comandos {
 
         // "Pon" es musica. "Busca" es buscar, menos si dice que es musica: "busca la cancion Querida".
         if (es(t, "(abre |abreme |ve a |entra a |abrir )?(el |la |tu |una )?(busqueda|buscador|buscar|busca|busquedas)")) return new Orden(BUSCAR, "");
+        if (es(t, "(reproduce|reproducir|reproduceme|dale play|ponle play|play|ponle reproducir)( algo| la musica| musica)?")) return new Orden(SEGUIR, "");
+        if (quiereOirlo(t)) {
+            v = saca(t, BUSCA + " (.+?) y (?:ponla|ponlo|ponmela|ponmelo|ponlas|reproducela|reproducelo|reproduce|tocala|tocalo|que suene|pon|ponme)");
+            if (v == null) v = saca(t, BUSCA + " y (?:pon|ponme|reproduce|reproduceme|toca|tocame) (.+)");
+            if (v != null) t = "pon " + v;
+        }
         if (!musical(t)) {
             v = saca(t, "(?:(?:quiero|necesito|puedes|ayudame a|vamos a|hay que|me puedes) )*(?:que )?(?:busca|buscar|buscame|buscarme|busques|me busques|encuentra|encuentrame|encontrar|googlea|googlear|busqueda de|haz una busqueda de|hazme una busqueda de)(?: (?:informacion|info))?(?: (?:sobre|acerca de|de|en google|en internet))* (.+)");
             if (v == null) v = saca(t, "(?:dame|dime|quiero|necesito)(?: la| mas)? (?:informacion|info)(?: (?:sobre|acerca de|de|del))? (.+)");
@@ -169,7 +184,7 @@ public final class Comandos {
         if (v == null) v = saca(t, "(?:pon|pone|ponme|toca|tocame|reproduce|reproduceme|quiero oir|quiero escuchar|escuchar|busca|buscame|echate|dame)(?: (?:esta cancion|la cancion|la rola|canciones|musica|la musica|algo|el disco|el album|la lista|la playlist|una cancion|unas canciones|unas rolas|rolas))?(?: (?:de|del|que se llama|llamada))? (.+)");
         if (v != null) {
             v = v.replaceAll("(^| )(en|de|con) (spotify|spotifai|espotifai)$", "").trim();
-            v = v.replaceAll("^(genero|tipo) ", "");
+            v = v.replaceAll("^(genero|tipo) ", "").replaceAll("^(?:esa |la |una )(?:de|que dice|que se llama) (?=.)", "").replaceAll("^(?:una|un|unas|unos) (?=(?:" + RITMOS + ")\\b)", "");
             if (v.isEmpty() || v.equals("musica")) return new Orden(SEGUIR, "");
             return new Orden(PONER, v);
         }

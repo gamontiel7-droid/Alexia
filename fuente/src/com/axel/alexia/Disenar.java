@@ -47,11 +47,16 @@ public final class Disenar extends Piezas {
         LinearLayout c = columna();
         s.addView(c);
         l.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
-        dice = texto("Dime tu idea: “un robot verde con sombrero”, “ponle bigote”, “que se vea más tierno”…", 18, TEXTO);
+        LinearLayout tres = new LinearLayout(this);
+        tres.addView(boton("Círculo", new Runnable() { @Override public void run() { cambiar("", true); platica = ""; dice.setText("El círculo que respira. Si te gusta, toca Ponerlo."); } }), peso());
+        tres.addView(boton("Gomi", new Runnable() { @Override public void run() { cambiar(Traje.GOMI, true); platica = ""; dice.setText("Gomi. Si te gusta, toca Ponerlo."); } }), peso());
+        tres.addView(boton("Crear uno", new Runnable() { @Override public void run() { cambiar(Traje.BASE, true); platica = ""; contesta("Vamos a crearlo. ¿Cómo te lo imaginas?", Voz.actual != null && !Voz.actual.fingida, true); } }), peso());
+        c.addView(tres, alto());
+        dice = texto("Elige uno, o crea el tuyo diciendo cómo lo quieres. Lo voy cambiando con cada indicación. Cuando te guste, di: “ese”.", 18, TEXTO);
         dice.setGravity(Gravity.CENTER);
         c.addView(dice);
         LinearLayout bs = new LinearLayout(this);
-        String[][] m = {{"Baila cumbia", "cumbia"}, {"Salsa", "salsa"}, {"Reggaetón", "reggaeton"}, {"Pop", "pop"}, {"Balada", "balada"}, {"Rock", "rock"}, {"Banda", "banda"}, {"Bachata", "bachata"}, {"Electrónica", "electronica"}, {"Hip hop", "hiphop"}, {"Jazz", "jazz"}, {"Escucha", "1"}, {"Busca", "2"}, {"Habla", "3"}, {"Duerme", "4"}, {"Quieto", ""}};
+        String[][] m = {{"Baila cumbia", "cumbia"}, {"Salsa", "salsa"}, {"Reggaetón", "reggaeton"}, {"Pop", "pop"}, {"Balada", "balada"}, {"Rock", "rock"}, {"Banda", "banda"}, {"Bachata", "bachata"}, {"Electrónica", "electronica"}, {"Hip hop", "hiphop"}, {"Jazz", "jazz"}, {"Escucha", "1"}, {"Busca", "2"}, {"Habla", "3"}, {"Duerme", "4"}, {"DJ", "dj"}, {"Remix", "remix"}, {"Traduce", "traduce"}, {"Maneja", "maneja"}, {"Quieto", ""}};
         for (final String[] x : m) bs.addView(chico(x[0], new Runnable() { @Override public void run() { boolean n = x[1].matches("\\d"); orbe.modo(n ? Integer.parseInt(x[1]) : 0); orbe.bailaMuestra = n ? "" : x[1]; } }));
         c.addView(rueda(bs), alto());
         filaMios = new LinearLayout(this);
@@ -60,7 +65,7 @@ public final class Disenar extends Piezas {
         f.addView(boton("Ponerlo", new Runnable() { @Override public void run() { poner(); } }), peso());
         f.addView(boton("Deshacer", new Runnable() { @Override public void run() { deshacer(); } }), peso());
         c.addView(f, alto());
-        c.addView(boton("Usar el círculo azul", new Runnable() { @Override public void run() { usar(Disenar.this, ""); aviso("Listo, regresó el círculo"); finish(); } }), alto());
+        c.addView(boton("Cambiarle el nombre", new Runnable() { @Override public void run() { nombrar(); } }), alto());
         LinearLayout e = new LinearLayout(this);
         e.setGravity(Gravity.CENTER_VERTICAL);
         campo = campo("Escribe tu idea");
@@ -71,7 +76,7 @@ public final class Disenar extends Piezas {
         e.addView(chico("Hablar", new Runnable() { @Override public void run() { if (Voz.actual == null || Voz.actual.fingida) aviso("Primero enciende a Alexia"); else Voz.actual.activar(); } }));
         l.addView(e, alto());
         String t = de(this);
-        cambiar(t.isEmpty() ? Traje.GOMI : t, false);
+        cambiar(t, false);
         pintarMios();
     }
     private LinearLayout.LayoutParams peso() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.rightMargin = dp(6); return p; }
@@ -92,10 +97,25 @@ public final class Disenar extends Piezas {
             b.setOnLongClickListener(new View.OnLongClickListener() { @Override public boolean onLongClick(View v) { new android.app.AlertDialog.Builder(Disenar.this).setTitle("¿Borrar a " + Traje.nombreDe(x) + "?").setPositiveButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { List<String> k = mios(); k.remove(x); guardar(k); pintarMios(); } }).setNegativeButton("No", null).show(); return true; } }); filaMios.addView(b); }
         for (final String x : Traje.CAJON) filaMios.addView(chico(Traje.nombreDe(x), new Runnable() { @Override public void run() { cambiar(x, true); } }));
     }
-    private void cambiar(String t, boolean apunta) { if (apunta && !traje.isEmpty()) { antes.add(traje); if (antes.size() > 20) antes.remove(0); } traje = t; orbe.muestra = t; }
+    private void nombrar() {
+        if (traje.isEmpty()) { aviso("El círculo no lleva nombre. Elige o crea un personaje."); return; }
+        final EditText n = campo("Nombre"); n.setText(Traje.nombreDe(traje)); n.setSelectAllOnFocus(true);
+        new android.app.AlertDialog.Builder(this).setTitle("¿Cómo se llama?").setView(n).setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { bautizar(n.getText().toString()); } }).setNegativeButton("Cancelar", null).show();
+    }
+    private void bautizar(String s) {
+        final String x = s.replaceAll("[^\\p{L}\\p{N} ]", "").replaceAll("\\s+", " ").trim();
+        try { cambiar(Traje.limpio(new org.json.JSONObject(traje).put("nombre", x).toString()), true); } catch (org.json.JSONException e) { return; }
+        final String n = Traje.nombreDe(traje);
+        poner();
+        if (!n.equalsIgnoreCase(x) || x.length() < 3) { dice.setText("Le puse “" + n + "”."); return; }
+        new android.app.AlertDialog.Builder(this).setTitle("Se llama " + n).setMessage("¿Quieres que también te conteste cuando digas “" + n + "”? Hay que decirlo 5 veces para que aprenda tu voz. Mientras, sigue contestando a “" + Datos.llamado(this) + "”.")
+            .setPositiveButton("Sí, grabarlo", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { Pantalla.porNombrar = n; startActivity(new android.content.Intent(Disenar.this, Pantalla.class).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); finish(); } }).setNegativeButton("Ahora no", null).show();
+    }
+    private void cambiar(String t, boolean apunta) { if (apunta) { antes.add(traje); if (antes.size() > 20) antes.remove(0); } traje = t; orbe.muestra = t; }
     private void deshacer() { if (antes.isEmpty()) { aviso("No hay nada que deshacer"); return; } cambiar(antes.remove(antes.size() - 1), false); }
     private void poner() {
         usar(this, traje);
+        if (traje.isEmpty()) { aviso("Listo. Quedó el círculo, aquí y en el estéreo."); return; }
         boolean cajon = false; for (String x : Traje.CAJON) if (x.equals(traje)) cajon = true;
         if (!cajon) { List<String> l = mios(); l.remove(traje); String n = Traje.nombreDe(traje); if (!n.equals("Mi personaje")) for (int i = l.size() - 1; i >= 0; i--) if (Traje.nombreDe(l.get(i)).equals(n)) l.remove(i); l.add(0, traje); while (l.size() > 12) l.remove(l.size() - 1); guardar(l); pintarMios(); }
         aviso("Listo. Ya es tu asistente aquí y en el estéreo.");
@@ -106,12 +126,14 @@ public final class Disenar extends Piezas {
     /** Lo dicho en voz alta o escrito mientras se ve esta pantalla. */
     void oir(final String t, final boolean hablado) {
         String k = Comandos.limpiar(t);
-        if (k.matches("(?:si )?(?:ponlo|ponla|guardalo|dejalo asi|asi esta bien|asi dejalo|ya quedo|me gusta asi|ese me gusta|listo|perfecto)(?: asi)?")) { poner(); contesta("Listo, ya quedó como tu asistente.", hablado, false); return; }
+        if (k.matches("(?:si )?(?:ponlo|ponla|guardalo|dejalo asi|asi esta bien|asi dejalo|ya quedo|me gusta asi|(?:ese|esa|este|esta|asi)(?: mero| merito| si)?(?: me gusta| nos lo quedamos| me lo quedo| nos quedamos con ese)?|nos lo quedamos|me lo quedo|(?:me quedo|nos quedamos) con (?:ese|este|esa|esta)|guarda ese|listo|perfecto)(?: asi| por favor| porfa)?")) { poner(); contesta("Listo, ya quedó como tu asistente.", hablado, false); return; }
         if (k.matches("(?:deshaz|deshacer|regresalo|regresa|como estaba|quita eso|no me gusto|no me gusta)(?: como estaba| eso| lo ultimo)?")) { deshacer(); contesta("Lo regresé como estaba. ¿Qué le cambiamos?", hablado, true); return; }
+        java.util.regex.Matcher no = java.util.regex.Pattern.compile("(?iu)^(?:que se llame|se llama|se va a llamar|ll[aá]malo|ll[aá]mala|ponle (?:de nombre|el nombre de|el nombre)|su nombre es)\\s+(.{2,18})$").matcher(t.trim());
+        if (no.matches() && !traje.isEmpty()) { bautizar(no.group(1)); if (hablado && Voz.actual != null) Voz.actual.callado(); return; }
         String[] o = Traje.orden(t);
-        if (o != null && o[0].equals("baila")) { orbe.modo(0); orbe.bailaMuestra = o[1]; contesta("Mira cómo baila.", hablado, false); return; }
+        if (o != null && o[0].equals("baila")) { orbe.modo(0); orbe.bailaMuestra = o[1].isEmpty() ? "salsa" : o[1]; contesta("Mira cómo baila.", hablado, false); return; }
         if (pensando) return;
-        final String llave = Datos.p(this).getString("gemini", ""), de = traje, pide = Traje.pide(traje, platica, t);
+        final String llave = Datos.p(this).getString("gemini", ""), de = traje, pide = Traje.pide(traje.isEmpty() ? Traje.BASE : traje, platica, t);
         if (llave.length() < 11 || !Voz.conRed(this)) { sencillo(t, hablado); return; }
         pensando = true;
         dice.setText("Lo estoy diseñando…");
@@ -130,11 +152,13 @@ public final class Disenar extends Piezas {
         } }, "disena").start();
     }
     private void sencillo(String t, boolean hablado) {
-        String n = Traje.ajuste(traje, t);
-        if (!n.isEmpty()) { cambiar(n, true); contesta("Listo. ¿Le cambio algo más?", hablado, true); }
+        String n = Traje.ajuste(traje.isEmpty() ? Traje.BASE : traje, t);
+        if (!n.isEmpty()) { cambiar(n, true); contesta("Listo. ¿Le cambio algo más, o nos quedamos con ese?", hablado, true); }
         else contesta(Traje.deOtros(t) ? "Ese personaje ya tiene dueño. Descríbeme cómo lo imaginas y te hago uno original con esa energía." : "No pude hacer ese cambio ahorita. Prueba algo como: ponle un sombrero rojo.", hablado, true);
     }
-    private void contesta(String s, boolean hablado, boolean espera) { dice.setText(s); if (hablado && Voz.actual != null) Voz.actual.decir(s, null, espera); }
+    private long pregunto = 0;
+    boolean espera() { return pregunto > 0 && android.os.SystemClock.elapsedRealtime() - pregunto < 45000; }
+    private void contesta(String s, boolean hablado, boolean espera) { pregunto = espera && hablado ? android.os.SystemClock.elapsedRealtime() : 0; dice.setText(s); if (hablado && Voz.actual != null) Voz.actual.decir(s, null, espera); }
 
     private final Runnable vida = new Runnable() { @Override public void run() {
         Voz v = Voz.actual;

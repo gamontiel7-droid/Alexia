@@ -39,11 +39,14 @@ public final class Orbe extends View {
     private Muneco muneco;
     private String deTraje = "";
     private Pluma pluma;
+    private boolean roto;
     private Muneco muneco() {
         String x = muestra != null ? muestra : traje;
         if (!x.equals(deTraje)) { deTraje = x; muneco = null; if (!x.isEmpty()) try { muneco = new Muneco(new org.json.JSONObject(x)); } catch (Exception e) { /* se queda el circulo */ } }
         return muneco;
     }
+    /** Lo tocaron: el personaje recibe el golpecito. El circulo no hace nada extra. */
+    void golpe() { Muneco m = muneco(); if (m != null) { m.golpe((SystemClock.uptimeMillis() % 86400000L) / 1000f); invalidate(); } }
     private void personaje(Canvas g, Muneco m, float x, float y, float r) {
         float t = vivo ? (SystemClock.uptimeMillis() % 86400000L) / 1000f : 5;
         if (base != r || halo == null) { base = 0; halo = new RadialGradient(0, 0, r * 1.25f, new int[]{0x553CAAFF, 0x22288CFF, 0x001450DC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP); base = r; esfera = null; }
@@ -106,8 +109,11 @@ public final class Orbe extends View {
             postInvalidateDelayed(muneco == null ? paso : paso > 60 ? 60 : android.os.Build.VERSION.SDK_INT < 30 ? Math.max(paso, 42) : paso);
             if (cielo != null) cielo.dibujar(g, getWidth(), getHeight(), u, (t % 100000000L) / 1000f);
         }
-        Muneco mu = muneco();
-        if (mu != null) { if (cr > 0) personaje(g, mu, cx, cy, cr * 1.12f); else personaje(g, mu, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .43f); return; }
+        Muneco mu = null;
+        try { mu = roto ? null : muneco(); } catch (RuntimeException e) { roto = true; }
+        int capas = g.getSaveCount();
+        // El personaje es solo la fachada: si fallara al dibujarse, regresa el circulo y todo sigue funcionando.
+        if (mu != null) try { if (cr > 0) personaje(g, mu, cx, cy, cr * 1.12f); else personaje(g, mu, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .43f); return; } catch (RuntimeException e) { roto = true; g.restoreToCount(capas); }
         if (esfera == null) base = 0;
         if (cr > 0) dibujar(g, cx, cy, cr, fase, amp, bri);
         else dibujar(g, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .4f, fase, amp, bri);

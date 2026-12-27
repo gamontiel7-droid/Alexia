@@ -52,6 +52,8 @@ public final class Traductor extends Piezas {
             new android.app.AlertDialog.Builder(Traductor.this).setTitle("Español y…").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) { m.elegir(k == 0 ? "" : Interprete.IDIOMAS[k - 1][0]); pintar(); } }).show();
         } });
         l.addView(idioma, alto());
+        orbe = new Orbe(this, true); orbe.muestra = Orbe.traje(); orbe.bailaMuestra = "traduce"; orbe.setContentDescription("Tu asistente, escuchando");
+        l.addView(orbe, new LinearLayout.LayoutParams(-1, dp(150)));
         rollo = new ScrollView(this);
         hojas = columna();
         rollo.addView(hojas);
@@ -78,7 +80,9 @@ public final class Traductor extends Piezas {
     private void iniciar() { if (tiene(Manifest.permission.RECORD_AUDIO)) m.iniciar(); else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 5); }
 
     private String antes = "";
+    private Orbe orbe;
     private void pintar() {
+        orbe.modo(m.modo() == 2 ? 1 : m.modo());
         List<Interprete.Dicho> l = m.dichos();
         int u = l.isEmpty() ? 0 : l.get(l.size() - 1).id;
         if (u != ultima) {

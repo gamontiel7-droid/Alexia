@@ -8,9 +8,11 @@ import java.util.regex.Pattern;
 
 /** Los personajes: los que vienen de cajon, los que diseña Axel, y como se los pide. Todos originales. */
 final class Traje {
-    static final String FORMAS = "gomi|robot|gato|perro|conejo|oso|ajolote|buho|radio|casete|estrella|nube|planeta|gota|fantasma|cactus|taza|foco|bola", OJOS = "redondos|grandes|felices|pestanas|pixel", LENTES = "redondos|sol", BOCAS = "sonrisa|risa|linea",
-            CABEZAS = "gorra|sombrero|vaquero|corona|mono|flor|audifonos|antena|copete", CUELLOS = "corbata|mono|bufanda|collar", MANOS = "microfono|maracas|guitarra|trompeta|flor", ESPALDAS = "capa|alas|mochila";
+    static final String FORMAS = "gomi|robot|gato|perro|conejo|oso|ajolote|buho|radio|casete|estrella|nube|planeta|gota|fantasma|cactus|taza|foco|bola", OJOS = "redondos|grandes|felices|pestanas|pixel", LENTES = "redondos|sol|estrella", BOCAS = "sonrisa|risa|linea",
+            CABEZAS = "gorra|sombrero|vaquero|corona|mono|flor|audifonos|antena|copete|mohicana|fedora|vueltiao|gorro", CUELLOS = "corbata|mono|bufanda|collar|cadena|paliacate", MANOS = "microfono|maracas|guitarra|trompeta|flor|rosa|saxofon|luces", ESPALDAS = "capa|alas|mochila";
     static final String GOMI = "{\"nombre\":\"Gomi\",\"forma\":\"gomi\",\"c1\":\"#FF4FA3\",\"c2\":\"#38E1D6\",\"c3\":\"#FFE45C\"}";
+    /** De donde se parte para crear uno: una bolita sin nada puesto. */
+    static final String BASE = "{\"nombre\":\"Mi personaje\",\"forma\":\"bola\",\"c1\":\"#5B8DEF\",\"c2\":\"#FFC2D1\",\"c3\":\"#FFC93C\"}";
     static final String[] CAJON = {GOMI,
         "{\"nombre\":\"Tuercas\",\"forma\":\"robot\",\"c1\":\"#5B8DEF\",\"c2\":\"#5CFFE0\",\"c3\":\"#FFB703\",\"cabeza\":\"audifonos\"}",
         "{\"nombre\":\"Michi\",\"forma\":\"gato\",\"c1\":\"#F59E5B\",\"c2\":\"#FFC2D1\",\"c3\":\"#E63E6D\",\"lentes\":\"sol\"}",
@@ -53,11 +55,11 @@ final class Traje {
     static String pide(String traje, String platica, String dicho) {
         return "Diseñas con Axel el personaje animado de su asistente. Se dibuja con piezas. Personaje actual: " + traje + "\nLo que han platicado: " + (platica.isEmpty() ? "nada" : platica) + "\nAxel dice: \"" + dicho.replace('"', '\'') + "\"\n"
             + "Haz el cambio y contesta SOLO un JSON {\"decir\":\"...\",\"personaje\":{...}}. personaje va COMPLETO, conservando lo que no pidió cambiar. Campos: nombre; forma (una de " + FORMAS.replace('|', ',') + "; gomi es una gelatina peluda que cambia de color entre c1, c2 y c3; bola es un círculo); c1 color principal, c2 secundario, c3 de los accesorios, en #RRGGBB; "
-            + "ojos (" + OJOS.replace('|', ',') + "); lentes (vacío," + LENTES.replace('|', ',') + "); boca (" + BOCAS.replace('|', ',') + "); cabeza (vacío," + CABEZAS.replace('|', ',') + "; mono es moño); cuello (vacío," + CUELLOS.replace('|', ',') + "); mano (vacío," + MANOS.replace('|', ',') + "); espalda (vacío," + ESPALDAS.replace('|', ',') + "); "
+            + "ojos (" + OJOS.replace('|', ',') + "); lentes (vacío," + LENTES.replace('|', ',') + "); boca (" + BOCAS.replace('|', ',') + "); cabeza (vacío," + CABEZAS.replace('|', ',') + "; mono es moño, mohicana es cresta de rock, fedora sombrero elegante, vueltiao sombrero de cumbia, gorro tejido); cuello (vacío," + CUELLOS.replace('|', ',') + "); mano (vacío," + MANOS.replace('|', ',') + "); espalda (vacío," + ESPALDAS.replace('|', ',') + "); "
             + "extras: hasta 14 piezas para lo que no exista arriba (bigote, cejas, manchas, escudo, cuernos, pelo): {p: cabeza o cuerpo, f: circulo,caja,triangulo o linea, x, y (centro de esa parte es 0,0; y positivo es abajo; la cabeza mide unos 90 de ancho y 80 de alto, el cuerpo 60 por 60; los ojos están en x -16 y 16, y -6; la boca en y 18), w, h, g giro en grados, c color}. No tapes los ojos ni la boca. "
             + "Si la idea trae varias cosas, hazlas todas. "
             + "REGLA: solo personajes originales. Si pide uno conocido de una serie, película, juego, caricatura o marca, o parecido a uno, no copies ni su figura, ni su ropa, ni su peinado, ni sus colores, ni su nombre: haz uno nuevo que dé esa sensación (energía, valentía, nostalgia, ternura) con otra forma y otros colores, y dilo en una frase corta. "
-            + "decir: una o dos frases amables, con educación y sin palabras de barrio: qué cambiaste y UNA pregunta corta para seguir ajustando, con dos opciones concretas.";
+            + "decir: una o dos frases amables, con educación y sin palabras de barrio: qué cambiaste y UNA pregunta corta para seguir ajustando, con dos opciones concretas. De vez en cuando pregunta si ya se quedan con ese.";
     }
     /** {lo que dice, personaje}. Vacios si no se entendio. */
     static String[] respuesta(String s) {
@@ -89,9 +91,21 @@ final class Traje {
         if (t.matches("(?:abre |abreme |quiero |vamos a |ayudame a |entra a )?(?:el |la )?(?:disenar|disenador|disena|diseno|modo diseno|personalizar)(?: (?:un|una|el|a|mi|al|tu|otro|nuevo|de)*(?: ?(?:mi|nuevo|otro))? ?(?:" + q + "|personajes|circulo|ayudante))?|(?:haz|hazme|crea|creame|inventa|cambia|cambiale) (?:un |el |otro |mi |de |al )?(?:nuevo )?" + q)) return new String[]{"disenar"};
         if (t.matches("(?:quita|quitate|esconde|borra|regresa|vuelve|pon|ponme|cambia)(?: a| al| el| de)*(?: (?:" + q + "|circulo)(?: azul| de siempre| normal)?)") && (t.contains("circulo") || t.startsWith("quita") || t.startsWith("esconde"))) return new String[]{"circulo"};
         if (t.matches("(?:pon|ponme|muestra|regresa)(?: el| al| mi| a)* " + q)) return new String[]{"poner", ""};
-        if (t.matches("(?:ponte|bailame|baila|bailale|ponte a bailar|a bailar|quiero verte bailar)(?: a bailar)?(?: (?:una|un|la|el|algo de)*)?(?: ?(.+))?") && !t.equals("ponte")) { String g = Ritmo.genero(t.replaceAll("^(?:ponte a bailar|quiero verte bailar|a bailar|bailame|bailale|baila)", "")); return t.matches(".*\\b(conmigo|con)\\b.*") ? null : new String[]{"baila", g.isEmpty() ? "salsa" : g}; }
+        if (t.matches("(?:ponte|bailame|baila|bailale|ponte a bailar|a bailar|quiero verte bailar)(?: a bailar)?(?: (?:una|un|la|el|algo de)*)?(?: ?(.+))?") && !t.equals("ponte")) { String g = Ritmo.genero(t.replaceAll("^(?:ponte a bailar|quiero verte bailar|a bailar|bailame|bailale|baila)", "")); return t.matches(".*\\b(conmigo|con)\\b.*") ? null : new String[]{"baila", g}; }
         Matcher m = Pattern.compile("(?:pon|ponme|cambia|cambiate|usa|quiero|llama)(?: a| al| el| por| de)* (gomi|tuercas|michi|nopalito|ajolin|casi|radiola|lucero|saturnina|cafecito)(?: en la pantalla| como asistente| de asistente)?").matcher(t);
         return m.matches() ? new String[]{"poner", m.group(1)} : null;
+    }
+    /** Con el diseñador abierto: solo lo que claramente es para el personaje va ahi. Todo lo demas sigue haciendo lo suyo. contesta: se le acaba de preguntar algo del diseño. */
+    static boolean paraDiseno(String dicho, String tipo, boolean contesta) {
+        String t = Comandos.limpiar(dicho);
+        if (orden(dicho) != null) return true;
+        if (tipo.equals(Comandos.CHARLA)) {
+            if (Anotar.de(dicho) != null || !Anotar.suelto(dicho).isEmpty() || Pedido.de(dicho) != null || !Cercano.de(dicho).isEmpty()) return false;
+            if (t.matches("(?:que|quien|cual|cuales|cuanto|cuanta|cuantos|como|cuando|donde|por que|dime|cuentame|explicame|investiga|recuerdame|recuerda|avisame|manda|mandale|llama|lee|leeme|traduce|platicame|vamos|llevame) .*") && !t.matches("(?:que (?:sea|tenga|se (?:vea|llame)|lleve|traiga)|como (?:un|una|de)) .*")) return false;
+            return contesta || !ajuste(GOMI, dicho).isEmpty() || t.matches(".*\\b(?:personaje|muñeco|ponle|quitale|cambiale|hazlo|hazla|que sea|que tenga|mas (?:tierno|gordito|flaco|alto|chico|grande|serio|alegre)|tierno|chistoso)\\b.*") || t.matches("(?:ese|asi|este)(?: mero| me gusta| nos lo quedamos| me lo quedo)?|nos lo quedamos|me lo quedo|deshaz|deshacer");
+        }
+        if (!tipo.equals(Comandos.PONER) && !tipo.equals(Comandos.BUSCAR) && !tipo.equals(Comandos.ABRIR) || Comandos.musical(t)) return false;
+        return t.matches("(?:ponle|ponla|ponlo|quitale|cambiale|hazlo|hazle|hazla|agregale|dale|vistelo|pintalo|que sea|que tenga|quiero (?:un|una|que)) .*|(?:quiero )?(?:ese|esa|este|esta)\\b.*") || t.startsWith("pon") && !ajuste(GOMI, dicho).isEmpty();
     }
     static String deCajon(String nombre) { for (String x : CAJON) if (Comandos.limpiar(nombreDe(x)).equals(Comandos.limpiar(nombre))) return x; return ""; }
     private Traje() { }

@@ -65,7 +65,7 @@ final class Solo {
     }
 
     void orden(String o) {
-        if (o.matches("pausa|seguir|descargadas|poner:.*|sinred:.*")) fallo = false;
+        if (o.matches("pausa|seguir|musica|descargadas|poner:.*|sinred:.*")) fallo = false;
         if (o.equals("hablar")) escuchar();
         else if (o.equals("cancelar")) { callar(); e.aviso = ""; }
         else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
@@ -77,7 +77,7 @@ final class Solo {
         else if (o.equals("despierta")) despertar();
         else if (o.equals("abre")) { if (!falta()) { apuntar(); e.abrir(Mapas.SPOTIFY, "Spotify"); } }
         else if (o.equals("regresa")) regresa();
-        else if (o.equals("seguir")) seguir();
+        else if (o.equals("seguir") || o.equals("musica")) seguir();
         else if (o.equals("descargadas")) descargadas();
         else if (o.startsWith("sinred:")) { String u = o.substring(7); if (u.startsWith("spotify:")) Enlazado.p(e).edit().putString("sin_red", u).apply(); sinRed(); }
         else if (o.startsWith("poner:")) poner(o.substring(6));

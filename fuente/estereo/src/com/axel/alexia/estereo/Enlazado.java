@@ -318,7 +318,9 @@ public final class Enlazado extends Service {
     /** El codigo para recibir una direccion, y la que llego y espera respuesta. */
     volatile String liga = "", pide = "", baileTel = "";
     /** Que baila el personaje. Sin telefono, segun la musica del estereo. */
-    String baile() { if (fase == LISTO) return baileTel; if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r; }
+    /** Con el coche andando y sin musica, el muñeco va manejando. */
+    private boolean andando() { return rapidez > 2.5f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; }
+    String baile() { if (fase == LISTO) return baileTel.isEmpty() && andando() ? "maneja" : baileTel; if (!sonando() && andando()) return "maneja"; if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r; }
     private void leer(JSONObject j) {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
@@ -528,12 +530,13 @@ public final class Enlazado extends Service {
     static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
         if ((sinSenal || porWifi && musicaAqui && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
+        if (sinSenal && o.equals("musica")) { aqui("seguir"); return; }
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;
         if (k.isEmpty()) return;
         try { ordenes.execute(new Runnable() { @Override public void run() {
             try { Red.Resultado r = Red.pedir("POST", d, "/orden?o=" + o, k); if (r.codigo == 200) { JSONObject j = new JSONObject(r.cuerpo); estado = j.optString("estado"); oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix"); modo = j.optInt("modo", oyendo ? 1 : 0); } }
-            catch (Exception e) { sinSenal = true; }
+            catch (Exception e) { sinSenal = true; if (o.equals("musica")) aqui("seguir"); }
         } }); } catch (RuntimeException e) { /* cerrando */ }
     }
 

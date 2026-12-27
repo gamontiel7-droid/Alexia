@@ -26,6 +26,7 @@ final class Traduce {
     private final Button grande, modo;
     private final LinearLayout hojas;
     private final ScrollView rollo;
+    private final Orbe orbe;
     private boolean activo, platica, pidiendo, cerrado;
     private long pedida = 0;
     private int ultima = -1;
@@ -49,17 +50,19 @@ final class Traduce {
         rollo = new ScrollView(p);
         hojas = new LinearLayout(p); hojas.setOrientation(LinearLayout.VERTICAL);
         rollo.addView(hojas);
+        orbe = new Orbe(p, true); orbe.paso = 60; orbe.muestra = Orbe.traje(); orbe.bailaMuestra = "traduce";
         float w = W / u, a = H / u;
         if (angosta) {
             en(cerrar, 10, 8, 120, 46); en(idioma, 136, 8, w - 146, 46);
-            en(rollo, 10, 60, w - 20, a - 60 - 168);
+            float ao = a > 500 ? 110 : 0; if (ao > 0) en(orbe, 10, 58, w - 20, ao);
+            en(rollo, 10, 60 + ao, w - 20, a - 60 - ao - 168);
             en(estado, 10, a - 164, w - 20, 44);
             en(modo, 10, a - 116, w - 20, 44); en(grande, 10, a - 66, w - 20, 58);
         } else {
             float x = w - 330;
             en(rollo, 10, 8, x - 24, a - 16);
             en(cerrar, x, 8, 320, 52); en(idioma, x, 68, 320, 56);
-            en(estado, x, 130, 320, a - 130 - 188);
+            en(orbe, x, 122, 320, a - 122 - 188 - 52); en(estado, x, a - 188 - 52, 320, 52); estado.setMaxLines(2);
             en(modo, x, a - 182, 320, 74); en(grande, x, a - 100, 320, 92);
         }
         pintar();
@@ -88,6 +91,7 @@ final class Traduce {
             rollo.post(new Runnable() { @Override public void run() { rollo.fullScroll(View.FOCUS_DOWN); } });
         }
         String s = j.optString("estado");
+        orbe.modo(s.startsWith("Hablando") ? Orbe.HABLANDO : activo ? Orbe.OYENDO : Orbe.ESPERA);
         poner(estado, !s.isEmpty() ? s : activo ? "Te escucho\u2026" : n == 0 ? "Habla cerca del tel\u00e9fono" : "Detenido");
         pintar();
     }

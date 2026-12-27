@@ -199,6 +199,7 @@ public final class Pantalla extends Piezas {
         vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
         vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
         vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(interruptor("Entenderte de corrido, sin esperar después del nombre", "de_corrido", false));
         vo.addView(interruptor("Voz más natural cuando hay internet", "voz_fina", true));
         vo.addView(boton("Estilo mayordomo elegante", new Runnable() { @Override public void run() { mayordomo(true); } }), alto());
         vo.addView(boton("Regresar a la voz normal", new Runnable() { @Override public void run() { mayordomo(false); } }), alto());
@@ -448,6 +449,8 @@ public final class Pantalla extends Piezas {
         } });
     }
 
+    /** Lo pide el diseñador: grabar como nombre el del personaje. */
+    static volatile String porNombrar = "";
     private void grabarNombre(String n) { grabarNombre(n, false); }
     /** mas: se suma a lo que ya sabia de ese nombre. */
     private void grabarNombre(final String n, final boolean mas) {
@@ -823,6 +826,7 @@ public final class Pantalla extends Piezas {
         visible = true;
         pintarVoz();
         pintarNombre();
+        if (!porNombrar.isEmpty()) { final String n = porNombrar; porNombrar = ""; h.postDelayed(new Runnable() { @Override public void run() { if (visible) grabarNombre(n); } }, 500); }
         revisarEnlace();
         h.post(refresco);
         if (System.currentTimeMillis() - Datos.p(this).getLong("buscado", 0) > 20 * 60000L || Actualizador.nueva == 0) Actualizador.buscar(this, false);

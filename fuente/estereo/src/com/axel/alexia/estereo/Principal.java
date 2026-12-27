@@ -158,7 +158,7 @@ public final class Principal extends Activity {
         if (v.startsWith("listo")) {
             ver(fondoCaja, e.platica); abajo.setVisibility(e.platica ? View.INVISIBLE : View.VISIBLE);
             if (e.platica && !moviendo && barra.getProgress() != e.fondo) barra.setProgress(e.fondo);
-            poner(reloj, hora(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(Principal.this)));
+            reloj.poner(horaSola(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(Principal.this)));
             pausa.musica(e.sonando());
             if (vvAntes != (e.platica ? 1 : 0)) { vvAntes = e.platica ? 1 : 0; vivo.setBackground(fondo(e.platica ? 0xFF6C3BD1 : VIDRIO)); vivo.setText(e.platica ? "En vivo" : "Platicar"); }
             if (cieloAntes != nocheAntes) { cieloAntes = nocheAntes; cielo.noche(nocheAntes == 1); }
@@ -323,12 +323,13 @@ public final class Principal extends Activity {
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         raiz.addView(f, new LinearLayout.LayoutParams(-1, -1));
         float u = Math.min(W / 1024f, H / 456f);
+        final float u0 = u; final android.widget.FrameLayout f0 = f;
         orbe = new Orbe(this, true);
         orbe.lugar(W / 2f, (H - 60 * u) / 2, Math.min((H - 72 * u) / 2, W * .19f) / 1.24f, u); // todo el alto libre entre la orilla y los botones
         orbe.setContentDescription("Hablar con Alexia");
         orbe.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, android.view.MotionEvent m) {
             boolean si = orbe.toca(m.getX(), m.getY());
-            if (m.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) return si;
+            if (m.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { if (si) orbe.golpe(); return si; }
             if (m.getActionMasked() == android.view.MotionEvent.ACTION_UP && si) { e.aviso = ""; e.orden("hablar"); }
             return true;
         } });
@@ -384,26 +385,16 @@ public final class Principal extends Activity {
         dj = orden(e, sin ? "Géneros" : "DJ", "dj", VIDRIO, TEXTO, 0);
         Button prod = boton("Productividad", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } });
         Button lla = boton("Llamadas", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
-            e.aviso = "";
-            if (e.fase != Enlazado.LISTO) e.aviso = "Las llamadas salen de tu teléfono. Toca arriba y elígelo.";
-            else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar llamadas";
-            else panel = "llamadas";
+            abrirPanel(e, "llamadas", false);
         } });
-        Button[] c = {lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod};
-        float a = (H - 64 * u) / 7;
-        for (int k = 0; k < 7; k++) { px(c[k], (k == 6 ? 18 : 23) * u); c[k].setPadding(0, 0, 0, 0); en(f, c[k], W - 136 * u, 8 * u + k * (a + 8 * u), 128 * u, a); }
-        // Reloj junto a Llamadas, del mismo tamaño. Tocarlo dice la fecha.
-        reloj = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = new java.text.SimpleDateFormat("EEEE d 'de' MMMM", new java.util.Locale("es", "MX")).format(new java.util.Date()); } });
-        px(reloj, 25 * u); reloj.setPadding(0, 0, 0, 0); reloj.setSingleLine(true);
-        en(f, reloj, W - 272 * u, 8 * u, 128 * u, a);
+        // Un toque y suena Spotify con sus gustos, para cuando no puede hablar.
+        Button mus = orden(e, "Música", "musica", 0xE01B8A4B, TEXTO, 0);
         Button tra = boton("Traductor", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
-            e.aviso = "";
-            if (e.fase != Enlazado.LISTO) e.aviso = "El traductor oye con tu teléfono. Toca arriba y elígelo.";
-            else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar el traductor";
-            else panel = "traductor";
+            abrirPanel(e, "traductor", false);
         } });
-        px(tra, 22 * u); tra.setPadding(0, 0, 0, 0); tra.setSingleLine(true);
-        en(f, tra, W - 272 * u, H - 60 * u, 128 * u, 52 * u); // hasta abajo, en la fila de la musica
+        Button[] c = {lla, mus, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod, tra};
+        float a = (H - 16 * u - 8 * 5 * u) / 9;
+        for (int k = 0; k < 9; k++) { px(c[k], (c[k] == prod ? 18 : 21) * u); c[k].setPadding(0, 0, 0, 0); c[k].setSingleLine(true); en(f, c[k], W - 136 * u, 8 * u + k * (a + 5 * u), 128 * u, a); }
         // Version instalada, muy chica, en la esquina.
         TextView ve = texto("v" + Actualizador.version(this), 0, SUAVE); px(ve, 12 * u); ve.setPadding(0, 0, 0, 0); ve.setIncludeFontPadding(false); ve.setGravity(Gravity.LEFT | Gravity.BOTTOM);
         en(f, ve, 5 * u, H - 17 * u, 70 * u, 15 * u);
@@ -426,8 +417,44 @@ public final class Principal extends Activity {
         px(sobre, 16 * u);
         en(f, verde, 10 * u, 192 * u, 140 * u, 80 * u); en(f, rojo, 158 * u, 192 * u, 140 * u, 80 * u); en(f, sobre, 202 * u, H - 60 * u, 142 * u, 52 * u);
         salir.bringToFront();
+        // Reloj grande, puros numeros sin recuadro. Se arrastra; al tocarlo salen los botones de tamaño.
+        reloj = new Numeros(this, "hora_grande", "00:00", 84 * u, 770f / 1024, 58f / 456, W, H, 50 * u, new Numeros.Toque() { @Override public void es(Numeros n) {
+            e.aviso = new java.text.SimpleDateFormat("EEEE d 'de' MMMM", new java.util.Locale("es", "MX")).format(new java.util.Date());
+            medirReloj(f0, W, H, u0);
+        } });
+        f.addView(reloj);
+        barraReloj = null;
     }
-    private Button reloj;
+    /** Mas chico, mas grande, como estaba. Se quita solo. */
+    private void medirReloj(final android.widget.FrameLayout f, int W, int H, float u) {
+        final Runnable quita = new Runnable() { @Override public void run() { if (barraReloj != null) { f.removeView(barraReloj); barraReloj = null; } } };
+        if (barraReloj != null) { quita.run(); return; }
+        final android.widget.FrameLayout b = new android.widget.FrameLayout(this);
+        b.setClickable(true); b.setBackground(fondo(0xF20B1730));
+        String[] t = {"\u2212", "+", "Como estaba", "Listo"};
+        for (int k = 0; k < 4; k++) {
+            final int q = k;
+            Button x = boton(t[k], VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { h.removeCallbacks(quita); if (q == 3) { quita.run(); return; } if (q == 2) reloj.normal(); else reloj.cambiar(q == 0 ? .87f : 1.15f); h.postDelayed(quita, 10000); } });
+            px(x, (k < 2 ? 40 : 19) * u); x.setPadding(0, 0, 0, 0); en(b, x, (10 + k * 132) * u, 8 * u, 124 * u, 60 * u);
+        }
+        android.widget.FrameLayout.LayoutParams l = (android.widget.FrameLayout.LayoutParams) reloj.getLayoutParams();
+        en(f, b, W / 2f - 270 * u, l.topMargin + l.height / 2 < H / 2 ? H - 150 * u : 66 * u, 540 * u, 76 * u);
+        barraReloj = b;
+        reloj.bringToFront();
+        h.postDelayed(quita, 10000);
+    }
+    private android.widget.FrameLayout barraReloj;
+    /** Solo los numeros. */
+    static String horaSola(java.util.Calendar c, boolean de24) { return hora(c, de24).replaceAll(" .*", ""); }
+    /** Llamadas y traductor necesitan el telefono. menu: hay que traer al frente a Alexia. */
+    static void abrirPanel(Enlazado e, String cual, boolean menu) {
+        e.aviso = "";
+        boolean ll = cual.equals("llamadas");
+        if (e.fase != Enlazado.LISTO) e.aviso = ll ? "Las llamadas salen de tu teléfono. Elígelo en pantalla completa." : "El traductor oye con tu teléfono. Elígelo en pantalla completa.";
+        else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar " + (ll ? "llamadas" : "el traductor");
+        else if (menu) e.hacer(cual); else panel = cual;
+    }
+    private Numeros reloj;
     private Simbolo cielo;
     private int cieloAntes = -1;
     /** Como la tenga puesta el estereo: 18:05 o 6:05 pm. */

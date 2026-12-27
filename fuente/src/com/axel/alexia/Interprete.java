@@ -70,6 +70,8 @@ final class Interprete {
     void elegir(String id) { if (id.isEmpty()) Datos.p(c).edit().remove("tr_idioma").apply(); else Datos.p(c).edit().putString("tr_idioma", id).apply(); }
     String titulo() { return "Español  ⇄  " + (!fijo().isEmpty() ? nombre(cual()) : oido() ? nombre(cual()) + " (detectado)" : "Detectar solo"); }
     boolean activo() { return hilo != null; }
+    /** 1 oye, 2 traduce, 3 habla. */
+    int modo() { return hablando ? 3 : !activo() ? 0 : pendientes.get() > 0 ? 2 : 1; }
     String estado() {
         if (!falla.isEmpty() && SystemClock.elapsedRealtime() - fallaHora < 9000) return falla;
         return hablando ? "Hablando…" : !activo() ? "" : pendientes.get() > 0 ? "Traduciendo…" : "Te escucho…";

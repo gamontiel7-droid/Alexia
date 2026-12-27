@@ -4,21 +4,31 @@ package com.axel.alexia;
 final class Salida {
     static final int AUTO = 0, ESTEREO = 1, TELEFONO = 2;
     boolean porWifi, huboPropia;
-    private long sin = 0;
+    /** En esta vuelta regreso la salida del telefono: la musica se pasa otra vez para aca. */
+    boolean regreso;
+    private long sin = 0, con = 0;
+    private final long[] caidas = new long[3];
     /**
      * app: el estereo esta conectado por WiFi y ya sabe sonar. propia: hay Bluetooth o cable. Regresa verdadero si acaba de cambiar a WiFi.
-     * Ya en WiFi se queda ahi hasta que se vaya el estereo: si el Bluetooth va y viene, el sonido no brinca de un lado a otro.
+     * El telefono siempre va primero: en cuanto el Bluetooth regresa y se sostiene, se deja el WiFi. Si se ha caido tres veces en cinco minutos, se le pide mas tiempo firme para que el sonido no brinque.
      */
     boolean vuelta(int gusto, boolean app, boolean propia, long ahora) {
         boolean antes = porWifi;
-        if (!app) { porWifi = false; huboPropia = false; sin = 0; return false; }
+        regreso = false;
+        if (!app) { porWifi = false; huboPropia = false; sin = con = 0; return false; }
         if (gusto == ESTEREO) porWifi = true;
-        else if (gusto == TELEFONO) { porWifi = false; sin = 0; }
+        else if (gusto == TELEFONO) { regreso = porWifi && propia; porWifi = false; sin = con = 0; }
         else if (!porWifi) {
             if (propia) { huboPropia = true; sin = 0; }
             else if (sin == 0) sin = Math.max(1, ahora);
-            else if (ahora - sin >= (huboPropia ? 4000 : 15000)) porWifi = true; // al subirse al auto se le da tiempo al Bluetooth
+            else if (ahora - sin >= (huboPropia ? 4000 : 15000)) { // al subirse al auto se le da tiempo al Bluetooth
+                porWifi = true; con = 0;
+                if (huboPropia) { caidas[0] = caidas[1]; caidas[1] = caidas[2]; caidas[2] = Math.max(1, ahora); }
+            }
         }
+        else if (!propia) con = 0;
+        else if (con == 0) con = Math.max(1, ahora);
+        else if (ahora - con >= (caidas[0] > 0 && ahora - caidas[0] < 300000 ? 30000 : 3000)) { porWifi = false; regreso = huboPropia = true; sin = con = 0; }
         return porWifi && !antes;
     }
     /** Tipos de salida de Android que se oyen fuera del telefono. */

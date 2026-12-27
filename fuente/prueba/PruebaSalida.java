@@ -6,10 +6,13 @@ public class PruebaSalida { static int m=0,n=0; static void v(String q,Object a,
  static void nuevo() throws Exception { Constructor<?> c=S.getDeclaredConstructor(); c.setAccessible(true); s=c.newInstance(); }
  static boolean da(int g,boolean app,boolean bt,long t) throws Exception { return (Boolean)vu.invoke(s,g,app,bt,t); }
  static boolean wifi() throws Exception { Field f=S.getDeclaredField("porWifi"); f.setAccessible(true); return f.getBoolean(s); }
+ static boolean reg() throws Exception { Field f=S.getDeclaredField("regreso"); f.setAccessible(true); return f.getBoolean(s); }
  static Object est(String q,Object... a) throws Exception { for(Method x:S.getDeclaredMethods()) if(x.getName().equals(q)){x.setAccessible(true);return x.invoke(null,a);} return null; }
  public static void main(String[] z) throws Exception { S=Class.forName("com.axel.alexia.Salida"); vu=S.getDeclaredMethod("vuelta",int.class,boolean.class,boolean.class,long.class); vu.setAccessible(true);
  nuevo(); da(0,true,true,1000); v("con bluetooth",wifi(),false); da(0,true,false,2000); da(0,true,false,5000); v("se cayo hace 3 s",wifi(),false); v("cambia",da(0,true,false,6100),true); v("avisa una vez",da(0,true,false,7600),false);
- da(0,true,true,9000); v("regresa el bluetooth: no brinca",wifi(),true); da(0,false,true,20000); v("se fue el estereo",wifi(),false);
+ da(0,true,true,9000); v("regresa el bluetooth: espera a que se sostenga",wifi(),true); da(0,true,true,10500); v("a los 1.5 s todavia no",wifi(),true); da(0,true,true,12100); v("firme: vuelve al telefono",wifi(),false); v("avisa el regreso",reg(),true); da(0,true,true,13600); v("una sola vez",reg(),false);
+ da(0,true,false,15000); da(0,true,false,19100); v("se cae otra vez",wifi(),true); da(0,true,true,20000); da(0,true,false,21500); da(0,true,true,23000); da(0,true,true,24500); v("parpadeo no cuenta",wifi(),true); da(0,true,true,26100); v("segundo regreso",wifi(),false);
+ da(0,true,false,30000); da(0,true,false,34100); v("tercera caida",wifi(),true); da(0,true,true,35000); da(0,true,true,45000); v("inestable: pide mas tiempo",wifi(),true); da(0,true,true,65100); v("30 s firmes: regresa",wifi(),false); da(0,true,false,70000); da(0,true,false,74100); da(0,false,true,80000); v("se fue el estereo",wifi(),false); v("sin aviso",reg(),false);
  nuevo(); da(0,true,true,1000); da(0,true,false,2000); da(0,true,true,3500); da(0,true,false,5000); da(0,true,false,6500); v("corte corto no cambia",wifi(),false);
  nuevo(); da(0,true,false,1000); da(0,true,false,12000); v("al subirse espera",wifi(),false); da(0,true,false,16100); v("sin bluetooth",wifi(),true);
  nuevo(); v("siempre estereo",da(1,true,true,1),true); da(2,true,false,2); v("solo telefono",wifi(),false); nuevo(); da(0,false,false,1); da(0,false,false,99999); v("en casa",wifi(),false);

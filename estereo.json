@@ -1,7 +1,7 @@
 {
- "codigo": 32,
- "nombre": "3.19",
- "archivo": "Estereo-3.19.apk",
+ "codigo": 33,
+ "nombre": "3.20",
+ "archivo": "Estereo-3.20.apk",
  "sha256": "e2cdba7c1e2f07b7ce2dbd5ca1d93c776d563cda612b026d1292f71817bb26ca",
- "cambios": "Personaje animado que escucha, trabaja y baila según la música, con diseñador; y vamos al más cercano abre la ruta sola"
+ "cambios": "Tus funciones ya no se bloquean: el personaje es solo la imagen. Spotify del teléfono primero, canción correcta, Gomi más tierno con pareja y vestuario, reloj grande, Música y menú en el estéreo"
 }

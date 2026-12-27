@@ -68,7 +68,7 @@ final class Inicio extends FrameLayout {
         orbe.setContentDescription("Hablar con Alexia");
         orbe.setOnTouchListener(new OnTouchListener() { @Override public boolean onTouch(View v, MotionEvent m) {
             boolean si = orbe.toca(m.getX(), m.getY());
-            if (m.getActionMasked() == MotionEvent.ACTION_DOWN && si) { apretar(true); return true; }
+            if (m.getActionMasked() == MotionEvent.ACTION_DOWN && si) { orbe.golpe(); apretar(true); return true; }
             if (m.getActionMasked() == MotionEvent.ACTION_CANCEL) apretar(false);
             if (m.getActionMasked() == MotionEvent.ACTION_DOWN) { if (!si && cajon.getVisibility() == VISIBLE) cajon.setVisibility(GONE); return si; }
             if (m.getActionMasked() == MotionEvent.ACTION_UP) { long q = apretar(false); if (si && q < 900) p.tocarCirculo(); }

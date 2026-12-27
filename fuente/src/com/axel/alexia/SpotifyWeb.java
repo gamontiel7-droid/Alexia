@@ -101,7 +101,10 @@ class SpotifyWeb {
     }
 
     /** Lo que se va a tocar: cuerpo para Spotify y nombre para decirlo. */
-    static final class Eleccion { JSONObject cuerpo; String nombre; final java.util.List<String[]> pistas = new java.util.ArrayList<String[]>(); }
+    static final class Eleccion { JSONObject cuerpo; String nombre; boolean duda;
+        String primera() { JSONArray l = cuerpo.optJSONArray("uris"); return l == null ? cuerpo.optString("context_uri") : l.optString(0); }
+        /** Lo que Spotify dice que suena, es lo que se pidio. */
+        boolean es(String[] s) { if (s == null) return false; if (!cuerpo.has("uris")) return true; if (primera().endsWith(":" + s[0])) return true; String a = n(s[1]), b = n(nombre.replaceFirst(", de [^,]*$", "")); return !a.isEmpty() && (a.equals(b) || b.startsWith(a) || a.startsWith(b)); } final java.util.List<String[]> pistas = new java.util.ArrayList<String[]>(); }
 
     static String n(String s) { return Comandos.limpiar(s.replaceAll("(?i)\\s*[(\\[].*?[)\\]]", " ").replaceAll("(?i)\\s+-\\s+.*(remaster|version|versión|live|vivo|edit|mix|single).*$", "")); }
 
@@ -189,12 +192,34 @@ class SpotifyWeb {
             int p = q.equals(nom + " de " + art) || q.equals(nom + " " + art) ? 6 : q.startsWith(nom) && !art.isEmpty() && q.endsWith(art) ? 5 : q.equals(nom) && !genero ? 3 : 0;
             if (p > puntos) { puntos = p; mejor = x; }
         }
+        // Ninguna quedo igual: se busca la que mas se parece a lo que dijo, aunque falten acentos, letras o el orden.
+        double parecido = puntos > 0 ? 1 : 0;
+        if (puntos < 5 && !puroEstilo) {
+            JSONArray todas = new JSONArray();
+            java.util.regex.Matcher de = java.util.regex.Pattern.compile("(.+?) (?:de|con|por) (.+)").matcher(q);
+            java.util.List<String> otras = new java.util.ArrayList<String>();
+            while (de.matches()) { otras.add("track:" + de.group(1) + " artist:" + de.group(2)); break; }
+            int corte = q.lastIndexOf(" de ");
+            if (corte > 0 && !otras.isEmpty() && corte != q.indexOf(" de ")) otras.add("track:" + q.substring(0, corte) + " artist:" + q.substring(corte + 4));
+            for (int i = 0; i < pistas.length(); i++) todas.put(pistas.opt(i));
+            for (String x : otras) try { JSONArray l = lista(new JSONObject(pedir("GET", "/search?type=track&limit=10&q=" + u(x), null)), "tracks"); for (int i = 0; i < l.length(); i++) todas.put(l.opt(i)); } catch (Falla f) { /* queda lo primero que se encontro */ }
+            double top = 0; JSONObject suya = null;
+            for (int i = 0; i < todas.length(); i++) {
+                JSONObject x = todas.optJSONObject(i);
+                if (x == null) continue;
+                double v = parecida(q, x.optString("name"), artista(x));
+                if (v > top + .001) { top = v; suya = x; }
+            }
+            if (suya != null && (puntos == 0 && top >= .72 || puntos > 0 && top > 1.0)) { mejor = suya; puntos = 4; parecido = top; }
+            else if (puntos == 0 && suya != null && !genero) { mejor = suya; parecido = top; }
+        }
         if (puntos == 0 && genero) for (int i = 0; i < listas.length(); i++) {
             JSONObject x = listas.optJSONObject(i);
             if (x != null && !x.optString("uri").isEmpty()) return contexto(e, x);
         }
         if (mejor == null) for (int i = 0; i < pistas.length() && mejor == null; i++) mejor = pistas.optJSONObject(i);
         if (mejor == null) return null;
+        e.duda = puntos == 0 && parecido < .55;
         // La cancion pedida primero y despues mas del mismo artista, para que no se quede en silencio.
         JSONArray us = new JSONArray();
         Set<String> ya = new HashSet<String>();
@@ -215,6 +240,35 @@ class SpotifyWeb {
         e.nombre = mejor.optString("name") + ", de " + artista(mejor);
         return e;
     }
+
+    /** Que tanto se parece una cancion a lo que pidio, de 0 a 1 y un poquito mas si es tal cual. Las versiones de karaoke o de homenaje quedan atras. */
+    static double parecida(String pedido, String titulo, String artista) {
+        String q = Comandos.limpiar(pedido), nom = n(titulo), art = n(artista), todo = Comandos.limpiar(titulo);
+        if (nom.isEmpty()) return 0;
+        String[] a = q.split(" "), b = nom.split(" "), c = art.split(" ");
+        double hay = 0, son = 0, del = 0, sonB = 0;
+        for (String x : a) { double p = x.matches(RELLENO) || x.length() < 3 ? .35 : 1; son += p; double m = 0; for (String y : b) m = Math.max(m, letras(x, y)); for (String y : c) m = Math.max(m, letras(x, y)); hay += p * m; }
+        for (String y : b) { double p = y.matches(RELLENO) || y.length() < 3 ? .35 : 1; sonB += p; double m = 0; for (String x : a) m = Math.max(m, letras(x, y)); del += p * m; }
+        double r = .6 * hay / son + .4 * del / sonB;
+        if ((" " + q + " ").contains(" " + nom + " ")) r += .08;
+        if (!art.isEmpty() && (" " + q + " ").contains(" " + art + " ")) r += .08;
+        String[] versiones = {"karaoke", "instrumental", "tribute|tributo|homenaje|in the style of|al estilo de", "cover", "en vivo|live", "remix|mix", "sped up|slowed|nightcore|8d", "acustic[oa]|acoustic"};
+        for (String v : versiones) if ((" " + todo + " " + art + " ").matches(".* (?:" + v + ") .*") && !(" " + q + " ").matches(".* (?:" + v + ") .*")) r -= v.startsWith("en vivo") || v.startsWith("remix") || v.startsWith("acus") ? .06 : .35;
+        return Math.max(0, r);
+    }
+    /** Dos palabras: 1 iguales, menos si les cambian letras ("kerida" y "querida"), 0 si no tienen que ver. */
+    private static double letras(String x, String y) {
+        if (x.equals(y)) return 1;
+        x = suena(x); y = suena(y);
+        if (x.equals(y)) return .95;
+        if (Math.min(x.length(), y.length()) < 4) return 0;
+        int[] d = new int[y.length() + 1];
+        for (int j = 0; j < d.length; j++) d[j] = j;
+        for (int i = 1; i <= x.length(); i++) { int ant = d[0]; d[0] = i; for (int j = 1; j < d.length; j++) { int t = d[j]; d[j] = Math.min(Math.min(d[j] + 1, d[j - 1] + 1), ant + (x.charAt(i - 1) == y.charAt(j - 1) ? 0 : 1)); ant = t; } }
+        double r = 1 - d[y.length()] / (double) Math.max(x.length(), y.length());
+        return r >= .7 ? r * .95 : 0;
+    }
+    private static String suena(String s) { return s.replace("qu", "k").replace("ph", "f").replace("h", "").replace("v", "b").replace("z", "s").replaceAll("c(?=[ei])", "s").replace("c", "k").replace("ll", "y").replaceAll("(.)\\1", "$1"); }
 
     /** "Exitos del momento" se busca con el pais y el año actual para que salgan los de ahora. */
     static String consulta(String q, String que) {
@@ -308,7 +362,8 @@ class SpotifyWeb {
 
     void tocar(Eleccion e, String aparato) throws Exception {
         boolean lista = e.cuerpo.optString("context_uri").contains(":playlist:");
-        if (lista) revolver(true, aparato);
+        revolver(lista, aparato); // si se queda en revuelto, Spotify empieza por cualquiera y no por la que se pidio
+        if (e.cuerpo.has("uris")) e.cuerpo.put("offset", new JSONObject().put("position", 0));
         for (int i = 0; ; i++) {
             try { pedir("PUT", "/me/player/play?device_id=" + u(aparato), e.cuerpo.toString()); break; }
             catch (Falla f) { // Spotify a veces tarda en despertar: se intenta otra vez

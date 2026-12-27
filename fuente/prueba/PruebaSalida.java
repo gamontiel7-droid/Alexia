@@ -16,7 +16,9 @@ public class PruebaSalida { static int m=0,n=0; static void v(String q,Object a,
  nuevo(); da(0,true,true,1000); da(0,true,false,2000); da(0,true,true,3500); da(0,true,false,5000); da(0,true,false,6500); v("corte corto no cambia",wifi(),false);
  nuevo(); da(0,true,false,1000); da(0,true,false,12000); v("al subirse espera",wifi(),false); da(0,true,false,16100); v("sin bluetooth",wifi(),true);
  nuevo(); v("siempre estereo",da(1,true,true,1),true); da(2,true,false,2); v("solo telefono",wifi(),false); nuevo(); da(0,false,false,1); da(0,false,false,99999); v("en casa",wifi(),false);
- v("a2dp",est("esPropia",8),true); v("bocina",est("esPropia",2),false); v("auricular",est("esPropia",1),false);
+ v("a2dp",est("esPropia",8),true); v("bluetooth de puras llamadas no es para musica",est("esPropia",7),false);
+ for(String q:new String[]{"no se oye","no se escucha el estéreo","no tengo audio","no hay sonido en el estéreo","no se oye la música","no suena el estéreo","pasa el sonido al estéreo"}) v(q,est("pide",q),1); v("regresa",est("pide","regresa el sonido al bluetooth"),0);
+ for(String q:new String[]{"pon música","no tengo dinero","no hay tráfico","no me gusta esta canción","sube el volumen","pasa la canción","no tengo hambre","no hay"}) v(q,est("pide",q),-1); v("bocina",est("esPropia",2),false); v("auricular",est("esPropia",1),false);
  v("callar",Sonido.cual(true,1,false)+""+Sonido.cual(true,3,true)+Sonido.cual(true,0,false)+Sonido.cual(false,1,false),"1200");
  final byte[] voz=new byte[700001]; new Random(4).nextBytes(voz); final KeyPair t=Cifra.nueva(); final String L="0123456789abcdef0123456789abcdef"; final String[] oi={"",""};
  Control c=new Control(new Control.Dueno(){ public String codigo(){return "123456";} public boolean llaveValida(String k){return k.equals(L);} public String hola(){return "{}";} public String emparejar(String x,String y){return "";} public String estadoJson(){return "{}";}

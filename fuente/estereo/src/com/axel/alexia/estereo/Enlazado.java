@@ -355,8 +355,23 @@ public final class Enlazado extends Service {
     }
 
     /** Solo estas cosas puede pedir el telefono. */
+    /** Suelta lo que tenga callado al estereo y le sube si estaba en cero o casi. */
+    void destraba() {
+        if (sonido != null) sonido.soltarFoco();
+        android.media.AudioManager m = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        int k = android.media.AudioManager.STREAM_MUSIC;
+        try {
+            if (Build.VERSION.SDK_INT >= 23) m.adjustStreamVolume(k, android.media.AudioManager.ADJUST_UNMUTE, 0);
+            int max = m.getStreamMaxVolume(k);
+            if (m.getStreamVolume(k) * 6 < max) m.setStreamVolume(k, Math.round(max * .4f), android.media.AudioManager.FLAG_SHOW_UI);
+            aviso = "Volumen del estéreo: " + m.getStreamVolume(k) + " de " + max;
+        } catch (RuntimeException e) { aviso = "Este estéreo no me deja mover su volumen"; }
+    }
+    /** En cero no se va a oir aunque Spotify toque. */
+    private boolean enCero() { try { return ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0; } catch (RuntimeException e) { return false; } }
     void animar(boolean si) { p(this).edit().putBoolean("animar", si).apply(); Orbe.animar = si; }
     void hacer(String z) {
+        if (z.equals("destraba")) { destraba(); return; }
         if (z.startsWith("animar")) { animar(z.endsWith("1")); return; }
         if (z.equals("waze")) abrir(Mapas.WAZE, "Waze");
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
@@ -496,7 +511,7 @@ public final class Enlazado extends Service {
     private final Runnable cuidar = new Runnable() { @Override public void run() {
         if (android.os.SystemClock.elapsedRealtime() > otraBusqueda) { otraBusqueda = android.os.SystemClock.elapsedRealtime() + (Actualizador.nueva == 0 ? 60000 : 3 * 3600000L); Actualizador.buscar(Enlazado.this, false); }
         if (Principal.visible) bolaQuitada = false;
-        if (fase != LISTO && sonido != null) sonido.soltar();
+        if (fase != LISTO && sonido != null) sonido.soltar(); else if (sinSenal && sonido != null) sonido.soltarFoco();
         if (midiendo && android.os.SystemClock.elapsedRealtime() - pideVel > 10000) soltarGps();
         bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .8f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
@@ -532,6 +547,7 @@ public final class Enlazado extends Service {
     void aqui(final String o) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); }
     static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
+        if (o.equals("pausa") && !sonando() && enCero()) destraba();
         if ((sinSenal || porWifi && musicaAqui && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
         if (sinSenal && o.equals("musica")) { aqui("seguir"); return; }
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }

@@ -64,12 +64,9 @@ final class Corta {
             Button wz = boton(e.nombreUltima() + " completo", new Runnable() { @Override public void run() { e.soloMapa(); } });
             wz.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); wz.setPadding(0, 0, 0, 0); wz.setBackground(fondo(0xE01673A8, u));
             en(f, wz, 16 * u + t * .32f, 8 * u, t * .32f, 48 * u);
-            Button mu = boton("Música", new Runnable() { @Override public void run() { e.aviso = ""; e.orden("musica"); } });
-            mu.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); mu.setBackground(fondo(0xE01B8A4B, u));
-            en(f, mu, 22 * u + t * .64f, 8 * u, t * .175f, 48 * u);
             Button me = boton("Menú", new Runnable() { @Override public void run() { menu(false); } });
-            me.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); me.setBackground(fondo(0xE06C3BD1, u));
-            en(f, me, 28 * u + t * .815f, 8 * u, t * .175f, 48 * u);
+            me.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); me.setBackground(fondo(0xE06C3BD1, u));
+            en(f, me, 22 * u + t * .64f, 8 * u, W - 32 * u - t * .64f, 48 * u);
             // Platica en vivo: circulo chico a la izquierda, morado mientras esta prendida.
             vivo = boton("En\nvivo", new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige tu teléfono en pantalla completa"; } });
             vivo.setSingleLine(false); vivo.setMaxLines(2); vivo.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); vivo.setIncludeFontPadding(false); vivo.setContentDescription("Platicar en vivo");
@@ -123,8 +120,8 @@ final class Corta {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF80B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); cajon.setBackground(g);
         final boolean sin = e.fase == Enlazado.SOLO;
-        String[][] z = {{"Llamadas", "llamadas"}, {"Música", "musica"}, {sin ? "Buscar" : "Remix", "remix"}, {sin ? "Géneros" : "DJ", "dj"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {"Traductor", "traductor"}, {Orbe.traje().isEmpty() ? "Pantalla completa" : Orbe.animar ? "Animar: SÍ" : "Animar: NO", Orbe.traje().isEmpty() ? "menu" : "animar"}, {"Cerrar menú", ""}};
-        float w = W - 20 * u, al = H - 72 * u, bw = (w - 30 * u) / 2, bh = (al - 70 * u) / 6;
+        String[][] z = {{"Llamadas", "llamadas"}, {sin ? "Buscar" : "Remix", "remix"}, {sin ? "Géneros" : "DJ", "dj"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {Orbe.traje().isEmpty() ? "Pantalla completa" : Orbe.animar ? "Animar: SÍ" : "Animar: NO", Orbe.traje().isEmpty() ? "menu" : "animar"}, {"Traductor", "traductor"}, {"Cerrar menú", ""}};
+        float w = W - 20 * u, al = H - 72 * u, bw = (w - 30 * u) / 2, bh = (al - 60 * u) / 5;
         for (int i = 0; i < z.length; i++) {
             final String q = z[i][1];
             Button b = boton(z[i][0], new Runnable() { @Override public void run() {
@@ -139,9 +136,9 @@ final class Corta {
                 else e.orden(q);
             } });
             b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22 * u);
-            if (q.equals("musica") || q.equals("animar") && Orbe.animar) b.setBackground(fondo(0xE01B8A4B, u));
+            if (q.equals("animar") && Orbe.animar) b.setBackground(fondo(0xE01B8A4B, u));
             if (q.equals("dj")) { dj = b; djAntes = -1; } else if (q.equals("remix")) { remix = b; rxAntes = -1; }
-            en(cajon, b, 10 * u + i % 2 * (bw + 10 * u), 10 * u + i / 2 * (bh + 10 * u), i == 10 ? w - 20 * u : bw, bh);
+            en(cajon, b, 10 * u + i % 2 * (bw + 10 * u), 10 * u + i / 2 * (bh + 10 * u), bw, bh);
         }
         en(f, cajon, 10 * u, 62 * u, w, al);
     }

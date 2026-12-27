@@ -31,8 +31,17 @@ final class Salida {
         else if (ahora - con >= (caidas[0] > 0 && ahora - caidas[0] < 300000 ? 30000 : 3000)) { porWifi = false; regreso = huboPropia = true; sin = con = 0; }
         return porWifi && !antes;
     }
-    /** Tipos de salida de Android que se oyen fuera del telefono. */
-    static boolean esPropia(int tipo) { return tipo == 3 || tipo == 4 || tipo == 5 || tipo == 7 || tipo == 8 || tipo == 11 || tipo == 12 || tipo == 19 || tipo == 22 || tipo == 23 || tipo == 26 || tipo == 27 || tipo == 30; }
+    /** "No se oye el estereo" o "pasa el sonido al estereo": 1. "Regresa el sonido al Bluetooth": 0. No es eso: -1. */
+    static int pide(String dicho) {
+        String t = Comandos.limpiar(dicho);
+        if (t.matches("(?:oye |es que |ya )?no (?:se (?:oye|escucha)|suena|hay|tengo|tiene)(?: nada| ningun)?(?: de)?(?: el| la| tu)? ?(?:audio|sonido|musica|estereo|cancion|spotify)?(?: (?:en|del|por) (?:el |la )?(?:estereo|auto|coche|carro|bocinas?))?")
+            && t.matches(".*\\b(audio|sonido|musica|estereo|suena|oye|escucha|cancion)\\b.*") && !t.equals("no suena mal")) return ESTEREO;
+        if (t.matches("(?:pasa|pasame|manda|cambia|pon)(?:lo|la)?(?: (?:el|la))? (?:sonido|audio)(?: de la musica)? (?:al|en el|por el) (?:estereo|auto|coche|carro|wifi)")) return ESTEREO;
+        if (t.matches("(?:pasa|pasame|manda|cambia|regresa|pon)(?:lo|la)?(?: (?:el|la))? (?:sonido|audio)(?: de la musica)? (?:al|en el|por el|en|a) ?(?:telefono|bluetooth|automatico)")) return AUTO;
+        return -1;
+    }
+    /** Tipos de salida de Android por los que se oye musica fuera del telefono. El 7 es el Bluetooth de puras llamadas: por ahi no sale musica. */
+    static boolean esPropia(int tipo) { return tipo == 3 || tipo == 4 || tipo == 5 || tipo == 8 || tipo == 11 || tipo == 12 || tipo == 19 || tipo == 22 || tipo == 23 || tipo == 26 || tipo == 27 || tipo == 30; }
     /** Los mismos colores que en el estereo: verde todo, amarillo sin internet, morado sin el estereo, rojo nada. */
     static int foco(boolean enlace, boolean internet) { return internet ? enlace ? 0xFF2ED573 : 0xFFA24BFF : enlace ? 0xFFFFD21F : 0xFFFF3B3B; }
     static String dice(boolean enlace, boolean internet) { return internet ? enlace ? "todo conectado" : "con internet, sin estéreo" : enlace ? "sin internet, conectado al estéreo" : "sin conexión"; }

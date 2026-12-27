@@ -1,7 +1,7 @@
 {
- "codigo": 35,
- "nombre": "3.22",
- "archivo": "Estereo-3.22.apk",
- "sha256": "cd3bffc49b98edb8b6daa89356091bac58c00e977e8292e1c5dd29edd72cf7ac",
- "cambios": "Botón Animar en el teléfono y en el estéreo: con él apagado, el personaje solo toma nota y busca"
+ "codigo": 36,
+ "nombre": "3.23",
+ "archivo": "Estereo-3.23.apk",
+ "sha256": "8f8f7778bbd7d3726a94df8ba2627905d2c622caac3e66b1eca052ab26f7802f",
+ "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
 }

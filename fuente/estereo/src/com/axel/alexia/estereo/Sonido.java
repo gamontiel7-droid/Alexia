@@ -41,6 +41,8 @@ final class Sonido {
         if (n == 0) { if (ya != 0) { ya = 0; callar(); } return; }
         if (n != ya) { ya = n; callar(); traer(n, 0, null); }
     }
+    /** Se perdio al telefono: no se queda callando a los demas. */
+    void soltarFoco() { if (foco != 0) { audio.abandonAudioFocus(oye); foco = 0; } }
     void soltar() { fijar(false, 0, false, 0); }
     /** Pausa de verdad: Spotify ya no regresa solo cuando Alexia termina de hablar. */
     void parar(Runnable tecla) {

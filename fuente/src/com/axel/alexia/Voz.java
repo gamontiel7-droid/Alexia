@@ -283,6 +283,8 @@ public final class Voz extends Service implements Control.Dueno {
         boolean app = hayApp() && t - estereoSuena < 15000 && estereoSuena > 0 && !pausada(), propia = salidaPropia();
         if (propia && audio.isMusicActive() && estado == ESPERA) sonabaAqui = t;
         boolean seCayo = salida.huboPropia;
+        // Lo de "no se oye" vale por este viaje: despues el telefono vuelve a ir primero.
+        if (!app && t - estereoSuena > 600000 && Datos.p(Voz.this).getBoolean("sonido_rato", false)) Datos.p(Voz.this).edit().remove("sonido_rato").putInt("sonido", 0).apply();
         boolean cambio = salida.vuelta(Datos.p(Voz.this).getInt("sonido", 0), app, propia, t);
         porWifi = salida.porWifi;
         hayInternet = internet();
@@ -1339,6 +1341,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!porNombre.isEmpty()) { buscar.otro(porNombre); return; }
         if (esperaDato(o) && !(o.tipo.equals(Comandos.PONER) && Categorias.buscar(cats().de(porCompletar.tipo.equals("ingreso") ? "ingreso" : "gasto"), o.valor) == null)) { if (completar(texto)) return; }
         if (!ajena && deGuardar(texto)) return;
+        if (deSonido(texto)) return;
         if (deCategorias(texto)) return;
         if (deApoyo(texto)) return;
         if (deBuzon(texto)) return;
@@ -2237,6 +2240,34 @@ public final class Voz extends Service implements Control.Dueno {
         } }).start();
     }
 
+    /** El boton de en medio: si suena, pausa. Si no, pone a trabajar a Spotify solo: sigue con lo ultimo, y si no arranca, pone musica de sus gustos. */
+    private void pausaOpon() {
+        if (Lector.manda() || sonando()) { tecla(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).run(); return; }
+        if (pausada()) usarAqui();
+        if (musicaWifi()) { tecla(KeyEvent.KEYCODE_MEDIA_PLAY).run(); return; } // alla el estereo insiste hasta que suene
+        aviso = "Poniendo tu música…";
+        if (musicaEstereo()) tecla(KeyEvent.KEYCODE_MEDIA_PLAY).run(); else { pausadaAlla = false; despertarSpotify(); soltarSpotify(); }
+        final int mio = turno;
+        h.postDelayed(new Runnable() { @Override public void run() { if (cerrado || mio != turno || estado != ESPERA) return; musica.execute(new Runnable() { @Override public void run() {
+            boolean si = audio.isMusicActive();
+            if (!si && musicaEstereo()) try { si = web.suena() != null; } catch (Exception e) { /* se pone de nuevo */ }
+            final boolean ya = si;
+            h.post(new Runnable() { @Override public void run() { if (cerrado || mio != turno || estado != ESPERA) return; if (ya) { aviso = ""; return; } mudo = false; procesar("pon música de mis gustos"); } });
+        } }); } }, 5000);
+    }
+    /** "No se oye el estereo": se pasa el sonido por WiFi y se quita lo que lo pudiera tener callado. */
+    private boolean deSonido(String texto) {
+        final int q = Salida.pide(texto);
+        if (q < 0) return false;
+        if (q == Salida.AUTO) { Datos.p(this).edit().putInt("sonido", 0).apply(); decir("Listo, el sonido sale por tu teléfono o su Bluetooth. Si se cae, lo paso al estéreo.", null, false); return true; }
+        if (!hayApp()) { decir("El estéreo no está conectado conmigo ahorita. Abre Alexia en el estéreo y revisa que esté con este teléfono.", null, false); return true; }
+        final boolean sonaba = conMusica() || sonando();
+        aquiHasta = 0; sinConnect = 0;
+        Datos.p(this).edit().putInt("sonido", Salida.ESTEREO).putBoolean("sonido_rato", true).apply();
+        hazEnEstereo("destraba");
+        decir("Paso el sonido al estéreo por WiFi. Si no se oye, revisa que no esté en radio o en otra fuente.", new Runnable() { @Override public void run() { if (sonaba) h.postDelayed(new Runnable() { @Override public void run() { if (!cerrado) pasarAlla(); } }, 2500); } }, false);
+        return true;
+    }
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
             if (Lector.manda() && Lector.actual.tecla(k)) return;
@@ -3381,7 +3412,7 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.equals("baja")) volumen(-1);
             else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
             else if (o.equals("siguiente")) tecla(KeyEvent.KEYCODE_MEDIA_NEXT).run();
-            else if (o.equals("pausa")) tecla(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE).run();
+            else if (o.equals("pausa")) pausaOpon();
             else if (o.equals("dj")) procesar(dj && !remix ? "quita el modo dj" : "modo dj");
             else if (o.equals("remix")) procesar(remix ? "quita el remix" : "modo remix");
             else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");

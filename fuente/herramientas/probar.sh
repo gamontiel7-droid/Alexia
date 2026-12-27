@@ -5,7 +5,7 @@ J=/tmp/r/android-platforms/android-34/android.jar; JS=/usr/share/maven-repo/com/
 aapt package -f -m -J $O/g -M AndroidManifest.xml -S res -I $J; aapt package -f -m -J $O/g -M estereo/AndroidManifest.xml -S estereo/res -I $J
 mkdir -p $O/x; for x in Orbe Aurora Simbolo Noche Quitar; do sed "s/^package com.axel.alexia.estereo;/package com.axel.alexia;/" estereo/src/com/axel/alexia/estereo/$x.java > $O/x/$x.java; done
 javac -encoding UTF-8 -nowarn -cp $J -d $O/c $(find $O/g -name '*.java') $O/x/*.java src/com/axel/alexia/*.java estereo/src/com/axel/alexia/estereo/*.java 2>$O/err || { cat $O/err; exit 1; }
-LISTA=""; for n in Alarma Analista Animo Anotar Apoyo Buscar Buzon Categorias Cita Fechas NombreOido Comandos Deposito Destino Dividir Escrito Firme Libro ListaSpotify Lugar Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Rapida Salida Solo Telefono Trato Velocidad Vigia; do LISTA="$LISTA prueba/Prueba$n.java"; done
+LISTA=""; for n in Alarma Analista Animo Anotar Apoyo Buscar Buzon Categorias Cita Fechas NombreOido Comandos Deposito Destino Dividir Escrito Firme Hilo Libro ListaSpotify Lugar Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Rapida Salida Solo Telefono Trato Velocidad Vigia; do LISTA="$LISTA prueba/Prueba$n.java"; done
 MAL=0
 mkdir -p $O/t/z/android/util; printf 'package android.util; public class B { public static int len(String s) throws Exception { return s.getBytes("UTF-8").length; } }' > $O/t/z/android/util/B.java
 javac -nowarn -d $O/t $O/t/z/android/util/B.java
@@ -14,6 +14,7 @@ p=$(grep -m1 "^package" $f | sed 's/package //;s/;//' | tr -d '\r'); s=$(timeout
 # Descarga de actualizaciones con internet malo, contra un servidor de mentira.
 D=$O/baja; mkdir -p $D/com/axel/alexia $D/o; sed 's#https://raw.githubusercontent.com/gamontiel7-droid/Alexia/main/#http://127.0.0.1:8991/#;s/new Handler(Looper.getMainLooper())/null/;s/v > 4 ? "Alexia.apk" : archivo/archivo/' src/com/axel/alexia/Actualizador.java > $D/com/axel/alexia/Actualizador.java
 cp src/com/axel/alexia/Paquete.java $D/com/axel/alexia/; sed "s#/tmp/ta#$D#g" prueba/bajar/T.java > $D/com/axel/alexia/T.java; echo 'package com.axel.alexia; class Datos{static android.content.SharedPreferences p(android.content.Context c){return null;}}' > $D/com/axel/alexia/Datos.java
+echo 'package com.axel.alexia; class Pantalla{static boolean visible;}' > $D/com/axel/alexia/Pantalla.java
 javac -encoding UTF-8 -nowarn -cp $J -d $D/o $D/com/axel/alexia/*.java 2>/dev/null; s=$(timeout 90 java -Dfile.encoding=UTF-8 -cp $D/o:$JS:$J com.axel.alexia.T 2>&1); echo "Actualizar: $(echo "$s" | grep -c ^bien) de 9"; [ "$(echo "$s" | grep -c ^bien)" = 9 ] || { echo "$s"; MAL=1; }
 [ $MAL = 0 ] && echo "TODO BIEN" || echo "HAY FALLAS: no se publica"
 exit $MAL

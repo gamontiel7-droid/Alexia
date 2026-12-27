@@ -1,7 +1,7 @@
 {
- "codigo": 30,
- "nombre": "3.17",
- "archivo": "Estereo-3.17.apk",
- "sha256": "b75fa3bd64e7ebbc5ebb1f7a3fb0023abd6d9c5bb78436449fef9ce0066e37e7",
- "cambios": "Entiende mejor lo que le dices a tu modo, sigue el hilo, habla con educación y con voz más natural"
+ "codigo": 31,
+ "nombre": "3.18",
+ "archivo": "Estereo-3.18.apk",
+ "sha256": "a26520a6d93a256fc9e7fb327af47ed2d74b9ee1757c23430e3d0a5ceb5a86d4",
+ "cambios": "Sigue la plática y razona sobre el tema; ya no te manda a Google; la actualización tiene un segundo camino si no se instala"
 }

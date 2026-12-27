@@ -135,13 +135,19 @@ public final class Buscador extends Piezas {
     }
     private void poner(String s) { que = s; campo.setText(s); campo.setSelection(campo.length()); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(campo.getWindowToken(), 0); campo.clearFocus(); }
 
+    private static String temaAntes = "";
+    private static long temaHora = 0;
     private void escrito() {
         String t = campo.getText().toString().trim();
         if (t.isEmpty()) return;
         Pedido p = Pedido.de(t);
         if (p != null && p.tipo.equals(Pedido.LUGARES)) { poner(p.que); ver(LUGARES); return; }
         if (p != null && p.tipo.equals(Pedido.MARCA)) { poner(t); marca(p.que); return; }
-        poner(p == null || p.que.isEmpty() ? t : p.que);
+        // "¿Y cuanto cuesta?" se busca con el tema de antes.
+        String antes = temaHora > 0 && android.os.SystemClock.elapsedRealtime() - temaHora < Hilo.DURA ? temaAntes : "";
+        poner(Hilo.une(antes, p == null || p.que.isEmpty() ? t : p.que));
+        if (!Hilo.depende(t)) temaAntes = que;
+        temaHora = android.os.SystemClock.elapsedRealtime();
         if (modo != LUGARES) investigar(que, p != null && p.tipo.equals(Pedido.HONDO)); else ver(modo);
     }
     /** Los resultados de Google salen al instante; el resumen se escribe arriba en cuanto llega. */
@@ -156,7 +162,7 @@ public final class Buscador extends Piezas {
         poner(q);
         esperando = q;
         if (hondo) { modo = RESPUESTA; pintarModo(); } else enseguida(q);
-        Investigador.hacer(this, q, hondo, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() { if (hondo && (actual == null || !visible)) Voz.avisarHallazgo(getApplicationContext(), x); } }); }
+        Investigador.hacer(this, q, hondo, new Investigador.Listo() { @Override public void listo(final Investigador.Hallazgo x) { h.post(new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.sabe(x); if (hondo && (actual == null || !visible)) Voz.avisarHallazgo(getApplicationContext(), x); } }); }
             @Override public void parcial(final Investigador.Hallazgo x) { final String b = x.breve; h.post(new Runnable() { @Override public void run() { if (!hondo && x.pregunta.equals(que)) franja(b); } }); } });
         pintar(null);
     }

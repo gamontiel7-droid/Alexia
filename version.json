@@ -1,7 +1,7 @@
 {
- "codigo": 63,
- "nombre": "2.52",
- "archivo": "Alexia-2.52.apk",
- "sha256": "c2201e06961a7cd726d4f3638b7365796eca6c92ce4d86d1e9c4b7c88f5cc87e",
- "cambios": "Entiende mejor lo que le dices a tu modo, sigue el hilo, habla con educación y con voz más natural"
+ "codigo": 64,
+ "nombre": "2.53",
+ "archivo": "Alexia-2.53.apk",
+ "sha256": "02cc07106b8e9643832b02c44ad7993b9ec477ea1e29ef4fabad5c9be40cf697",
+ "cambios": "Sigue la plática y razona sobre el tema; ya no te manda a Google; la actualización tiene un segundo camino si no se instala"
 }

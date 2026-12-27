@@ -1244,6 +1244,9 @@ public final class Voz extends Service implements Control.Dueno {
         if (contestaPropuesta(texto)) return;
         Pedido pe = Pedido.de(texto);
         if (pe != null) { atender(pe, texto); return; }
+        if (!ajena && Hilo.pideGoogle(texto) && !gemini.tema().isEmpty()) { final String te = gemini.tema(); decir("Aquí están los resultados.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("google", te), "el buscador"); } }, false); return; }
+        // Si sigue el tema del que hablan, que lo piense con todo lo anterior a la vista; no una busqueda suelta.
+        if (!ajena && conGemini() && gemini.hilo() && Hilo.depende(texto) && (o.tipo.equals(Comandos.CHARLA) || o.tipo.equals(Comandos.BUSCAR) && !v0(o).isEmpty()) && internet()) { platicar(texto); return; }
         if (paraBuscar && o.tipo.equals(Comandos.CHARLA)) { buscarAlgo(texto); return; }
         if (tel.oye(texto, o)) return;
         if (anotar(texto, o)) return;
@@ -1648,11 +1651,12 @@ public final class Voz extends Service implements Control.Dueno {
     private void platicar(final String texto) {
         if (ajena) { decir("Eso todavía no lo sé hacer.", null, false); return; }
         sinApuntar = true;
+        final boolean sinBusquedas = SystemClock.elapsedRealtime() < sinHasta;
         estado = PENSANDO;
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (sinBusquedas ? "Ahorita NO hay busquedas en internet disponibles: no uses accion buscar ni investigar; contesta en decir con lo que sabes, de forma util, y aclara en pocas palabras que el dato puede haber cambiado. Precios, horarios o noticias de hoy no los inventes. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto que no sigue lo que vienen hablando, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -1682,8 +1686,9 @@ public final class Voz extends Service implements Control.Dueno {
                     decir("No lo guardé. Dime: anota gasto, la cantidad y en qué fue.", null, false); return;
                 }
                 if (Anotar.presume(r.decir) && Anotar.suena(texto)) { decir("Todavía no lo guardo. Dime: anota gasto, o anota ingreso, la cantidad y en qué fue.", null, true); return; }
-                if (r.accion.equals("poner") && !dj && !Comandos.pideMusica(texto) && Animo.momento(texto).isEmpty()) { buscarAlgo(texto); return; } // no pidio musica: se busca
-                if (r.accion.equals("buscar")) { buscarAlgo(r.valor.isEmpty() ? texto : r.valor); return; }
+                if (r.accion.equals("poner") && !dj && !Comandos.pideMusica(texto) && Animo.momento(texto).isEmpty()) { buscarWeb(Hilo.une(gemini.tema(), texto)); return; } // no pidio musica: se busca
+                if (r.accion.equals("buscar") && sinBusquedas) { if (r.decir.isEmpty()) { sinDatos(r.valor.isEmpty() ? texto : r.valor); return; } r.accion = "nada"; }
+                if (r.accion.equals("buscar")) { buscarWeb(r.valor.isEmpty() ? Hilo.une(gemini.tema(), texto) : r.valor); return; } // la respuesta se queda en la platica
                 if (r.accion.equals("investigar")) { investigar(r.valor.isEmpty() ? texto : r.valor); return; }
                 if (r.accion.equals("libro")) { pedirLibro(r.valor, true); return; }
                 if (r.accion.equals("lugares") && !r.valor.isEmpty()) { verLugares(r.valor); return; }
@@ -1750,8 +1755,11 @@ public final class Voz extends Service implements Control.Dueno {
     }
     /** Una pregunta de datos reales: busca, y contesta platicando. */
     /** Por escrito se abre la pantalla de busqueda con los resultados; hablando, lo busca y lo cuenta. */
+    private long sinHasta = 0;
+    private static String v0(Comandos.Orden o) { return o.valor == null ? "" : o.valor; }
+    private void sinDatos(final String q) { gemini.tema(q); decir("Ahorita no tengo búsquedas disponibles para darte ese dato seguro. Si quieres verlo, dime: ábrelo en Google.", null, platica > 0); }
     private void buscarAlgo(final String q) {
-        if (!q.isEmpty() && !mudo && conGemini()) { buscarWeb(q); return; }
+        if (!q.isEmpty() && conGemini() && internet()) { buscarWeb(q); return; } // contesta aqui mismo, tambien por escrito, para poder seguir preguntando
         if (!internet()) { decir("Para buscar necesito internet.", null, false); return; }
         decir(q.isEmpty() ? "Aquí está el buscador." : "Busco " + q + ".", new Runnable() { @Override public void run() {
             Intent i = new Intent(Voz.this, Buscador.class);
@@ -1776,11 +1784,14 @@ public final class Voz extends Service implements Control.Dueno {
             if (dicho1) { if (x.error.isEmpty()) gemini.sabe(x.pregunta, x.breve, x.largo); return; } // el resumen ya se lo dije
             buscando = false;
             if (mio != turno) { if (x.error.isEmpty()) { gemini.sabe(x.pregunta, x.breve, x.largo); avisarHallazgo(Voz.this, x); } return; } // ya andaba en otra cosa: se lo deja de aviso
-            if (x.agotado) { decir("Te lo abro en Google.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("google", x.pregunta), "el buscador"); } }, false); return; }
+            // Sin busquedas gratis por ahora: antes abria Google y se perdia la platica. Ahora contesta con lo que sabe y sigue el tema.
+            if (x.agotado) { sinHasta = SystemClock.elapsedRealtime() + 20 * 60000L; gemini.tema(x.pregunta); platicar(x.pregunta); return; }
             if (!x.error.isEmpty()) { decir(x.error, null, platica > 0); return; }
             contar(x, "");
         } }); } });
     }
+    /** Lo que se busco en la pantalla del buscador tambien entra a la platica. */
+    void sabe(Investigador.Hallazgo x) { if (x.error.isEmpty()) gemini.sabe(x.pregunta, x.breve, x.largo); }
     /** Lo que se leyo en la pantalla. */
     void contar(String t) { if (cerrado) return; if (estado == ESPERA || estado == PENSANDO) decir(t, null, false); else aviso = t; }
     /** Puntitos contra el mareo, y traducir o leer lo que se ve en la pantalla. */

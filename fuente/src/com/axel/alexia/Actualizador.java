@@ -77,6 +77,7 @@ public final class Actualizador extends BroadcastReceiver {
 
     /** Al abrir a Alexia, si hay version nueva y no esta ocupada, se actualiza y se vuelve a abrir. Una sola vez por version, por si algo falla. */
     static void sola(Context c) {
+        if (enCamino()) return;
         if (Build.VERSION.SDK_INT < 31 || !libre() || !hay(c) || !Datos.p(c).getBoolean("act_sola", true) || Datos.p(c).getInt("act_probada", 0) >= nueva && (Datos.p(c).getInt("act_fallas", 0) != 1 || System.currentTimeMillis() - Datos.p(c).getLong("act_abrir", 0) < 90000) || !c.getPackageManager().canRequestPackageInstalls()) return;
         boolean segunda = Datos.p(c).getInt("act_probada", 0) >= nueva;
         Datos.p(c).edit().putInt("act_probada", nueva).putInt("act_fallas", segunda ? 2 : 0).putLong("act_abrir", System.currentTimeMillis()).commit();
@@ -84,7 +85,15 @@ public final class Actualizador extends BroadcastReceiver {
         instalar(c, !segunda); // si callada no pudo, la segunda vez pregunta como siempre
     }
 
-    static void instalar(Context c) { instalar(c, false, false); }
+    /** Ya se le dio a Android para instalar: mientras contesta no se empieza otra, porque cancelaria esta. */
+    private static volatile long mandada = 0;
+    private static boolean enCamino() { return mandada > 0 && System.currentTimeMillis() - mandada < 90000; }
+    /** El primer toque instala como siempre; si no quedo, el segundo usa el instalador normal del telefono, que si dice que paso. */
+    static void instalar(Context c) {
+        if (enlaceListo(c) && Datos.p(c).getInt("act_toque", 0) == nueva) { mensaje = "Lo intento con el instalador del teléfono. Toca Instalar."; abrirEnlace(c); return; }
+        Datos.p(c).edit().putInt("act_toque", nueva).apply();
+        instalar(c, false, false);
+    }
     static void instalar(Context c, boolean callada) { instalar(c, callada, false); }
     /** Otro camino: baja el archivo, lo revisa y deja un enlace que abre el instalador del telefono, sin navegador. */
     static void enlace(Context c) { instalar(c, false, true); }
@@ -129,7 +138,8 @@ public final class Actualizador extends BroadcastReceiver {
                     ses.fsync(o);
                     o.close();
                     int f = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-                    mensaje = "Lista. Toca Instalar cuando Android te pregunte.";
+                    mensaje = "Lista. Toca Instalar cuando Android te pregunte y espera un momento. Si no cambia la versión, toca Actualizar otra vez.";
+                    mandada = System.currentTimeMillis();
                     ses.commit(PendingIntent.getBroadcast(app, 9, new Intent(app, Actualizador.class), f).getIntentSender());
                 } finally { ses.close(); }
             } catch (Throwable e) {
@@ -212,9 +222,11 @@ public final class Actualizador extends BroadcastReceiver {
                 catch (RuntimeException x) { mensaje = "Android no abrió la instalación. Intenta otra vez."; }
             } });
         } else if (e != PackageInstaller.STATUS_SUCCESS) {
+            mandada = 0;
             fallo(c.getApplicationContext());
             String m = String.valueOf(i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             mensaje = (e == PackageInstaller.STATUS_FAILURE_ABORTED ? "Se canceló la instalación" : "No se instaló") + ". Toca Actualizar otra vez, o el enlace amarillo.\nDetalle: " + e + " " + (m.length() > 120 ? m.substring(0, 120) : m);
+            if (e != PackageInstaller.STATUS_FAILURE_ABORTED && Pantalla.visible && enlaceListo(c)) H.post(new Runnable() { @Override public void run() { abrirEnlace(c.getApplicationContext()); } }); // por el otro camino
         }
     }
 }

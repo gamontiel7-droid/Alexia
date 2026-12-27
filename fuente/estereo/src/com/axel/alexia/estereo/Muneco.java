@@ -12,6 +12,8 @@ final class Muneco {
     final String forma, ojos, boca, espalda;
     private final String suLentes, suCabeza, suCuello, suMano;
     private String lentes, cabeza, cuello, mano, ropa = "", ropaAntes = "";
+    /** Sin animacion: solo respira, toma nota, busca en su laptop y mueve la boca al hablar. */
+    boolean sereno = false;
     private float cambio = -9, golpe = -9;
     private final int c1, c2, c3;
     private final JSONArray extras;
@@ -287,11 +289,13 @@ final class Muneco {
         if (mira) { q[AD] = 60; q[BD] = 150 + 12 * sen(t * 9); q[BOCA] = .25f; }
     }
     private void hablar() {
+        if (sereno) { q[BOCA] = .2f + .6f * Math.abs(sen(t * 9) * sen(t * 5.3f + 1)); return; }
         q[BOCA] = .25f + .75f * Math.abs(sen(t * 9) * sen(t * 5.3f + 1)); q[CG] = 5 * sen(t * 2.1f); q[Y] = -2 * Math.abs(sen(t * 4));
         float a = sen(t * 1.7f); q[AI] = 40 + 20 * a; q[BI] = 95 + 30 * sen(t * 2.9f); q[AD] = 40 - 20 * a; q[BD] = 95 + 30 * sen(t * 2.3f + 2);
     }
     /** Cuando no hay nada que hacer, cada rato hace una gracia distinta. */
     private void gracias() {
+        if (sereno) return;
         float c = t % 9; int k = (int) (t / 9) * 7 % 6;
         if (c > 3.2f) return;
         float a = c / 3.2f, e = sen(a * 3.1416f);
@@ -437,7 +441,7 @@ final class Muneco {
     }
     private void gelatina() {
         int c = piel(), n = 60;
-        float z = t % 14, k = modo == ESPERA && baile.isEmpty() ? Math.max(0, Math.min(1, Math.min((z - 9) * 2.4f, (13.4f - z) * 2.4f))) : 0;
+        float z = t % 14, k = !sereno && modo == ESPERA && baile.isEmpty() ? Math.max(0, Math.min(1, Math.min((z - 9) * 2.4f, (13.4f - z) * 2.4f))) : 0;
         int cual = 1 + (int) (t / 14) % 4;
         k = k * k * (3 - 2 * k);
         float fu = modo == HABLANDO ? 3 : baile.isEmpty() ? 1.6f : 2.6f, golpe = (float) Math.exp(-3 * (latido % 1)) * (baile.isEmpty() || modo != ESPERA ? 0 : 3);

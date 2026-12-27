@@ -32,6 +32,10 @@ public final class Orbe extends View {
     private static volatile String traje = "";
     /** Que baila ahorita: vacio si no hay musica; "laptop" si esta trabajando en algo. */
     static volatile String baile = "";
+    /** El boton Animar: apagado, el personaje no baila ni hace escenas; solo toma nota y busca. */
+    static volatile boolean animar = true;
+    /** El diseñador siempre se mueve, para poder ver como baila. */
+    boolean siempre = false;
     static String traje() { return traje; }
     static void ponerTraje(String t) { traje = t == null ? "" : t; }
     /** Solo para el diseñador: su propio personaje y su propio baile. */
@@ -46,7 +50,7 @@ public final class Orbe extends View {
         return muneco;
     }
     /** Lo tocaron: el personaje recibe el golpecito. El circulo no hace nada extra. */
-    void golpe() { Muneco m = muneco(); if (m != null) { m.golpe((SystemClock.uptimeMillis() % 86400000L) / 1000f); invalidate(); } }
+    void golpe() { Muneco m = muneco(); if (m != null && (animar || siempre)) { m.golpe((SystemClock.uptimeMillis() % 86400000L) / 1000f); invalidate(); } }
     private void personaje(Canvas g, Muneco m, float x, float y, float r) {
         float t = vivo ? (SystemClock.uptimeMillis() % 86400000L) / 1000f : 5;
         if (base != r || halo == null) { base = 0; halo = new RadialGradient(0, 0, r * 1.25f, new int[]{0x553CAAFF, 0x22288CFF, 0x001450DC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP); base = r; esfera = null; }
@@ -58,7 +62,10 @@ public final class Orbe extends View {
         if (pluma == null) pluma = new Pluma();
         pluma.g = g;
         g.translate(0, r * .04f);
-        m.dibujar(pluma, t, modo, muestra != null ? bailaMuestra : baile, r * 1.02f / 100);
+        String b = muestra != null ? bailaMuestra : baile;
+        m.sereno = !animar && !siempre;
+        if (m.sereno && !b.equals("laptop")) b = "";
+        m.dibujar(pluma, t, modo, b, r * 1.02f / 100);
         g.restore();
     }
     /** El Lienzo de Android. */

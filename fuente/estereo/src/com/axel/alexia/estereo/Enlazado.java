@@ -84,6 +84,7 @@ public final class Enlazado extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int n) {
         Orbe.ponerTraje(p(this).getString("traje", ""));
+        Orbe.animar = p(this).getBoolean("animar", true);
         startForeground(1, nota());
         if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); entrar = new Entrar(this); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
@@ -354,7 +355,9 @@ public final class Enlazado extends Service {
     }
 
     /** Solo estas cosas puede pedir el telefono. */
+    void animar(boolean si) { p(this).edit().putBoolean("animar", si).apply(); Orbe.animar = si; }
     void hacer(String z) {
+        if (z.startsWith("animar")) { animar(z.endsWith("1")); return; }
         if (z.equals("waze")) abrir(Mapas.WAZE, "Waze");
         else if (z.equals("maps")) abrir(Mapas.MAPS, "Google Maps");
         else if (z.equals("spotify")) abrir(Mapas.SPOTIFY, "Spotify");

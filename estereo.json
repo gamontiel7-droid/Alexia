@@ -1,7 +1,7 @@
 {
- "codigo": 34,
- "nombre": "3.21",
- "archivo": "Estereo-3.21.apk",
- "sha256": "c3f45907cccca33013a663ae5f5f66a2f764b3c21c2e682755a49f6b73591092",
- "cambios": "Tus funciones ya no se bloquean: el personaje es solo la imagen. Spotify del teléfono primero, canción correcta, Gomi más tierno con pareja y vestuario, reloj grande, Música y menú en el estéreo"
+ "codigo": 35,
+ "nombre": "3.22",
+ "archivo": "Estereo-3.22.apk",
+ "sha256": "cd3bffc49b98edb8b6daa89356091bac58c00e977e8292e1c5dd29edd72cf7ac",
+ "cambios": "Botón Animar en el teléfono y en el estéreo: con él apagado, el personaje solo toma nota y busca"
 }

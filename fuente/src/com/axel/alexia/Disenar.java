@@ -41,6 +41,7 @@ public final class Disenar extends Piezas {
         l.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(dp(14), i.getSystemWindowInsetTop() + dp(4), dp(14), i.getSystemWindowInsetBottom() + dp(8)); return i; } });
         setContentView(l);
         orbe = new Orbe(this, true);
+        orbe.siempre = true;
         orbe.setContentDescription("Así se ve tu asistente");
         l.addView(orbe, new LinearLayout.LayoutParams(-1, 0, 1.15f));
         ScrollView s = new ScrollView(this);
@@ -87,6 +88,7 @@ public final class Disenar extends Piezas {
     /** El que se usa; Gomi si nunca se ha elegido; vacio si prefiere el circulo. */
     static String de(android.content.Context c) { return Datos.p(c).getString("traje", Traje.GOMI); }
     static void usar(android.content.Context c, String t) { if (!t.isEmpty()) Datos.p(c).edit().putString("traje_ultimo", t).apply(); Datos.p(c).edit().putString("traje", t).apply(); Orbe.ponerTraje(t); }
+    static void animar(android.content.Context c, boolean si) { Datos.p(c).edit().putBoolean("animar", si).apply(); Orbe.animar = si; }
     static String ultimo(android.content.Context c) { return Datos.p(c).getString("traje_ultimo", Traje.GOMI); }
     private List<String> mios() { List<String> l = new ArrayList<String>(); try { JSONArray a = new JSONArray(Datos.p(this).getString("trajes", "[]")); for (int i = 0; i < a.length(); i++) l.add(a.getString(i)); } catch (Exception e) { /* ninguno */ } return l; }
     private void guardar(List<String> l) { JSONArray a = new JSONArray(); for (String x : l) a.put(x); Datos.p(this).edit().putString("trajes", a.toString()).apply(); }

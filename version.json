@@ -1,7 +1,7 @@
 {
- "codigo": 67,
- "nombre": "2.56",
- "archivo": "Alexia-2.56.apk",
- "sha256": "b40cb7378b90bfeab6653854bb3a80162dfd1409bb58777a16eb80b9b7e875bb",
- "cambios": "Tus funciones ya no se bloquean: el personaje es solo la imagen. Spotify del teléfono primero, canción correcta, Gomi más tierno con pareja y vestuario, reloj grande, Música y menú en el estéreo"
+ "codigo": 68,
+ "nombre": "2.57",
+ "archivo": "Alexia-2.57.apk",
+ "sha256": "642608e27f59eb9270a51a96c4058d383e5999152a285d400372ebc5c0c4aad1",
+ "cambios": "Botón Animar en el teléfono y en el estéreo: con él apagado, el personaje solo toma nota y busca"
 }

@@ -91,6 +91,10 @@ final class Inicio extends FrameLayout {
         Simbolo ca = new Simbolo(p, CAMARA); ca.setBackground(fondo(VIDRIO)); ca.setContentDescription("Cámara"); movible(ca, "ca", 12 * u / W, (y0 + 68 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Camara.pedido = Camara.NADA; p.ir(new Intent(p, Camara.class)); } }));
         Simbolo tr = new Simbolo(p, TRADUCTOR); tr.setBackground(fondo(VIDRIO)); tr.setContentDescription("Traductor"); movible(tr, "tr", 12 * u / W, (cy + r * 1.24f - 50 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Traductor.empezar = android.os.SystemClock.elapsedRealtime(); p.ir(new Intent(p, Traductor.class)); } }));
         Simbolo lu = new Simbolo(p, LUPA); lu.setBackground(fondo(VIDRIO)); lu.setContentDescription("Buscar"); movible(lu, "lu", (W - 62 * u) / W, (cy + r * 1.24f - 50 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { p.ir(new Intent(p, Buscador.class)); } }));
+        // Animar: baila y actua, o se queda tranquilo y solo toma nota y busca. Sale nada mas con un personaje puesto.
+        anima = boton("", 13, null);
+        anima.setMaxLines(2); anima.setPadding(0, 0, 0, 0); animaAntes = -1;
+        movible(anima, "an", 12 * u / W, (cy + r * 1.24f - 114 * u) / H, 58 * u, toque(new Runnable() { @Override public void run() { Disenar.animar(p, !Orbe.animar); p.aviso(Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"); vuelta(Voz.actual, false); } }));
         marca = new View(p); GradientDrawable mg = new GradientDrawable(); mg.setShape(GradientDrawable.OVAL); mg.setColor(AMBAR); marca.setBackground(mg); marca.setVisibility(GONE);
         en(this, marca, W - 20 * u, y0 + 8 * u, 13 * u, 13 * u);
         float bajo = H - abajo();
@@ -144,6 +148,8 @@ final class Inicio extends FrameLayout {
         vuelta(Voz.actual, false);
     }
     private View marca, punto;
+    private Button anima;
+    private int animaAntes = -1;
     private TextView version;
     private int puntoAntes = 0;
     /** Engrane de 8 dientes; el hoyo va al reves para que quede vacio. */
@@ -162,7 +168,7 @@ final class Inicio extends FrameLayout {
         x.setAlpha(.6f); x.setContentDescription("Cancelar o salir");
         movible(x, "x", .86f, .56f, 46 * u, toque(new Runnable() { @Override public void run() { if (Voz.actual != null && Voz.actual.ocupada()) Voz.actual.cancelar(); else p.moveTaskToBack(true); } }));
     }
-    static final String[] MOVIBLES = {"te", "ca", "tr", "x"};
+    static final String[] MOVIBLES = {"te", "ca", "tr", "lu", "an", "x"};
     /** Vuelve a dibujar todo, por si se regresaron los botones a su lugar. */
     void rearmar() { if (W > 0) armar(); }
     /** Se arrastra con el dedo y ahi se queda; un toque normal hace lo suyo. */
@@ -214,6 +220,8 @@ final class Inicio extends FrameLayout {
         boolean apagada = v == null || v.fingida, enPausa = v != null && v.pausada();
         Orbe.baile = apagada || enPausa ? "" : v.baile();
         orbe.modo(apagada || enPausa ? Orbe.SIN_SENAL : v.modoOrbe());
+        int an = Orbe.traje().isEmpty() ? 2 : Orbe.animar ? 1 : 0;
+        if (an != animaAntes) { animaAntes = an; anima.setVisibility(an == 2 ? GONE : VISIBLE); anima.setText(an == 1 ? "Animar\nSÍ" : "Animar\nNO"); anima.setBackground(fondo(an == 1 ? 0xE01B8A4B : VIDRIO)); }
         String lugar = Vecinos.donde(apagada ? 0 : enPausa ? 1 : 2, Voz.hayEstereo(), Vecinos.lista, enPausa ? v.antes() : "");
         poner(quien, Datos.nombre(p) + "\n" + lugar);
         boolean otra = lugar.startsWith("Activa en ");

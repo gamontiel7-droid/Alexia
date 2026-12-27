@@ -9,6 +9,7 @@ public final class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         Orbe.ponerTraje(Disenar.de(this));
+        Orbe.animar = Datos.p(this).getBoolean("animar", true);
         try { Vigia.poner(this); } catch (RuntimeException e) { /* se intenta al abrir */ }
         final Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

@@ -1776,6 +1776,7 @@ public final class Voz extends Service implements Control.Dueno {
         String[] o = Traje.orden(texto);
         if (o == null) return false;
         if (o[0].equals("disenar")) decir("Vamos a diseñarlo. Dime cómo lo imaginas.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Disenar.class), "el diseñador"); } }, false);
+        else if (o[0].equals("animar")) { boolean si = !o[1].isEmpty(); Disenar.animar(this, si); if (hayApp()) hazEnEstereo("animar" + (si ? 1 : 0)); decir(si ? "Listo, activé la animación." : "Listo, me quedo tranquila. Solo tomo nota y busco.", null, false); }
         else if (o[0].equals("circulo")) { Disenar.usar(this, ""); decir("Listo, regresó el círculo.", null, false); }
         else if (o[0].equals("baila")) {
             if (Orbe.traje().isEmpty()) Disenar.usar(this, Disenar.ultimo(this));

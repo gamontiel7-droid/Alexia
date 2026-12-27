@@ -160,6 +160,8 @@ public final class Principal extends Activity {
             if (e.platica && !moviendo && barra.getProgress() != e.fondo) barra.setProgress(e.fondo);
             reloj.poner(horaSola(java.util.Calendar.getInstance(), android.text.format.DateFormat.is24HourFormat(Principal.this)));
             pausa.musica(e.sonando());
+            int an = Orbe.traje().isEmpty() ? 2 : Orbe.animar ? 1 : 0;
+            if (an != animaAntes) { animaAntes = an; ver(anima, an != 2); anima.setText(an == 1 ? "Animar: SÍ" : "Animar: NO"); anima.setBackground(fondo(an == 1 ? 0xE01B8A4B : VIDRIO)); }
             if (vvAntes != (e.platica ? 1 : 0)) { vvAntes = e.platica ? 1 : 0; vivo.setBackground(fondo(e.platica ? 0xFF6C3BD1 : VIDRIO)); vivo.setText(e.platica ? "En vivo" : "Platicar"); }
             if (cieloAntes != nocheAntes) { cieloAntes = nocheAntes; cielo.noche(nocheAntes == 1); }
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
@@ -392,6 +394,10 @@ public final class Principal extends Activity {
         Button tra = boton("Traductor", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() {
             abrirPanel(e, "traductor", false);
         } });
+        // Animar: baila y actua, o solo toma nota y busca. En el hueco junto a la musica; sale solo con un personaje puesto.
+        anima = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; } });
+        px(anima, 20 * u); anima.setPadding(0, 0, 0, 0); anima.setSingleLine(true); animaAntes = -1;
+        en(f, anima, W - 280 * u, H - 60 * u, 134 * u, 52 * u);
         Button[] c = {lla, mus, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod, tra};
         float a = (H - 16 * u - 8 * 5 * u) / 9;
         for (int k = 0; k < 9; k++) { px(c[k], (c[k] == prod ? 18 : 21) * u); c[k].setPadding(0, 0, 0, 0); c[k].setSingleLine(true); en(f, c[k], W - 136 * u, 8 * u + k * (a + 5 * u), 128 * u, a); }
@@ -454,6 +460,8 @@ public final class Principal extends Activity {
         else if (!e.puedePrivado()) e.aviso = "Actualiza Alexia en tu teléfono para usar " + (ll ? "llamadas" : "el traductor");
         else if (menu) e.hacer(cual); else panel = cual;
     }
+    private Button anima;
+    private int animaAntes = -1;
     private Numeros reloj;
     private Simbolo cielo;
     private int cieloAntes = -1;

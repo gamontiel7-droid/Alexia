@@ -123,8 +123,8 @@ final class Corta {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF80B1730); g.setCornerRadius(18 * u); g.setStroke(1, 0x66A0CDFF); cajon.setBackground(g);
         final boolean sin = e.fase == Enlazado.SOLO;
-        String[][] z = {{"Llamadas", "llamadas"}, {"Música", "musica"}, {sin ? "Buscar" : "Remix", "remix"}, {sin ? "Géneros" : "DJ", "dj"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {"Traductor", "traductor"}, {"Cerrar menú", ""}};
-        float w = W - 20 * u, al = H - 72 * u, bw = (w - 30 * u) / 2, bh = (al - 60 * u) / 5;
+        String[][] z = {{"Llamadas", "llamadas"}, {"Música", "musica"}, {sin ? "Buscar" : "Remix", "remix"}, {sin ? "Géneros" : "DJ", "dj"}, {"Maps", "maps"}, {"Waze", "waze"}, {"Spotify", "spotify"}, {"Productividad", "productividad"}, {"Traductor", "traductor"}, {Orbe.traje().isEmpty() ? "Pantalla completa" : Orbe.animar ? "Animar: SÍ" : "Animar: NO", Orbe.traje().isEmpty() ? "menu" : "animar"}, {"Cerrar menú", ""}};
+        float w = W - 20 * u, al = H - 72 * u, bw = (w - 30 * u) / 2, bh = (al - 70 * u) / 6;
         for (int i = 0; i < z.length; i++) {
             final String q = z[i][1];
             Button b = boton(z[i][0], new Runnable() { @Override public void run() {
@@ -132,14 +132,16 @@ final class Corta {
                 if (q.isEmpty()) return;
                 e.aviso = "";
                 if (q.equals("llamadas") || q.equals("traductor")) Principal.abrirPanel(e, q, encima);
+                else if (q.equals("animar")) { e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; }
+                else if (q.equals("menu")) grande.performClick();
                 else if (q.equals("productividad")) e.productividad();
                 else if (q.equals("maps") || q.equals("waze") || q.equals("spotify")) e.hacer(q);
                 else e.orden(q);
             } });
             b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22 * u);
-            if (q.equals("musica")) b.setBackground(fondo(0xE01B8A4B, u));
+            if (q.equals("musica") || q.equals("animar") && Orbe.animar) b.setBackground(fondo(0xE01B8A4B, u));
             if (q.equals("dj")) { dj = b; djAntes = -1; } else if (q.equals("remix")) { remix = b; rxAntes = -1; }
-            en(cajon, b, 10 * u + i % 2 * (bw + 10 * u), 10 * u + i / 2 * (bh + 10 * u), bw, bh);
+            en(cajon, b, 10 * u + i % 2 * (bw + 10 * u), 10 * u + i / 2 * (bh + 10 * u), i == 10 ? w - 20 * u : bw, bh);
         }
         en(f, cajon, 10 * u, 62 * u, w, al);
     }

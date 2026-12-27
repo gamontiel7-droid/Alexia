@@ -127,7 +127,7 @@ public final class Comandos {
         if (es(t, "(pausa|pausala|ponle pausa|pon pausa|para|parale|parala|detente|deten|stop|alto|(ya )?(quita|apaga|para|parale|deten|detiene|pausa|calla|cierra|corta|termina|silencia)(le)?( a)?( ya)? ?(la |el |esta |este )?(musica|cancion|rola|spotify|audio|reproduccion|reproductor|sonido)( ya| por completo)?|(ya )?(apaga|deten|detiene|para|pausa|cierra|calla)( ya)? (esto|eso|todo)|(deja|dejale) de (tocar|sonar|reproducir|poner musica)( .*)?|ya no (pongas|quiero|toques)( mas)?( la)? musica)")) return new Orden(PAUSA, "");
         if (es(t, "(continua|sigue|siguele|reanuda|play|ponle play|dale play|quita la pausa|quitale la pausa|(pon|continua|sigue|reanuda|prende|dale play a) (con )?(la )?musica|continua la cancion)")) return new Orden(SEGUIR, "");
 
-        v = saca(t, "(?:pon|ponle|sube|baja|subele|bajale|deja)?(?: el| la| al)?(?: volumen| musica)?(?: a| al)? ?(\\d{1,3})(?: por ciento)?");
+        v = saca(t, "(?:pon|ponle|sube|baja|subele|bajale|deja)?(?: el| la| al)?(?: ?volumen| musica)?(?: a| al)? ?(\\d{1,3})(?: por ciento)?");
         if (v != null && (t.contains("volumen") || t.contains("por ciento") || t.contains("sube") || t.contains("baja"))) return new Orden(VOLUMEN, v);
         if (es(t, "(sube|subele|mas fuerte|mas volumen|mas alto|aumenta)( .*(volumen|musica|poco|poquito|mas))?")) return new Orden(SUBE, "");
         if (es(t, "(baja|bajale|mas bajo|menos volumen|mas quedito|mas bajito)( .*(volumen|musica|poco|poquito|mas))?")) return new Orden(BAJA, "");

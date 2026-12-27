@@ -336,7 +336,7 @@ public final class Voz extends Service implements Control.Dueno {
         vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo());
         vozTexto = t;
         if (tts.synthesizeToFile(t, new Bundle(), g, "w" + f) != TextToSpeech.SUCCESS) return false;
-        h.postDelayed(new Runnable() { @Override public void run() { if (f == frase && estado == HABLANDO && vozN == 0 && vozF != f) { tts.stop(); vozF = f; vozAqui(t, f); } } }, 3500 + t.length() * 12L);
+        h.postDelayed(new Runnable() { @Override public void run() { if (f == frase && estado == HABLANDO && vozN == 0 && vozF != f) { tts.stop(); vozF = f; vozAqui(t, f); } } }, (fina ? 6000 : 3500) + t.length() * 12L);
         return true;
     }
     private void hechoAlla(final String id, final boolean bien) { h.post(new Runnable() { @Override public void run() {
@@ -1197,16 +1197,19 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Hacer la orden ----------
 
     void procesar(String texto) {
-        if (aux.oye(texto)) { dicho = ""; callado(); return; }
+        if (!ajena && aux.oye(texto)) { dicho = ""; callado(); return; }
+        if (!ajena) { haciendo++; if (confirmar.isEmpty()) porHacer.clear(); deEl = texto; sinApuntar = false; }
         if (!mudo) texto = Escrito.sinNombre(texto, Datos.llamado(this)); // a veces repite el nombre junto con la orden
-        if (mudo) apuntar(true, texto); // despues de revisar la frase de emergencia, que nunca se apunta
+        if (mudo && !ajena) apuntar(true, texto); // despues de revisar la frase de emergencia, que nunca se apunta
         turno++;
         dicho = texto;
         aviso = "";
         estado = PENSANDO;
         if (pideDireccion() != null && Permiso.respuesta(texto) >= 0) { responderDireccion(Permiso.respuesta(texto) == 1); return; }
+        if (!ajena && contestaConfirmar(texto)) return;
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
+        if (!ajena && deRecuerdos(texto)) return;
         if (platica > 0 && Comandos.despide(texto)) { acabarPlatica(); decir("Aquí estoy.", null, false); return; }
         if (o.tipo.equals(Comandos.PLATICA)) {
             if (!conGemini()) { decir("Para platicar, guarda tu llave de Gemini en los ajustes.", null, false); return; }
@@ -1256,10 +1259,11 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.BUSCAR) || t.equals(Comandos.PONER) && !Comandos.pideMusica(texto)) buscarAlgo(v.isEmpty() ? "" : Anotar.original(v, texto));
         else if (t.equals(Comandos.PONER)) {
             momento = "";
+            if (!ajena && conGemini() && Trato.idea(v)) { platicar(texto); return; } // no es un titulo: que lo entienda Gemini
             gustos.anotar(v, 1);
             if (dj && v.length() > 0) djTema = v;
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
-            decir("Va " + v, poner(v, texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*")), false);
+            decir(Trato.pongo(v), poner(v, texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*")), false);
         }
         else if (t.equals(Comandos.GUSTA) || t.equals(Comandos.NO_GUSTA)) {
             boolean si = t.equals(Comandos.GUSTA);
@@ -1576,20 +1580,87 @@ public final class Voz extends Service implements Control.Dueno {
                 + (Datos.p(this).getBoolean("trabajo", false) ? ". Modo trabajo activo" : "") + (falla.isEmpty() || SystemClock.elapsedRealtime() - fallaHora > 20 * 60000L ? "" : ". Ultima falla: " + falla) + ". ";
     }
 
+    // ---------- Lo que Gemini entendio, hecho con las funciones de siempre ----------
+    private boolean ajena; // la orden la escribio Gemini, no Axel
+    private final java.util.ArrayDeque<String> porHacer = new java.util.ArrayDeque<String>();
+    private String confirmar = "";
+    private long confirmarHora = 0;
+    private int haciendo = 0;
+    private boolean preguntando;
+    private void hacerOrdenes(List<String> l, String texto) {
+        porHacer.clear();
+        for (String s : l) if (Trato.conoce(s)) porHacer.add(s);
+        if (porHacer.isEmpty()) { decir("Creo que te entendí, pero eso todavía no lo sé hacer. ¿Me lo dices de otra forma?", null, true); return; }
+        seguirHaciendo(++haciendo, 0);
+    }
+    private void seguirHaciendo(final int mia, final int quieta) {
+        if (cerrado || mia != haciendo || porHacer.isEmpty()) return;
+        String s = porHacer.poll();
+        if (Trato.confirma(s)) { confirmar = s; confirmarHora = SystemClock.elapsedRealtime(); decir("¿Quieres que haga esto: " + s + "?", null, true); return; }
+        String d = dicho;
+        ajena = true;
+        try { procesar(s); } finally { ajena = false; }
+        if (!tel.privado()) dicho = d;
+        if (!porHacer.isEmpty()) esperarTurno(mia, 0);
+    }
+    /** La siguiente orden sale cuando la anterior ya termino. Si algo pregunto o Axel volvio a hablar, lo demas se deja. */
+    private void esperarTurno(final int mia, final int quieta) {
+        h.postDelayed(new Runnable() { @Override public void run() {
+            if (cerrado || mia != haciendo) return;
+            if (preguntando || estado == OYENDO) { porHacer.clear(); return; }
+            if (estado != ESPERA) esperarTurno(mia, 0); else if (quieta < 4) esperarTurno(mia, quieta + 1); else seguirHaciendo(mia, 0);
+        } }, 500);
+    }
+    private boolean contestaConfirmar(String texto) {
+        String s = confirmar;
+        confirmar = "";
+        if (s.isEmpty() || SystemClock.elapsedRealtime() - confirmarHora > (mudo ? 180000 : 45000)) return false;
+        int r = Permiso.respuesta(texto);
+        if (r < 0) { porHacer.clear(); return false; }
+        if (r == 0) { porHacer.clear(); decir("De acuerdo, no lo hago.", null, false); return true; }
+        ajena = true;
+        try { procesar(s); } finally { ajena = false; }
+        if (!porHacer.isEmpty()) esperarTurno(haciendo, 0);
+        return true;
+    }
+
+    // ---------- Lo que le pidio recordar de el ----------
+    static String recuerdos(Context c) { return Datos.p(c).getString("recuerdos", ""); }
+    private boolean deRecuerdos(String texto) {
+        String t = Comandos.limpiar(texto);
+        if (t.matches("(que|dime que) (sabes|recuerdas|te acuerdas) (de|sobre) mi|que me has aprendido|que te he pedido (que recuerdes|recordar)")) {
+            String r = recuerdos(this);
+            decir(r.isEmpty() ? "Todavía no me has pedido recordar nada. Dime, por ejemplo: acuérdate de que me gusta el café sin azúcar." : "Me pediste recordar esto: " + r.replace("\n", ". ") + ".", null, false);
+            return true;
+        }
+        if (t.matches("(olvida|borra) (todo )?(lo que (sabes|recuerdas) de mi|mis recuerdos|lo que te pedi recordar)")) { Datos.p(this).edit().remove("recuerdos").apply(); decir("Listo, ya lo olvidé.", null, false); return true; }
+        String q = Trato.recordar(texto);
+        if (q.isEmpty()) return false;
+        if (Trato.delicado(q)) { decir("Eso prefiero no guardarlo, por tu seguridad.", null, false); return true; }
+        java.util.List<String> l = new ArrayList<String>(java.util.Arrays.asList(recuerdos(this).split("\n")));
+        l.remove(""); l.remove(q); l.add(q);
+        while (l.size() > 40) l.remove(0);
+        Datos.p(this).edit().putString("recuerdos", android.text.TextUtils.join("\n", l)).apply();
+        decir("Lo voy a tener presente.", null, false);
+        return true;
+    }
+
     private void platicar(final String texto) {
+        if (ajena) { decir("Eso todavía no lo sé hacer.", null, false); return; }
+        sinApuntar = true;
         estado = PENSANDO;
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
             Dalevoz dv = voz.isEmpty() ? null : dalevoz();
             File g = dv == null ? null : dv.guardado("Dame un momento", voz);
             if (g != null) sonar(g, "", -1);
-            else if (dv == null && ttsListo) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak("Dame un momento", TextToSpeech.QUEUE_FLUSH, conSesion(), "relleno"); }
-        } }, 2500);
+            else if (dv == null && ttsListo) { vozPropia(); tts.setPitch(tonoVoz()); tts.setSpeechRate(1.05f * ritmo()); tts.speak(Trato.pensando(), TextToSpeech.QUEUE_FLUSH, conSesion(), "relleno"); }
+        } }, 1800);
         red.execute(new Runnable() { @Override public void run() {
             final Gemini.Respuesta r = gemini.preguntar(llave, texto, ctx);
             h.post(new Runnable() { @Override public void run() {
@@ -1602,6 +1673,7 @@ public final class Voz extends Service implements Control.Dueno {
                     if (q.tipo.equals(Comandos.PONER) && web.conectado()) { decir("Va " + q.valor, poner(q.valor, true), false); return; }
                     aviso = r.error; decir(r.error, null, platica == 2); return;
                 }
+                if (r.accion.equals("hacer")) { hacerOrdenes(r.ordenes, texto); return; }
                 if (r.accion.equals("anotar")) {
                     Anotar n = Anotar.deGemini(r.valor);
                     // La cantidad tiene que estar en lo que dijo; si no, se pregunta.
@@ -2739,7 +2811,10 @@ public final class Voz extends Service implements Control.Dueno {
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
             @Override public void onDone(String id) { if (id.startsWith("w")) hechoAlla(id, true); else fin(id); }
-            @Override public void onError(String id) { if (id.startsWith("w")) hechoAlla(id, false); else fin(id); }
+            @Override public void onError(String id) {
+                if (fina && id.startsWith("f")) { final String x = id; h.post(new Runnable() { @Override public void run() { finaHasta = SystemClock.elapsedRealtime() + 10 * 60000L; if (estado == HABLANDO && x.equals("f" + frase)) vozAqui(contesto, frase); } }); return; } // fallo la voz de internet: la del telefono
+                if (id.startsWith("w")) hechoAlla(id, false); else fin(id);
+            }
         });
     }
 
@@ -2753,10 +2828,15 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
 
+    private String deEl = "";
+    private boolean sinApuntar;
     void decir(String t, final Runnable despues, boolean oirDespues) {
         callar();
         turno++;
         contesto = t;
+        preguntando = oirDespues;
+        // Lo que se resuelve sin Gemini tambien se le cuenta, para que siga el hilo. Mensajes y llamadas no.
+        if (!sinApuntar && !deEl.isEmpty() && !t.isEmpty() && conGemini() && !tel.privado() && !Comandos.entender(deEl).tipo.matches("LLAMAR|MENSAJE|LEER|RESPONDER|LLAMADAS|EMERGENCIA")) { gemini.paso(deEl, t); deEl = ""; }
         if (mudo) {
             apuntar(false, t);
             if (!oirDespues) { descansar(despues); return; }
@@ -2805,8 +2885,19 @@ public final class Voz extends Service implements Control.Dueno {
         return "";
     }
     private String vozPuesta = "";
+    private volatile boolean fina;
+    private volatile long finaHasta = 0;
+    /** La misma voz tiene una version de internet que suena mas a persona. Con buen internet se usa; si no, la del telefono. */
+    private boolean ponerFina(String n) {
+        if (!Datos.p(this).getBoolean("voz_fina", true) || !internet() || SystemClock.elapsedRealtime() < finaHasta) return false;
+        String base = n.isEmpty() ? "es-us-x-sfb" : n.replaceAll("-(local|network|language)$", "");
+        try { for (android.speech.tts.Voice v : tts.getVoices()) if (v.isNetworkConnectionRequired() && v.getName().startsWith(base) && (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) { if (!v.getName().equals(vozPuesta)) { if (tts.setVoice(v) != TextToSpeech.SUCCESS) return false; vozPuesta = v.getName(); } return true; } } catch (RuntimeException e) { /* este motor no tiene */ }
+        return false;
+    }
     private void vozPropia() {
         String n = Datos.p(this).getString("voz_tel", "");
+        fina = ponerFina(n);
+        if (fina) return;
         if (n.equals(vozPuesta)) return;
         if (n.isEmpty()) { android.speech.tts.Voice d = tts.getDefaultVoice(); if (tts.setLanguage(new Locale("es", "MX")) < 0 && tts.setLanguage(new Locale("es", "US")) < 0 && d != null) tts.setVoice(d); vozPuesta = n; return; }
         for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(n)) { tts.setVoice(v); vozPuesta = n; return; }

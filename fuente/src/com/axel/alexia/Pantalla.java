@@ -194,6 +194,7 @@ public final class Pantalla extends Piezas {
         vo.addView(masMenos("Tono", "voz_tono", 0, 1, -5, 5));
         vo.addView(masMenos("Velocidad", "voz_ritmo", 100, 10, 70, 140));
         vo.addView(boton("Escuchar cómo queda", new Runnable() { @Override public void run() { probarVoz(); } }), alto());
+        vo.addView(interruptor("Voz más natural cuando hay internet", "voz_fina", true));
         vo.addView(boton("Estilo mayordomo elegante", new Runnable() { @Override public void run() { mayordomo(true); } }), alto());
         vo.addView(boton("Regresar a la voz normal", new Runnable() { @Override public void run() { mayordomo(false); } }), alto());
         vo.addView(boton("Pegar enlace de una voz", new Runnable() { @Override public void run() { pegarVoz(""); } }), alto());
@@ -366,6 +367,12 @@ public final class Pantalla extends Piezas {
             s.setText(n[k]);
         } });
         aj.addView(s, alto());
+        aj.addView(boton("Lo que le pedí recordar de mí", new Runnable() { @Override public void run() {
+            String g = Voz.recuerdos(Pantalla.this);
+            AlertDialog.Builder d = new AlertDialog.Builder(Pantalla.this).setTitle("Lo que recuerdo de ti").setMessage(g.isEmpty() ? "Nada todavía. Dile: “acuérdate de que…”. Se guarda en este teléfono y se usa al platicar con Gemini." : "• " + g.replace("\n", "\n• ")).setPositiveButton("Cerrar", null);
+            if (!g.isEmpty()) d.setNegativeButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface x, int w) { Datos.p(Pantalla.this).edit().remove("recuerdos").apply(); aviso("Borrado"); } });
+            d.show();
+        } }), alto());
         aj.addView(boton("Ver o borrar mis gustos", new Runnable() { @Override public void run() {
             String g = new Gustos(Voz.almacen(Pantalla.this)).resumen();
             AlertDialog.Builder d = new AlertDialog.Builder(Pantalla.this).setTitle("Tus gustos").setMessage(g.isEmpty() ? "Todavía no hay nada guardado. Dile: “me gusta esta canción”." : g).setPositiveButton("Cerrar", null);

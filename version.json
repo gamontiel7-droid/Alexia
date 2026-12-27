@@ -1,10 +1,15 @@
 {
- "codigo": 71,
- "nombre": "2.60",
- "archivo": "Alexia-2.60.apk",
- "sha256": "d04b7028e505d4a5db190fd275fda251fefa70c7ecc9a5db8e1bf4b7b2fca88a",
- "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás",
+ "codigo": 72,
+ "nombre": "2.61",
+ "archivo": "Alexia-2.61.apk",
+ "sha256": "8571ef86a14112c0797326b2869b8da51f9610550c313bf9e39d66f803e9e252",
+ "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje",
  "historia": [
+  {
+   "codigo": 72,
+   "nombre": "2.61",
+   "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje"
+  },
   {
    "codigo": 71,
    "nombre": "2.60",

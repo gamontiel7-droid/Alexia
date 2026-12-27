@@ -332,7 +332,7 @@ public final class Enlazado extends Service {
         final int mo = modo; final boolean pl = j.optBoolean("platica") || j.optBoolean("bajito"), pw = porWifi;
         h.post(new Runnable() { @Override public void run() { if (sonido != null && fase == LISTO) sonido.fijar(pw, mo, pl, vz); } });
         String tr = j.optString("traje", "?");
-        if (!tr.equals("?") && !tr.equals(Orbe.traje()) && tr.length() < 4000) { Orbe.ponerTraje(tr); p(this).edit().putString("traje", tr).apply(); }
+        if (!tr.equals("?") && !tr.equals(Orbe.traje()) && tr.length() < 14000) { Orbe.ponerTraje(tr); p(this).edit().putString("traje", tr).apply(); }
         baileTel = j.optString("baile");
         liga = j.optString("liga"); pide = j.optString("pide");
         if (!liga.startsWith("https://alexia-ir.") || liga.length() > 120) liga = "";

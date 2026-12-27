@@ -43,7 +43,12 @@ public final class Disenar extends Piezas {
         orbe = new Orbe(this, true);
         orbe.siempre = true;
         orbe.setContentDescription("Así se ve tu asistente");
-        l.addView(orbe, new LinearLayout.LayoutParams(-1, 0, 1.15f));
+        android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
+        marco.addView(orbe, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        Button im = boton("+ Imagen", new Runnable() { @Override public void run() { elegirImagen(); } });
+        im.setTextSize(16); im.setMinWidth(0); im.setMinimumWidth(0); im.setPadding(dp(14), 0, dp(14), 0); im.setContentDescription("Crear desde una foto o un dibujo");
+        marco.addView(im, new android.widget.FrameLayout.LayoutParams(-2, dp(50), Gravity.TOP | Gravity.RIGHT));
+        l.addView(marco, new LinearLayout.LayoutParams(-1, 0, 1.15f));
         ScrollView s = new ScrollView(this);
         LinearLayout c = columna();
         s.addView(c);
@@ -66,6 +71,8 @@ public final class Disenar extends Piezas {
         f.addView(boton("Ponerlo", new Runnable() { @Override public void run() { poner(); } }), peso());
         f.addView(boton("Deshacer", new Runnable() { @Override public void run() { deshacer(); } }), peso());
         c.addView(f, alto());
+        comic = boton("", new Runnable() { @Override public void run() { if (traje.isEmpty()) { aviso("Elige primero un personaje"); return; } cambiar(Traje.estilo(traje, !Traje.caricatura(traje)), true); dice.setText(Traje.caricatura(traje) ? "Estilo caricatura: tinta y rayones hechos a mano." : "Estilo suave."); } });
+        c.addView(comic, alto());
         c.addView(boton("Cambiarle el nombre", new Runnable() { @Override public void run() { nombrar(); } }), alto());
         LinearLayout e = new LinearLayout(this);
         e.setGravity(Gravity.CENTER_VERTICAL);
@@ -79,6 +86,74 @@ public final class Disenar extends Piezas {
         String t = de(this);
         cambiar(t, false);
         pintarMios();
+    }
+    private Button comic;
+
+    // ---------- Desde una foto o un dibujo ----------
+    /** Lo que deja la pantalla de dibujar: una imagen para convertir, o el personaje ya hecho. */
+    static byte[] imagen; static boolean esDibujo; static String hecho = "";
+    private void elegirImagen() {
+        if (pensando) { aviso("Espera a que termine este"); return; }
+        new android.app.AlertDialog.Builder(this).setTitle("Crear a partir de…").setItems(new String[]{"Elegir de la galería", "Tomar una foto", "Dibujarlo"}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) {
+            if (k == 2) { startActivity(new android.content.Intent(Disenar.this, Dibujar.class)); return; }
+            if (k == 0) try { startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), 51); } catch (RuntimeException e) { aviso("Tu teléfono no abrió las imágenes"); }
+            else if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 52);
+            else tomarFoto();
+        } }).show();
+    }
+    private void tomarFoto() {
+        android.content.Intent i = new android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, Paquete.FOTO).addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION | android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(android.content.ClipData.newRawUri("", Paquete.FOTO));
+        try { Paquete.foto(this).delete(); startActivityForResult(i, 53); } catch (RuntimeException e) { aviso("Tu teléfono no abrió la cámara"); }
+    }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { super.onRequestPermissionsResult(c, p, r); if (c == 52) { if (r.length > 0 && r[0] == 0) tomarFoto(); else aviso("Sin ese permiso no puedo tomar la foto. Puedes elegirla de la galería."); } }
+    @Override protected void onActivityResult(int c, int r, android.content.Intent d) {
+        super.onActivityResult(c, r, d);
+        if (r != RESULT_OK || c != 51 && c != 53) return;
+        final android.net.Uri u = c == 53 ? Paquete.FOTO : d == null ? null : d.getData();
+        if (u == null) return;
+        dice.setText("Leyendo la imagen…");
+        new Thread(new Runnable() { @Override public void run() {
+            byte[] j = null;
+            try { j = leer(u); } catch (Exception e) { /* se avisa */ } catch (OutOfMemoryError e) { /* se avisa */ }
+            if (u.equals(Paquete.FOTO)) Paquete.foto(Disenar.this).delete(); // la foto no se queda guardada
+            final byte[] z = j;
+            h.post(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (z == null) { dice.setText("No pude leer esa imagen. Prueba con otra."); return; } convertir(z, false); } });
+        } }, "imagen").start();
+    }
+    private byte[] leer(android.net.Uri u) throws Exception {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true;
+        java.io.InputStream a = getContentResolver().openInputStream(u); try { android.graphics.BitmapFactory.decodeStream(a, null, o); } finally { a.close(); }
+        o.inJustDecodeBounds = false; o.inSampleSize = 1; while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 1600) o.inSampleSize *= 2;
+        android.graphics.Bitmap b; a = getContentResolver().openInputStream(u); try { b = android.graphics.BitmapFactory.decodeStream(a, null, o); } finally { a.close(); }
+        if (b == null) throw new java.io.IOException("imagen");
+        int g = 0; a = getContentResolver().openInputStream(u); try { int k = new android.media.ExifInterface(a).getAttributeInt("Orientation", 1); g = k == 6 ? 90 : k == 3 ? 180 : k == 8 ? 270 : 0; } catch (Exception e) { /* sin giro */ } finally { a.close(); }
+        if (g != 0) { android.graphics.Matrix m = new android.graphics.Matrix(); m.postRotate(g); b = android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
+        return jpeg(b);
+    }
+    static byte[] jpeg(android.graphics.Bitmap b) {
+        float k = Math.min(1, 900f / Math.max(b.getWidth(), b.getHeight()));
+        if (k < 1) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o); return o.toByteArray();
+    }
+    private void convertir(final byte[] j, boolean dibujo) {
+        final String llave = Datos.p(this).getString("gemini", ""), pide = Traje.pideImagen(dibujo), de = traje;
+        if (llave.length() < 11) { dice.setText("Para leer la imagen, guarda tu llave de Gemini en los ajustes." + (dibujo ? " Mientras, puedes usar tu dibujo tal cual." : "")); return; }
+        if (!Voz.conRed(this)) { dice.setText("Para leer la imagen necesito internet." + (dibujo ? " Mientras, puedes usar tu dibujo tal cual." : "")); return; }
+        pensando = true; platica = "";
+        dice.setText("Estoy haciendo la caricatura. Tarda unos segundos…");
+        orbe.modo(2);
+        new Thread(new Runnable() { @Override public void run() {
+            final String[] r = Gemini.suelto(llave, pide, "image/jpeg", j, true, 45000), x = Traje.respuesta(r[0]);
+            h.post(new Runnable() { @Override public void run() {
+                pensando = false; orbe.modo(0);
+                if (isDestroyed()) return;
+                if (x[1].isEmpty() || !traje.equals(de)) { dice.setText(x[1].isEmpty() ? r[1].isEmpty() ? "No pude sacar un personaje de esa imagen. Prueba con otra donde se vea bien la cara." : r[1] : "Listo, pero ya habías cambiado de personaje. Vuelve a elegir la imagen."); return; }
+                cambiar(Traje.estilo(x[1], true), true);
+                platica = " Salió de una imagen. Tú: " + x[0];
+                contesta(x[0].isEmpty() ? "¿Nos quedamos con ese, o qué le cambio?" : Trato.decente(x[0]), false, true);
+            } });
+        } }, "imagen").start();
     }
     private LinearLayout.LayoutParams peso() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.rightMargin = dp(6); return p; }
     private Button chico(String t, Runnable r) { Button b = boton(t, r); b.setTextSize(16); b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(14), 0, dp(14), 0); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(52)); p.rightMargin = dp(8); b.setLayoutParams(p); return b; }
@@ -113,7 +188,7 @@ public final class Disenar extends Piezas {
         new android.app.AlertDialog.Builder(this).setTitle("Se llama " + n).setMessage("¿Quieres que también te conteste cuando digas “" + n + "”? Hay que decirlo 5 veces para que aprenda tu voz. Mientras, sigue contestando a “" + Datos.llamado(this) + "”.")
             .setPositiveButton("Sí, grabarlo", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { Pantalla.porNombrar = n; startActivity(new android.content.Intent(Disenar.this, Pantalla.class).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); finish(); } }).setNegativeButton("Ahora no", null).show();
     }
-    private void cambiar(String t, boolean apunta) { if (apunta) { antes.add(traje); if (antes.size() > 20) antes.remove(0); } traje = t; orbe.muestra = t; }
+    private void cambiar(String t, boolean apunta) { if (apunta) { antes.add(traje); if (antes.size() > 20) antes.remove(0); } traje = t; orbe.muestra = t; if (comic != null) comic.setText(Traje.caricatura(t) ? "Estilo caricatura: SÍ" : "Estilo caricatura: NO"); }
     private void deshacer() { if (antes.isEmpty()) { aviso("No hay nada que deshacer"); return; } cambiar(antes.remove(antes.size() - 1), false); }
     private void poner() {
         usar(this, traje);
@@ -135,7 +210,7 @@ public final class Disenar extends Piezas {
         String[] o = Traje.orden(t);
         if (o != null && o[0].equals("baila")) { orbe.modo(0); orbe.bailaMuestra = o[1].isEmpty() ? "salsa" : o[1]; contesta("Mira cómo baila.", hablado, false); return; }
         if (pensando) return;
-        final String llave = Datos.p(this).getString("gemini", ""), de = traje, pide = Traje.pide(traje.isEmpty() ? Traje.BASE : traje, platica, t);
+        final String llave = Datos.p(this).getString("gemini", ""), de = traje, pide = Traje.pide(traje.isEmpty() ? Traje.BASE : Traje.sinTrazos(traje), platica, t);
         if (llave.length() < 11 || !Voz.conRed(this)) { sencillo(t, hablado); return; }
         pensando = true;
         dice.setText("Lo estoy diseñando…");
@@ -147,7 +222,7 @@ public final class Disenar extends Piezas {
                 orbe.modo(0);
                 if (isDestroyed()) return;
                 if (x[1].isEmpty()) { sencillo(t, hablado); return; }
-                if (traje.equals(de)) cambiar(x[1], true);
+                if (traje.equals(de)) { String nu = Traje.conTrazos(x[1], de); if (nu.isEmpty()) { sencillo(t, hablado); return; } cambiar(nu, true); }
                 platica = (platica + " Axel: " + t + ". Tú: " + x[0]); if (platica.length() > 1400) platica = platica.substring(platica.length() - 1400);
                 contesta(x[0].isEmpty() ? "¿Así te gusta, o le cambio algo?" : Trato.decente(x[0]), hablado, true);
             } });
@@ -168,6 +243,8 @@ public final class Disenar extends Piezas {
         h.postDelayed(this, 300);
     } };
     private boolean yaHablo;
-    @Override protected void onResume() { super.onResume(); actual = this; h.post(vida); }
+    @Override protected void onResume() { super.onResume(); actual = this; h.post(vida);
+        if (!hecho.isEmpty()) { String s = Traje.limpio(hecho); hecho = ""; if (!s.isEmpty()) { cambiar(s, true); platica = ""; dice.setText("Tu dibujo ya cobró vida. Pruébalo con los bailes. Si te gusta, toca Ponerlo."); } }
+        if (imagen != null) { byte[] j = imagen; imagen = null; convertir(j, esDibujo); } }
     @Override protected void onPause() { super.onPause(); if (actual == this) actual = null; h.removeCallbacks(vida); }
 }

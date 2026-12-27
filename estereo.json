@@ -1,10 +1,15 @@
 {
- "codigo": 38,
- "nombre": "3.25",
- "archivo": "Estereo-3.25.apk",
- "sha256": "5cc17437114af33a1e4326ee1620fb55ce2a3d02997e532515598239ad81f7cb",
- "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás",
+ "codigo": 39,
+ "nombre": "3.26",
+ "archivo": "Estereo-3.26.apk",
+ "sha256": "b60ca5e0cec4b9cce8b46974a300aaa36b059bba2f7915cd0384820bbf152a3f",
+ "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje",
  "historia": [
+  {
+   "codigo": 39,
+   "nombre": "3.26",
+   "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje"
+  },
   {
    "codigo": 38,
    "nombre": "3.25",

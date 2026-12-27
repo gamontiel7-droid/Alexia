@@ -14,10 +14,14 @@ import java.io.FileNotFoundException;
 /** Le presta al instalador de Android la version nueva ya descargada y revisada. No entrega ningun otro archivo. */
 public final class Paquete extends ContentProvider {
     static final Uri LIGA = Uri.parse("content://com.axel.alexia.paquete/Alexia.apk");
+    /** Donde la camara del telefono deja la foto para el personaje. Se borra en cuanto se lee. */
+    static final Uri FOTO = Uri.parse("content://com.axel.alexia.paquete/foto.jpg");
+    static File foto(android.content.Context c) { return new File(c.getCacheDir(), "foto_personaje.jpg"); }
     static File archivo(android.content.Context c) { return new File(c.getCacheDir(), "nueva.apk"); }
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri u) { return "application/vnd.android.package-archive"; }
+    @Override public String getType(Uri u) { return FOTO.equals(u) ? "image/jpeg" : "application/vnd.android.package-archive"; }
     @Override public ParcelFileDescriptor openFile(Uri u, String modo) throws FileNotFoundException {
+        if (FOTO.equals(u)) return ParcelFileDescriptor.open(foto(getContext()), ParcelFileDescriptor.parseMode(modo));
         if (!LIGA.equals(u) || !"r".equals(modo)) throw new FileNotFoundException();
         return ParcelFileDescriptor.open(archivo(getContext()), ParcelFileDescriptor.MODE_READ_ONLY);
     }

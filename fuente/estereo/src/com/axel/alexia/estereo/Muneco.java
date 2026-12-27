@@ -17,7 +17,12 @@ final class Muneco {
     private float cambio = -9, golpe = -9;
     private final int c1, c2, c3;
     private final JSONArray extras;
-    private final boolean entero, gomi;
+    private final boolean entero, gomi, persona, dibujo, comic;
+    // La persona: sus rasgos salen de la foto o de como la describan.
+    private final String cabello, cara, cejas, nariz, barba, vestido; private final int tez, cpelo; private final boolean bigote, aretes, pecas, suCara;
+    /** El dibujo hecho a mano: {color, grosor, relleno} y sus puntos. */
+    private float[][] trazos = new float[0][]; private int[] tzColor = new int[0]; private float[] tzGrueso = new float[0]; private boolean[] tzLleno = new boolean[0];
+    private Tinta tinta;
     private float antes = -1, latido = 0, fase = 0;
     private Lienzo g;
     private float t;
@@ -29,9 +34,16 @@ final class Muneco {
         forma = j.optString("forma", "gomi"); ojos = j.optString("ojos"); lentes = suLentes = j.optString("lentes"); boca = j.optString("boca"); cabeza = suCabeza = j.optString("cabeza"); cuello = suCuello = j.optString("cuello"); mano = suMano = j.optString("mano"); espalda = j.optString("espalda");
         c1 = tinta(j.optString("c1"), 0xFFFF4FA3); c2 = tinta(j.optString("c2"), 0xFF38E1D6); c3 = tinta(j.optString("c3"), 0xFFFFE45C);
         extras = j.optJSONArray("extras");
-        gomi = forma.equals("gomi");
-        entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho");
-        w = gomi ? 50 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : entero ? 48 : 30;
+        gomi = forma.equals("gomi"); persona = forma.equals("persona"); dibujo = forma.equals("dibujo"); comic = j.optString("estilo").equals("caricatura");
+        cabello = j.optString("cabello", "corto"); cara = j.optString("cara", "ovalada"); cejas = j.optString("cejas"); nariz = j.optString("nariz", "chica"); barba = j.optString("barba"); vestido = j.optString("ropa", "playera");
+        tez = tinta(j.optString("piel"), 0xFFE3AE86); cpelo = tinta(j.optString("cpelo"), 0xFF2B1D17); bigote = j.optBoolean("bigote"); aretes = j.optBoolean("aretes"); pecas = j.optBoolean("pecas"); suCara = j.optBoolean("con_cara");
+        JSONArray tz = dibujo ? j.optJSONArray("trazos") : null;
+        if (tz != null) {
+            int n = tz.length(); trazos = new float[n][]; tzColor = new int[n]; tzGrueso = new float[n]; tzLleno = new boolean[n];
+            for (int i = 0; i < n; i++) { JSONObject o = tz.optJSONObject(i); JSONArray q = o == null ? null : o.optJSONArray("p"); int m = q == null ? 0 : q.length() / 2 * 2; float[] v = new float[Math.max(4, m)]; for (int k = 0; k < m; k++) v[k] = (float) q.optDouble(k, 0); if (m == 2) { v[2] = v[0] + .1f; v[3] = v[1]; } trazos[i] = v; tzColor[i] = o == null ? 0 : tinta(o.optString("c"), 0xFF14101F); tzGrueso[i] = o == null ? 1 : (float) o.optDouble("g", 3); tzLleno[i] = o != null && o.optInt("r") == 1; }
+        }
+        entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho|persona");
+        w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : entero ? 48 : 30;
         hombroY = gomi ? 24 : entero ? 12 : 14; caderaY = gomi ? 66 : entero ? 56 : 58;
         caraY = gomi ? 8 : entero ? -8 : -48; caraR = entero ? 40 : 46;
         quieto(p, 0);
@@ -48,6 +60,9 @@ final class Muneco {
         try {
             JSONObject j = new JSONObject().put("forma", forma).put("ojos", ojos.equals("pestanas") ? "grandes" : "pestanas");
             j.put("c1", gomi ? "#FFB03A" : hex(c2)).put("c2", gomi ? "#FF6FB1" : hex(c1)).put("c3", gomi ? "#B06BFF" : hex(mezcla(c3, 0xFFFFFFFF, .25f)));
+            if (comic) j.put("estilo", "caricatura");
+            if (persona) j.put("ojos", "pestanas").put("piel", hex(mezcla(tez, 0xFFFFE0C8, .15f))).put("cpelo", cabello.matches("largo|ondulado|coleta|chongo|trenzas") ? "#2B1D17" : "#7A3F22").put("cabello", cabello.matches("largo|ondulado") ? "coleta" : "ondulado").put("aretes", true).put("ropa", "playera");
+            else if (dibujo) j.put("forma", "bola");
             Muneco m = new Muneco(j); m.rol = 1; return m;
         } catch (org.json.JSONException e) { return null; }
     }
@@ -65,9 +80,11 @@ final class Muneco {
         if (junto < .02f && !ven) par = null;
         rol = par != null && junto > .5f ? -1 : 0;
         float k = par == null ? 0 : junto, e = 1 - .25f * k;
+        if (comic) { if (tinta == null) tinta = new Tinta(); tinta.de(l, sereno ? 0 : ahora); l = tinta; }
         l.guarda();
         l.escala(parte * e, parte * e);
         l.mueve(-64 * k, 103 / e - 103);
+        if (comic && !sereno) garabatos(l, ahora);
         uno(l, ahora, m, b);
         l.regresa();
         if (par == null || k < .02f) return;
@@ -77,6 +94,22 @@ final class Muneco {
         par.latido = latido;
         par.uno(l, ahora, m, b);
         l.regresa();
+    }
+    /** Rayones de colores alrededor, como pintados encima de la pelicula: cambian cada medio segundo. */
+    private void garabatos(Lienzo l, float ahora) {
+        int v = (int) (ahora * 1.8f); int[] co = {c3, c2, 0xFFFFFFFF, 0xFFFF4F7B, 0xFF5CFFE0};
+        float[][] d = {{-84, -52}, {86, -40}, {-86, 22}, {88, 34}, {-58, -96}, {62, -98}};
+        for (int i = 0; i < 4; i++) {
+            int k = (v + i * 7) * 31 % 97; float[] c = d[(v + i * 2 + i / 3) % 6]; float x = c[0] + k % 9 - 4, y = c[1] + k % 7 - 3, s = 7 + k % 4; l.color(co[(v + i) % 5]);
+            switch ((v + i * 3) % 6) {
+                case 0: l.linea(new float[]{x - s * .3f, y - s * 1.3f, x - s * .7f, y, x + s * .3f, y - s * .1f, x - s * .2f, y + s * 1.3f}, 3.2f); break;
+                case 1: { float[] q = new float[20]; for (int n = 0; n < 10; n++) { double a = n * .6283 - 1.57; float r = n % 2 == 0 ? s * 1.3f : s * .55f; q[n * 2] = x + r * cos(a); q[n * 2 + 1] = y + r * sen(a); } l.figura(q, false, 2.6f); break; }
+                case 2: { float[] q = new float[36]; for (int n = 0; n < 18; n++) { double a = n * .75; float r = s * 1.3f * n / 17; q[n * 2] = x + r * cos(a); q[n * 2 + 1] = y + r * sen(a); } l.linea(q, 2.6f); break; }
+                case 3: l.figura(new float[]{x, y + s, x - s * 1.4f, y - s * .3f, x - s * .8f, y - s * 1.3f, x, y - s * .5f, x + s * .8f, y - s * 1.3f, x + s * 1.4f, y - s * .3f}, true, 2.8f); break;
+                case 4: for (int n = -1; n <= 1; n++) l.linea(new float[]{x + n * 6, y - s, x + n * 9, y + s * .8f}, 3); break;
+                default: l.linea(new float[]{x - s, y - s * .6f, x - s * .4f, y + s * .6f, x + s * .2f, y - s * .6f, x + s * .8f, y + s * .6f, x + s * 1.4f, y - s * .6f}, 3);
+            }
+        }
     }
     private void uno(Lienzo l, float ahora, int m, String b) {
         g = l; t = ahora; modo = m; baile = b == null ? "" : b;
@@ -239,6 +272,7 @@ final class Muneco {
     private void ropa() {
         if (ropa.isEmpty()) return;
         if (rol > 0 && ropa.matches(DE_DOS)) { falda(); return; }
+        if (dibujo) return; // no se tapa lo que dibujo
         float a = gomi ? 52 : entero ? w * .93f : 29, y = gomi ? 20 : entero ? 14 : 6, z = gomi ? 60 : 58;
         if (forma.equals("radio") || forma.equals("casete") || forma.equals("cactus")) y = 22;
         if (ropa.equals("rock") || ropa.equals("banda")) { // chaleco
@@ -265,7 +299,7 @@ final class Muneco {
     private int[] zapato() {
         if (ropa.equals("rock")) return new int[]{0xFF1B1D2A, 0xFFC9D3E8, 1}; if (ropa.equals("banda")) return new int[]{0xFF8A5A33, 0xFF4A2A14, 1};
         if (ropa.equals("salsa") || ropa.equals("jazz")) return new int[]{0xFF15172A, 0xFFF8F9FF, 2}; if (ropa.equals("bachata") || ropa.equals("balada")) return new int[]{0xFF2A2036, 0xFF7A2A3C, 2};
-        if (ropa.equals("cumbia")) return new int[]{0xFF9A6A3C, 0xFF5A3A1E, 0}; if (ropa.equals("reggaeton") || ropa.equals("hiphop")) return new int[]{0xFFF8F9FF, 0xFFFF4F5E, 3}; return new int[]{gomi ? c3 : c2, 0, 0};
+        if (ropa.equals("cumbia")) return new int[]{0xFF9A6A3C, 0xFF5A3A1E, 0}; if (ropa.equals("reggaeton") || ropa.equals("hiphop")) return new int[]{0xFFF8F9FF, 0xFFFF4F5E, 3}; return new int[]{gomi || persona ? c3 : c2, 0, 0};
     }
 
     // ---------- Posturas ----------
@@ -365,12 +399,12 @@ final class Muneco {
     private static float[] hsv(int c) { float r = (c >> 16 & 255) / 255f, g = (c >> 8 & 255) / 255f, b = (c & 255) / 255f, m = Math.max(r, Math.max(g, b)), d = m - Math.min(r, Math.min(g, b)); float h = d == 0 ? 0 : m == r ? 60 * ((g - b) / d) : m == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return new float[]{(h + 360) % 360, m == 0 ? 0 : d / m, m}; }
 
     private void piernas() {
-        int c = gomi ? piel() : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : c1;
+        int c = gomi ? piel() : persona ? c2 : dibujo ? oscuro(c1) : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : c1;
         for (int k = -1; k <= 1; k += 2) {
             float x = k * (entero ? 19 : 14), px = x + p[k < 0 ? PIX : PDX], py = 94 + p[k < 0 ? PIY : PDY] - p[Y];
             g.color(gomi ? mezcla(c, 0xFF101428, .2f) : c);
             float rx = (x + px) / 2 + k * Math.max(0, 8 - (py - caderaY) * .12f);
-            g.linea(new float[]{x, caderaY, rx, (caderaY + py) / 2, px, py}, gomi ? 13 : 9);
+            g.linea(new float[]{x, caderaY, rx, (caderaY + py) / 2, px, py}, gomi ? 13 : persona ? 12 : 9);
             int[] za = zapato();
             g.color(za[0]);
             if (za[2] == 1) g.linea(new float[]{px, py - 13, px, py}, 14);
@@ -385,16 +419,19 @@ final class Muneco {
         float a = rad(p[k < 0 ? AI : AD]), b = rad(p[k < 0 ? BI : BD]), x = k * (w - (gomi ? 4 : 2)), y = hombroY, l1 = gomi ? 21 : 26, l2 = gomi ? 21 : 26;
         if (gomi) { l1 += 3 * sen(t * 3 + k); l2 += 4 * sen(t * 2.3f + k); }
         float ex = x + k * l1 * sen(a), ey = y + l1 * cos(a), mx = ex + k * l2 * sen(b), my = ey + l2 * cos(b);
-        int c = gomi ? mezcla(piel(), 0xFF101428, .12f) : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : mezcla(c1, 0xFF101428, .14f);
+        int c = gomi ? mezcla(piel(), 0xFF101428, .12f) : persona ? tez : dibujo ? oscuro(c1) : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : mezcla(c1, 0xFF101428, .14f);
         g.color(c); g.linea(new float[]{x, y, ex, ey, mx, my}, gomi ? 13 : 9);
-        g.color(gomi ? claro(piel()) : entero || forma.equals("robot") ? 0xFFF4F7FF : claro(c1)); g.ovalo(mx, my, 9, 9, 0);
+        if (persona) { g.color(vestido.equals("playera") || vestido.equals("vestido") ? c1 : mezcla(c1, 0xFF101428, .1f)); if (vestido.equals("playera") || vestido.equals("vestido")) g.linea(new float[]{x, y, x + (ex - x) * .7f, y + (ey - y) * .7f}, 12); else g.linea(new float[]{x, y, ex, ey, ex + (mx - ex) * .7f, ey + (my - ey) * .7f}, 12); }
+        g.color(manos()); g.ovalo(mx, my, persona ? 7.5f : 9, persona ? 7.5f : 9, 0);
         if (k < 0) { manoIX = mx; manoIY = my; } else { manoDX = mx; manoDY = my; }
     }
+    private int manos() { return gomi ? claro(piel()) : persona ? tez : dibujo ? claro(c1) : entero || forma.equals("robot") ? 0xFFF4F7FF : claro(c1); }
     private void atras() {
+        if (persona) cabelloAtras();
         if (espalda.equals("capa")) { float o = 6 * sen(t * 3) + p[X] * -.6f; g.color(c3); g.figura(new float[]{-w * .7f, hombroY - 12, w * .7f, hombroY - 12, w + 14 + o, 82, 0 + o, 90, -w - 14 + o, 82}, true, 0); }
         else if (espalda.equals("alas")) { float a = 10 * sen(t * 6); g.color(alfa(c3, .85f)); for (int k = -1; k <= 1; k += 2) g.figura(new float[]{k * (w - 8), hombroY + 4, k * (w + 26), hombroY - 34 - a, k * (w + 40), hombroY - 8 - a, k * (w + 22), hombroY + 22}, true, 0); }
         else if (espalda.equals("mochila")) { g.color(c3); g.caja(-w - 10, hombroY - 8, w + 10, hombroY + 42, 12, 0); }
-        if (entero) return;
+        if (entero || persona) return;
         g.color(c1);
         float m = sen(t * (baile.isEmpty() ? 3 : 8));
         if (forma.equals("gato")) g.linea(new float[]{20, 58, 42, 54, 52 + 5 * m, 32, 46 + 9 * m, 14}, 9);
@@ -403,12 +440,14 @@ final class Muneco {
         else if (forma.equals("ajolote")) { g.color(claro(c1)); g.figura(new float[]{18, 50, 44, 44 + 5 * m, 58, 26 + 8 * m, 50, 56 + 5 * m, 24, 66}, true, 0); }
     }
     private void torso() {
+        if (persona) { cuerpo(); return; }
         g.tono(-10, 18, 62, claro(c1), c1);
         if (forma.equals("robot")) { g.color(c1); g.caja(-30, 4, 30, 62, 12, 0); g.color(oscuro(c1)); g.caja(-19, 14, 19, 44, 7, 0); for (int i = 0; i < 3; i++) { g.color(sen(t * 4 + i * 2) > 0 ? i == 0 ? 0xFF5CFFA0 : i == 1 ? c3 : c2 : 0xFF46506E); g.ovalo(-11 + i * 11, 24, 3.6f, 3.6f, 0); } g.color(c2); g.caja(-13, 33, -13 + 26 * (.55f + .45f * sen(t * 3)), 37, 2, 0); g.color(0xFF9AA8C4); g.caja(-8, -8, 8, 8, 3, 0); }
         else { g.ovalo(0, 34, 31, 34, 0); g.color(alfa(claro(c1), .75f)); g.ovalo(0, 38, 19, 24, 0); }
     }
     private void testa() {
         float y = caraY;
+        if (persona) { rostro(y); return; }
         if (forma.equals("robot")) {
             g.color(0xFF9AA8C4); g.linea(new float[]{0, y - 38, 0, y - 54}, 4); g.color(sen(t * 5) > 0 ? c3 : c2); g.ovalo(0, y - 57, 6, 6, 0);
             g.color(c2); g.caja(-54, y - 12, -44, y + 12, 4, 0); g.caja(44, y - 12, 54, y + 12, 4, 0);
@@ -466,9 +505,63 @@ final class Muneco {
         // Su antenita: la bolita se prende cuando escucha
         if (cabeza.isEmpty() || cabeza.equals("audifonos")) { float o = 9 * sen(t * 2.7f) - p[X] * .5f, lu = modo == OYENDO ? .6f + .4f * sen(t * 9) : .25f; g.color(mezcla(c, 0xFF2A1450, .15f)); g.linea(new float[]{0, -46, 1 + o * .15f, -57, 4 + o * .5f, -66, 9 + o, -73}, 5); g.color(alfa(c3, .5f * lu)); g.ovalo(10 + o, -77, 17, 17, 0); g.color(c3); g.ovalo(10 + o, -77, 8.5f, 8.5f, 0); g.color(0xCCFFFFFF); g.ovalo(7.5f + o, -80, 2.6f, 2.6f, 0); }
     }
+    // ---------- La persona ----------
+    private float anchoCara() { return cara.equals("redonda") ? 43 : cara.equals("alargada") ? 35 : cara.equals("cuadrada") ? 39 : 38.5f; }
+    private float altoCara() { return cara.equals("redonda") ? 41 : cara.equals("alargada") ? 47 : cara.equals("cuadrada") ? 42 : 44; }
+    private void cabelloAtras() {
+        float y = caraY + p[CY], r = anchoCara(), o = 4 * sen(t * 2.4f) - p[X] * .3f; int h = mezcla(cpelo, 0xFF101428, .18f); g.color(h);
+        if (cabello.equals("largo")) g.figura(new float[]{-r - 3, y - 26, -r - 9, y + 14, -r - 7 + o, y + 62, -r * .3f + o, y + 68, r * .3f + o, y + 68, r + 7 + o, y + 62, r + 9, y + 14, r + 3, y - 26}, true, 0);
+        else if (cabello.equals("ondulado")) for (int k = -1; k <= 1; k += 2) for (int i = 0; i < 5; i++) g.ovalo(k * (r + 1 + (i % 2) * 5) + o * i * .2f, y - 16 + i * 17, 14, 13, 0);
+        else if (cabello.equals("coleta")) g.figura(new float[]{r * .3f, y - 34, r + 14, y - 34, r + 26 + o, y - 4, r + 19 + o * 2, y + 34, r + 8 + o, y + 6}, true, 0);
+        else if (cabello.equals("trenzas")) for (int k = -1; k <= 1; k += 2) { for (int i = 0; i < 5; i++) g.ovalo(k * (r + 4) + o * i * .25f, y + 14 + i * 13, 8.5f - i * .7f, 8.5f, 0); g.color(c3); g.ovalo(k * (r + 4) + o * 1.3f, y + 75, 6, 5, 0); g.color(h); }
+        else if (cabello.equals("chongo")) g.ovalo(0, y - altoCara() - 14, 17, 15, 0);
+        else if (cabello.equals("afro")) for (int i = 0; i < 13; i++) { double z = 3.1416 + (i - 6) * .29 + 1.5708; g.ovalo((r + 7) * cos(z), y - 8 + (altoCara() + 7) * sen(z), 19, 19, 0); }
+    }
+    private void rostro(float y) {
+        float r = anchoCara(), a = altoCara();
+        g.color(mezcla(tez, 0xFF7A3B2A, .12f)); for (int k = -1; k <= 1; k += 2) g.ovalo(k * r, y + 3, 7.5f, 10, 0);
+        if (aretes) { g.color(0xFFFFC93C); for (int k = -1; k <= 1; k += 2) g.ovalo(k * (r + 2), y + 15, 5.2f, 5.2f, 0); }
+        g.tono(-12, y - 14, 78, mezcla(tez, 0xFFFFFFFF, .22f), tez);
+        if (cara.equals("cuadrada")) g.caja(-r, y - a, r, y + a - 1, 24, 0); else if (cara.equals("alargada") || cara.equals("redonda")) g.ovalo(0, y, r, a, 0); else g.figura(new float[]{-r * .7f, y - a * 1.05f, r * .7f, y - a * 1.05f, r * 1.2f, y - a * .3f, r * 1.08f, y + a * .42f, r * .4f, y + a * 1.06f, -r * .4f, y + a * 1.06f, -r * 1.08f, y + a * .42f, -r * 1.2f, y - a * .3f}, true, 0);
+        int h = cpelo; float by = y + 19;
+        if (barba.equals("sombra")) { g.color(alfa(h, .24f)); g.figura(new float[]{-r * .92f, y + 8, -r * .8f, y + a * .75f, 0, y + a * 1.02f, r * .8f, y + a * .75f, r * .92f, y + 8, r * .5f, y + 14, 0, y + 9, -r * .5f, y + 14}, true, 0); }
+        else if (barba.equals("corta") || barba.equals("larga")) { float l = barba.equals("larga") ? 24 : 3; g.color(h); g.figura(new float[]{-r * 1.02f, y + 2, -r * .96f, y + a * .7f, -r * .45f, y + a + l, r * .45f, y + a + l, r * .96f, y + a * .7f, r * 1.02f, y + 2, r * .72f, y + 12, r * .42f, y + 11, 0, y + 9, -r * .42f, y + 11, -r * .72f, y + 12}, true, 0); g.color(mezcla(tez, 0xFFB5523F, .28f)); g.ovalo(0, by + 3, 14, 7.5f, 0); }
+        else if (barba.equals("candado")) { g.color(h); g.ovalo(0, by + 4, 17, 15, 5.5f); }
+        if (bigote || barba.equals("candado") || barba.equals("larga")) { g.color(h); g.figura(new float[]{-19, by - 2, -9, by - 10, 0, by - 7, 9, by - 10, 19, by - 2, 9, by - 3.4f, 0, by - 2.6f, -9, by - 3.4f}, true, 0); }
+        g.color(mezcla(tez, 0xFF8A3E2C, .34f));
+        if (nariz.equals("ancha")) { g.ovalo(0, y + 7, 7.5f, 4.6f, 0); } else if (nariz.equals("larga")) g.linea(new float[]{-1, y - 6, 4.5f, y + 7, -2, y + 8.5f}, 3); else g.arco(0, y + 4, 4.6f, 4, 20, 140, 3);
+        if (pecas) { g.color(alfa(0xFF9A5230, .6f)); for (int k = -1; k <= 1; k += 2) for (int i = 0; i < 3; i++) g.ovalo(k * (19 + i * 5), y + 9 + i % 2 * 5, 1.5f, 1.5f, 0); }
+        // El cabello de enfrente
+        if (cabello.equals("calvo")) { g.color(0x66FFFFFF); g.arco(-10, y - 20, 16, 14, 200, 60, 4); return; }
+        g.color(cabello.equals("rapado") ? alfa(h, .5f) : h);
+        float t0 = y - a;
+        if (cabello.equals("rizado") || cabello.equals("ondulado") || cabello.equals("afro")) { int n = cabello.equals("afro") ? 9 : 8; for (int i = 0; i < n; i++) { double z = 3.1416 + .12 + i * (2.9 / (n - 1)); g.ovalo((r - 2) * cos(z), y - 6 + (a - 3) * sen(z), 12.5f + i % 2 * 2, 12 + i % 2 * 1.5f, 0); } return; }
+        if (cabello.equals("puntas")) { float[] q = new float[30]; for (int i = 0; i < 13; i++) { double z = 3.05 + i * (3.24 / 12); float k = i % 2 == 0 ? 1.02f : 1.36f; q[i * 2] = (r * k) * cos(z); q[i * 2 + 1] = y - 6 + (a * k) * sen(z); } q[26] = r * .55f; q[27] = y - 22; q[28] = -r * .55f; q[29] = y - 22; g.figura(q, false, 0); return; }
+        float f = cabello.equals("fleco") ? 9 : 0;
+        g.figura(new float[]{-r - 2, y + (cabello.equals("rapado") ? -8 : 1), -r - 3, y - 24, -r * .62f, t0 - 6, 0, t0 - 9, r * .62f, t0 - 6, r + 3, y - 24, r + 2, y + (cabello.equals("rapado") ? -8 : 1), r * .84f, y - 15, r * .5f, y - 27 + f, 0, y - 28 + f, -r * .5f, y - 27 + f, -r * .84f, y - 15}, true, 0);
+        if (cabello.equals("lado")) g.figura(new float[]{-r * .7f, t0 + 9, -r * .2f, t0 - 13, r * .8f, t0 - 8, r * 1.12f, y - 17, r * .5f, y - 24, -r * .1f, y - 25}, true, 0);
+        else if (cabello.equals("copete")) g.figura(new float[]{-r * .8f, t0 + 14, -r * .75f, t0 - 13, 0, t0 - 24, r * .9f, t0 - 15, r * .95f, t0 + 9, r * .2f, t0 + 13}, true, 0);
+        else if (cabello.equals("largo") || cabello.equals("trenzas") || cabello.equals("coleta") || cabello.equals("chongo")) g.figura(new float[]{0, t0 - 5, -r * .9f, t0 + 6, -r * 1.06f, y - 6, -r * .7f, y - 20, 0, t0 + 13, r * .7f, y - 20, r * 1.06f, y - 6, r * .9f, t0 + 6}, true, 0);
+        if (!cabello.equals("rapado")) { g.color(0x33FFFFFF); g.arco(-6, t0 + 13, r * .6f, 13, 205, 70, 4); }
+    }
+    private void cuerpo() {
+        g.color(mezcla(tez, 0xFF7A3B2A, .18f)); g.caja(-8, -14, 8, 8, 4, 0);
+        g.tono(-10, 14, 60, claro(c1), c1);
+        if (vestido.equals("vestido")) g.figura(new float[]{-24, 0, 24, 0, 21, 28, 37, 76, -37, 76, -21, 28}, false, 0); else g.caja(-28, 0, 28, 63, 13, 0);
+        if (vestido.equals("camisa")) { g.color(claro(claro(c1))); for (int k = -1; k <= 1; k += 2) g.figura(new float[]{0, 9, k * 13, -3, k * 17, 9}, false, 0); g.color(oscuro(c1)); g.linea(new float[]{0, 9, 0, 61}, 1.8f); for (int i = 0; i < 4; i++) g.ovalo(0, 17 + i * 12, 2, 2, 0); }
+        else if (vestido.equals("sudadera")) { g.color(oscuro(c1)); g.arco(0, 1, 17, 10, 0, 180, 5.5f); g.caja(-16, 38, 16, 54, 6, 0); g.color(0xFFF4F7FF); for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * 6, 10, k * 7 + sen(t * 3 + k), 26}, 2); }
+        else if (vestido.equals("traje")) { g.color(0xFFF8F9FF); g.figura(new float[]{-12, 0, 12, 0, 0, 34}, false, 0); g.color(c3); g.figura(new float[]{-4, 3, 4, 3, 5.5f, 24, 0, 31, -5.5f, 24}, false, 0); g.color(oscuro(c1)); for (int k = -1; k <= 1; k += 2) g.figura(new float[]{k * 12, -1, k * 21, 8, k * 2, 36}, false, 0); }
+        else { g.color(mezcla(tez, 0xFF7A3B2A, .1f)); g.arco(0, 0, 11, 7, 0, 180, 5); if (vestido.equals("playera")) { g.color(c3); g.caja(-28, 28, 28, 35, 0, 0); } }
+    }
+
     private void cuerpoEntero() {
         int o = oscuro(c1);
         if (gomi) { gelatina(); return; }
+        if (dibujo) {
+            g.guarda(); g.mueve(0, 60); g.escala(1 + .05f * p[BOCA], 1 - .04f * p[BOCA] + .012f * sen(t * 2)); g.mueve(0, -60);
+            for (int i = 0; i < trazos.length; i++) { g.color(tzColor[i]); if (tzLleno[i]) g.figura(trazos[i], trazos[i].length > 12, 0); else g.linea(trazos[i], tzGrueso[i]); }
+            g.regresa(); return;
+        }
         if (forma.equals("radio")) {
             g.color(0xFF9AA8C4); g.arco(0, -34, 42, 26, 180, 180, 6); g.linea(new float[]{40, -36, 62, -78 + 3 * sen(t * 5)}, 3); g.color(c3); g.ovalo(62, -80 + 3 * sen(t * 5), 4, 4, 0);
             g.tono(-20, -20, 120, claro(c1), c1); g.caja(-66, -42, 66, 60, 16, 0); g.color(o); g.caja(-58, 26, 58, 54, 9, 0);
@@ -490,6 +583,7 @@ final class Muneco {
     }
 
     private void cara() {
+        if (dibujo && suCara) return;
         float y = caraY, s = gomi ? 1.72f : ojos.equals("grandes") ? 1.35f : 1.12f, x = (gomi ? 20.5f : forma.equals("robot") ? 17 : 16) * (s > 1 ? 1.08f : 1), ab = Math.max(0, p[OJO]), yo = y - 6;
         boolean rob = forma.equals("robot"), sol = lentes.equals("sol");
         for (int k = -1; k <= 1; k += 2) {
@@ -506,6 +600,7 @@ final class Muneco {
         if (gomi) { g.color(oscuro(piel())); float e = modo == OYENDO ? -4 : modo == PENSANDO ? 2 : 0; for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * (x + 8), yo - 25 + e * (k > 0 ? 1.6f : 1), k * (x - 5), yo - 28 - e}, 4); }
         if (lentes.equals("estrella")) { for (int k = -1; k <= 1; k += 2) { float[] z = new float[20]; for (int i = 0; i < 10; i++) { double a = i * .6283185 - 1.5708; float r = (i % 2 == 0 ? 17.5f : 11.5f) * Math.max(1, s * .92f); z[i * 2] = k * x + r * cos(a); z[i * 2 + 1] = yo + r * sen(a); } g.color(0xFFFFE45C); g.figura(z, false, 4.4f); g.color(0x33FF4FA3); g.figura(z, false, 0); } g.color(0xFFFFE45C); g.linea(new float[]{-x + 11 * s, yo - 2, x - 11 * s, yo - 2}, 4); }
         else if (!lentes.isEmpty()) { g.color(sol ? 0xFF10131F : 0xFF1E2742); for (int k = -1; k <= 1; k += 2) { float r = 12 * s + 2; if (sol) g.caja(k * x - r, yo - r * .72f, k * x + r, yo + r * .72f, 6, 0); else g.ovalo(k * x, yo, r + 1, r + 1, 3.4f); } g.linea(new float[]{-x + 9 * s, yo - 2, x - 9 * s, yo - 2}, 3.4f); if (sol) { g.color(0x66FFFFFF); for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * x - 6, yo + 3, k * x + 1, yo - 5}, 3); } }
+        if (persona && !cejas.equals("no")) { g.color(mezcla(cpelo, 0xFF101428, .25f)); float gr = cejas.equals("gruesas") ? 5 : cejas.equals("finas") ? 2.6f : 3.8f, e = modo == OYENDO ? -3 : modo == PENSANDO ? 2 : 0; for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * (x - 8), yo - 17 + (k > 0 ? e : -e * .3f), k * (x + 2), yo - 20 + e, k * (x + 9), yo - 16 + e}, gr); }
         // Cachetes y boca
         if (!rob) { g.color(alfa(gomi ? 0xFFFF3B6B : 0xFFFF6B8A, .38f)); float cx = gomi ? x + 13 : x + 15 * s, cy = gomi ? y + 15 : y + 9; for (int k = -1; k <= 1; k += 2) { g.ovalo(k * cx, cy, gomi ? 9 : 7, gomi ? 6.5f : 4.5f, 0); } if (gomi) { g.color(0x66FFFFFF); for (int k = -1; k <= 1; k += 2) g.ovalo(k * cx - 3, cy - 2, 2.4f, 1.6f, 0); } }
         float by = y + (gomi ? 17 : entero ? 15 : rob ? 13 : 19), a = Math.max(0, p[BOCA]), bw = (gomi ? 12.5f : 12) * (1 - .2f * a);
@@ -516,7 +611,7 @@ final class Muneco {
         } else { g.color(0xFF4A1A3C); if (boca.equals("linea")) g.linea(new float[]{-8, by + 2, 8, by + 2}, 3.4f); else g.arco(0, by - 4, bw, boca.equals("risa") || gomi ? 12 : 8, 18, 144, 3.8f); if (gomi && modo != DORMIDO) { g.color(0xFFFFFFFF); g.caja(-3.2f, by + 6.5f, 3.2f, by + 11, 1.8f, 0); if (modo == OYENDO || modo == PENSANDO) { g.color(0xFFFF7B9C); g.ovalo(8.5f, by + 7.5f, 4.4f, 4, 0); } } }
     }
     private void sombrero() {
-        float y = gomi ? -46 : forma.equals("radio") || forma.equals("casete") ? -40 : forma.equals("estrella") ? -48 : forma.equals("gota") ? -52 : forma.equals("cactus") ? -60 : forma.equals("fantasma") ? -52 : forma.equals("nube") ? -40 : forma.equals("taza") ? -46 : entero ? -48 : caraY - 37, r = gomi || !entero ? 40 : 34;
+        float y = gomi ? -46 : forma.equals("radio") || forma.equals("casete") ? -40 : forma.equals("estrella") ? -48 : forma.equals("gota") ? -52 : forma.equals("cactus") ? -60 : forma.equals("fantasma") ? -52 : forma.equals("nube") ? -40 : forma.equals("taza") ? -46 : entero ? dibujo ? -62 : -48 : persona ? caraY - altoCara() + 7 : caraY - 37, r = gomi || !entero ? 40 : 34;
         if (forma.equals("robot")) y = caraY - 34;
         if (cabeza.equals("gorra")) { g.color(c3); g.figura(new float[]{-r * .8f, y + 6, -r * .66f, y - 18, 0, y - 28, r * .66f, y - 18, r * .8f, y + 6}, true, 0); g.color(oscuro(c3)); g.linea(new float[]{0, y + 5, r * 1.3f, y + 8}, 8); g.ovalo(0, y - 26, 4, 3, 0); }
         else if (cabeza.equals("sombrero")) { g.color(c3); g.ovalo(0, y + 3, r * 1.75f, 12, 0); g.color(oscuro(c3)); g.arco(0, y + 3, r * 1.66f, 9, 10, 160, 3); g.color(c3); g.figura(new float[]{-r * .62f, y + 2, -r * .36f, y - 32, r * .36f, y - 32, r * .62f, y + 2}, true, 0); g.color(c2); g.linea(new float[]{-r * .56f, y - 5, 0, y - 1, r * .56f, y - 5}, 6); }
@@ -547,11 +642,11 @@ final class Muneco {
         float x = manoDX, y = manoDY;
         if (m.equals("microfono")) { g.guarda(); g.mueve(x, y); g.gira(-28); g.color(0xFF232B45); g.linea(new float[]{0, 6, 0, -12}, 6.5f); g.color(0xFFB9C4DB); g.ovalo(0, -18, 8, 8.5f, 0); g.color(0xFF6D7A97); g.linea(new float[]{-7, -18, 7, -18}, 1.4f); g.regresa(); }
         else if (m.equals("maracas")) for (int k = -1; k <= 1; k += 2) { g.guarda(); g.mueve(k < 0 ? manoIX : x, k < 0 ? manoIY : y); g.gira(k * 18 + 12 * sen(t * 18)); g.color(0xFF8A5A33); g.linea(new float[]{0, 6, 0, -12}, 5); g.color(c3); g.ovalo(0, -22, 10, 12, 0); g.color(c2); g.linea(new float[]{-9, -22, 9, -22}, 4); g.regresa(); }
-        else if (m.equals("guitarra")) { g.guarda(); g.mueve(4, 44); g.gira(-24); g.color(0xFF5A3424); g.linea(new float[]{-20, 0, -76, 0}, 6.5f); g.color(0xFF3A2116); g.caja(-88, -6, -72, 6, 3, 0); g.color(c3); g.ovalo(2, 0, 21, 18, 0); g.ovalo(-17, 0, 14, 13, 0); g.color(0xFF2B1810); g.ovalo(-8, 0, 6, 6, 0); g.color(0xCCFFFFFF); for (int i = -1; i <= 1; i++) g.linea(new float[]{-74, i * 1.7f, 12, i * 1.7f}, .8f); g.regresa(); g.color(gomi ? claro(piel()) : 0xFFF4F7FF); g.ovalo(manoIX, manoIY, 9, 9, 0); g.ovalo(x, y, 9, 9, 0); }
+        else if (m.equals("guitarra")) { g.guarda(); g.mueve(4, 44); g.gira(-24); g.color(0xFF5A3424); g.linea(new float[]{-20, 0, -76, 0}, 6.5f); g.color(0xFF3A2116); g.caja(-88, -6, -72, 6, 3, 0); g.color(c3); g.ovalo(2, 0, 21, 18, 0); g.ovalo(-17, 0, 14, 13, 0); g.color(0xFF2B1810); g.ovalo(-8, 0, 6, 6, 0); g.color(0xCCFFFFFF); for (int i = -1; i <= 1; i++) g.linea(new float[]{-74, i * 1.7f, 12, i * 1.7f}, .8f); g.regresa(); g.color(manos()); g.ovalo(manoIX, manoIY, 9, 9, 0); g.ovalo(x, y, 9, 9, 0); }
         else if (m.equals("trompeta")) { g.guarda(); g.mueve(x, y); g.gira(-12); g.color(0xFFFFC93C); g.linea(new float[]{-22, 0, 24, 0}, 6); g.figura(new float[]{20, -3, 42, -15, 42, 15, 20, 3}, false, 0); g.color(0xFFB57C00); for (int i = 0; i < 3; i++) g.linea(new float[]{-6 + i * 8, 0, -6 + i * 8, -9}, 3.4f); g.regresa(); }
         else if (m.equals("luces")) for (int k = -1; k <= 1; k += 2) { float hx = k < 0 ? manoIX : x, hy = k < 0 ? manoIY : y; int c = k < 0 ? 0xFF5CFFE0 : 0xFFFF4FD8; g.color(alfa(c, .3f)); g.linea(new float[]{hx, hy, hx + k * 7, hy - 25}, 13); g.color(mezcla(c, 0xFFFFFFFF, .45f)); g.linea(new float[]{hx, hy + 3, hx + k * 7, hy - 25}, 5.5f); }
         else if (m.equals("rosa")) { g.color(0xFF2E9E57); g.linea(new float[]{x, y + 12, x, y - 16}, 3); g.ovalo(x + 5, y - 5, 5, 2.6f, 0); g.color(0xFFE5233F); g.ovalo(x, y - 21, 8, 7.5f, 0); g.color(0xFFB31432); g.arco(x, y - 21, 4.4f, 4, 200, 250, 2); }
-        else if (m.equals("saxofon")) { g.guarda(); g.mueve(x - 4, y - 4); g.gira(8); g.color(0xFFFFC93C); g.linea(new float[]{-20, -30, -8, -30, -2, 18, 8, 26, 18, 18}, 7.5f); g.figura(new float[]{12, 19, 24, 21, 32, -3, 12, -1}, false, 0); g.color(0xFFB57C00); g.ovalo(22, -2, 10, 3.6f, 0); for (int i = 0; i < 3; i++) g.ovalo(-6 + i * 1.4f, -14 + i * 10, 3, 3, 0); g.regresa(); g.color(gomi ? claro(piel()) : 0xFFF4F7FF); g.ovalo(x, y, 8, 8, 0); }
+        else if (m.equals("saxofon")) { g.guarda(); g.mueve(x - 4, y - 4); g.gira(8); g.color(0xFFFFC93C); g.linea(new float[]{-20, -30, -8, -30, -2, 18, 8, 26, 18, 18}, 7.5f); g.figura(new float[]{12, 19, 24, 21, 32, -3, 12, -1}, false, 0); g.color(0xFFB57C00); g.ovalo(22, -2, 10, 3.6f, 0); for (int i = 0; i < 3; i++) g.ovalo(-6 + i * 1.4f, -14 + i * 10, 3, 3, 0); g.regresa(); g.color(manos()); g.ovalo(x, y, 8, 8, 0); }
         else if (m.equals("flor")) { g.color(0xFF2E9E57); g.linea(new float[]{x, y + 12, x, y - 14}, 3.4f); g.color(c3); for (int i = 0; i < 6; i++) g.ovalo(x + 7 * cos(i * 1.047), y - 20 + 7 * sen(i * 1.047), 5, 5, 0); g.color(0xFFFFFFFF); g.ovalo(x, y - 20, 4.4f, 4.4f, 0); }
     }
     /** La laptop va enfrente: se ve la tapa por atras y la luz de la pantalla le da en la cara. */

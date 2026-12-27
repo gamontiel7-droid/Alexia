@@ -83,6 +83,7 @@ public final class Enlazado extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int f, int n) {
+        Orbe.ponerTraje(p(this).getString("traje", ""));
         startForeground(1, nota());
         if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); entrar = new Entrar(this); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
@@ -315,7 +316,9 @@ public final class Enlazado extends Service {
     }
 
     /** El codigo para recibir una direccion, y la que llego y espera respuesta. */
-    volatile String liga = "", pide = "";
+    volatile String liga = "", pide = "", baileTel = "";
+    /** Que baila el personaje. Sin telefono, segun la musica del estereo. */
+    String baile() { if (fase == LISTO) return baileTel; if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r; }
     private void leer(JSONObject j) {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");
@@ -325,6 +328,9 @@ public final class Enlazado extends Service {
         final long vz = j.optLong("voz");
         final int mo = modo; final boolean pl = j.optBoolean("platica"), pw = porWifi;
         h.post(new Runnable() { @Override public void run() { if (sonido != null && fase == LISTO) sonido.fijar(pw, mo, pl, vz); } });
+        String tr = j.optString("traje", "?");
+        if (!tr.equals("?") && !tr.equals(Orbe.traje()) && tr.length() < 4000) { Orbe.ponerTraje(tr); p(this).edit().putString("traje", tr).apply(); }
+        baileTel = j.optString("baile");
         liga = j.optString("liga"); pide = j.optString("pide");
         if (!liga.startsWith("https://alexia-ir.") || liga.length() > 120) liga = "";
         musicaAqui = j.optBoolean("musica_aqui"); suenaAlla = j.optBoolean("suena", true);
@@ -489,6 +495,7 @@ public final class Enlazado extends Service {
         if (midiendo && android.os.SystemClock.elapsedRealtime() - pideVel > 10000) soltarGps();
         bolita(!Principal.visible && !mitad.abierta() && !bolaQuitada);
         if (bolita != null) { float al = Noche.ahora(p(Enlazado.this).getInt("luz", 0)) ? .8f : 1; if (bolita.getAlpha() != al) bolita.setAlpha(al); }
+        Orbe.baile = baile();
         if (bolita != null) bolita.modo(sinSenal || fase != LISTO && fase != SOLO ? Orbe.SIN_SENAL : modo);
         h.postDelayed(this, 700);
     } };

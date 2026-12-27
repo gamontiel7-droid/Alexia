@@ -1,7 +1,7 @@
 {
- "codigo": 31,
- "nombre": "3.18",
- "archivo": "Estereo-3.18.apk",
- "sha256": "a26520a6d93a256fc9e7fb327af47ed2d74b9ee1757c23430e3d0a5ceb5a86d4",
- "cambios": "Sigue la plática y razona sobre el tema; ya no te manda a Google; la actualización tiene un segundo camino si no se instala"
+ "codigo": 32,
+ "nombre": "3.19",
+ "archivo": "Estereo-3.19.apk",
+ "sha256": "e2cdba7c1e2f07b7ce2dbd5ca1d93c776d563cda612b026d1292f71817bb26ca",
+ "cambios": "Personaje animado que escucha, trabaja y baila según la música, con diseñador; y vamos al más cercano abre la ruta sola"
 }

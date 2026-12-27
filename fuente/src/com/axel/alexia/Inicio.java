@@ -128,7 +128,7 @@ final class Inicio extends FrameLayout {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(20 * u); g.setStroke(1, 0x33A0CDFF); cajon.setBackground(g);
         float cw = 372 * u, b = (cw - 32 * u) / 2;
-        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 392 * u);
+        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 454 * u);
         vivo = boton("Platicar en vivo", 19, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.orden("platicar"); } });
         en(cajon, vivo, 12 * u, 12 * u, cw - 24 * u, 54 * u);
         dj = de("DJ", "dj"); remix = de("Remix", "remix");
@@ -137,6 +137,7 @@ final class Inicio extends FrameLayout {
         for (int i = 0; i < 8; i++) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, b, 54 * u);
         suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
         en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
+        en(cajon, boton("Diseñar mi asistente", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Disenar.class)); } }), 12 * u, 74 * u + 5 * 62 * u, cw - 24 * u, 54 * u);
         cajon.setVisibility(GONE);
         velo = new View(p); velo.setBackgroundColor(0xFF000000); velo.setAlpha(noche); en(this, velo, 0, 0, W, H);
         salir();
@@ -211,6 +212,7 @@ final class Inicio extends FrameLayout {
     void vuelta(Voz v, boolean falta) {
         if (estado == null) return;
         boolean apagada = v == null || v.fingida, enPausa = v != null && v.pausada();
+        Orbe.baile = apagada || enPausa ? "" : v.baile();
         orbe.modo(apagada || enPausa ? Orbe.SIN_SENAL : v.modoOrbe());
         String lugar = Vecinos.donde(apagada ? 0 : enPausa ? 1 : 2, Voz.hayEstereo(), Vecinos.lista, enPausa ? v.antes() : "");
         poner(quien, Datos.nombre(p) + "\n" + lugar);

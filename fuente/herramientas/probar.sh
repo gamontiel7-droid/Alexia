@@ -3,9 +3,9 @@
 cd "$(dirname "$0")"; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 J=/tmp/r/android-platforms/android-34/android.jar; JS=/usr/share/maven-repo/com/android/json/android-10.0.0/json-android-10.0.0.jar; O=$(mktemp -d); mkdir $O/g $O/c $O/t
 aapt package -f -m -J $O/g -M AndroidManifest.xml -S res -I $J; aapt package -f -m -J $O/g -M estereo/AndroidManifest.xml -S estereo/res -I $J
-mkdir -p $O/x; for x in Orbe Aurora Simbolo Noche Quitar; do sed "s/^package com.axel.alexia.estereo;/package com.axel.alexia;/" estereo/src/com/axel/alexia/estereo/$x.java > $O/x/$x.java; done
+mkdir -p $O/x; for x in Orbe Lienzo Muneco Ritmo Aurora Simbolo Noche Quitar; do sed "s/^package com.axel.alexia.estereo;/package com.axel.alexia;/" estereo/src/com/axel/alexia/estereo/$x.java > $O/x/$x.java; done
 javac -encoding UTF-8 -nowarn -cp $J -d $O/c $(find $O/g -name '*.java') $O/x/*.java src/com/axel/alexia/*.java estereo/src/com/axel/alexia/estereo/*.java 2>$O/err || { cat $O/err; exit 1; }
-LISTA=""; for n in Alarma Analista Animo Anotar Apoyo Buscar Buzon Categorias Cita Fechas NombreOido Comandos Deposito Destino Dividir Escrito Firme Hilo Libro ListaSpotify Lugar Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Rapida Salida Solo Telefono Trato Velocidad Vigia; do LISTA="$LISTA prueba/Prueba$n.java"; done
+LISTA=""; for n in Alarma Analista Animo Anotar Apoyo Buscar Buzon Categorias Cercano Cita Fechas NombreOido Comandos Deposito Destino Dividir Escrito Firme Hilo Libro ListaSpotify Lugar Mapa Mapas Melodia Noche Numeros Orden Parar Pedido Permiso Pin Platica Rapida Salida Solo Telefono Traje Trato Velocidad Vigia; do LISTA="$LISTA prueba/Prueba$n.java"; done
 MAL=0
 mkdir -p $O/t/z/android/util; printf 'package android.util; public class B { public static int len(String s) throws Exception { return s.getBytes("UTF-8").length; } }' > $O/t/z/android/util/B.java
 javac -nowarn -d $O/t $O/t/z/android/util/B.java

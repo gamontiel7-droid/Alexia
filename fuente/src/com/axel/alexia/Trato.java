@@ -51,7 +51,7 @@ final class Trato {
     /** Una orden escrita por Gemini solo se hace si Alexia la conoce. */
     static boolean conoce(String o) {
         if (o == null || o.trim().length() < 3 || o.length() > 400) return false;
-        return Buzon.orden(o) >= 0 || !Notita.orden(o)[0].isEmpty() || Cita.de(o, java.util.Calendar.getInstance(), false) != null || Pedido.de(o) != null || !Comandos.entender(o).tipo.equals(Comandos.CHARLA);
+        return Buzon.orden(o) >= 0 || !Cercano.de(o).isEmpty() || Traje.orden(o) != null || !Notita.orden(o)[0].isEmpty() || Cita.de(o, java.util.Calendar.getInstance(), false) != null || Pedido.de(o) != null || !Comandos.entender(o).tipo.equals(Comandos.CHARLA);
     }
     /** Esto no se hace solo porque lo entendio Gemini: antes se pregunta. */
     static boolean confirma(String o) { String t = Comandos.entender(o).tipo; return t.equals(Comandos.LLAMAR) || t.equals(Comandos.EMERGENCIA) || t.equals(Comandos.COLGAR) || t.equals(Comandos.OLVIDA) || Comandos.limpiar(o).matches(".*\\b(borra|borrar|elimina|eliminar|quita todas|cancela todas)\\b.*"); }

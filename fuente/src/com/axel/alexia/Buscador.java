@@ -120,8 +120,11 @@ public final class Buscador extends Piezas {
         if (i == null) return;
         String goo = i.getStringExtra("google"), lug = i.getStringExtra("lugares"), pagina = i.getStringExtra("pagina"), q = i.getStringExtra("q");
         long id = i.getLongExtra("id", 0);
-        String bu = i.getStringExtra("busca");
-        i.removeExtra("busca");
+        String bu = i.getStringExtra("busca"), ce = i.getStringExtra("cercano");
+        i.removeExtra("busca"); i.removeExtra("cercano");
+        cercano = "";
+        if (ce != null) { cercano = ce; vistos = -1; lugar = null; cercaLista = false; final String cq = ce; final int mio = ++cercanoN; enWeb = ""; poner(ce); ver(LUGARES);
+            h.postDelayed(new Runnable() { @Override public void run() { if (mio == cercanoN && cq.equals(cercano)) alCercano(null); } }, 17000); return; }
         boolean mic = i.getBooleanExtra("mic", false), teclado = i.getBooleanExtra("teclado", false);
         i.removeExtra("mic"); i.removeExtra("teclado");
         if (bu != null) { modo = GOOGLE; poner(bu); escrito(); }
@@ -133,6 +136,30 @@ public final class Buscador extends Piezas {
         if (mic) h.postDelayed(new Runnable() { @Override public void run() { hablar(); } }, 350);
         else if (teclado) h.postDelayed(new Runnable() { @Override public void run() { campo.requestFocus(); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(campo, 0); } }, 350);
     }
+    // "Vamos al BBVA mas cercano": en cuanto sale la lista, escoge y abre la ruta sola.
+    private String cercano = "";
+    private int cercanoN = 0, vistos = -1;
+    private boolean cercaLista, cercaPidio; // que no lea la lista de la busqueda anterior
+    private void mirarCercano() {
+        if (cercano.isEmpty() || web == null || !cercaLista) return;
+        if (lugar != null) { alCercano(lugar); return; } // solo habia uno y Google lo abrio directo
+        final String q = cercano;
+        web.evaluateJavascript(Cercano.LISTA, new android.webkit.ValueCallback<String>() { @Override public void onReceiveValue(String s) {
+            if (!q.equals(cercano) || s == null) return;
+            int n; try { n = new org.json.JSONArray(s).length(); } catch (org.json.JSONException e) { return; }
+            if (n == 0 || n != vistos) { vistos = n; return; } // que termine de llegar la lista
+            Lugar l = Cercano.elegir(s, q, punto);
+            if (l != null) alCercano(l);
+        } });
+    }
+    private void alCercano(Lugar l) {
+        String q = cercano;
+        cercano = "";
+        if (l != null && l.km == 0 && !punto.isEmpty()) { String[] a = punto.split(","), b = l.punto.split(","); l.km = Cercano.km(Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(b[0]), Double.parseDouble(b[1])); }
+        Voz v = Voz.actual;
+        if (v != null && !v.fingida) v.vamosA(q, l); else if (l != null) vamos(l);
+    }
+
     private void poner(String s) { que = s; campo.setText(s); campo.setSelection(campo.length()); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(campo.getWindowToken(), 0); campo.clearFocus(); }
 
     private static String temaAntes = "";
@@ -211,7 +238,7 @@ public final class Buscador extends Piezas {
             cargar(Lugar.cerca(q, punto), true);
         } });
     }
-    private void cargar(String u, boolean mapa) { if (u.equals(enWeb) && web != null) return; enWeb = u; abrir(u, mapa); }
+    private void cargar(String u, boolean mapa) { if (u.equals(enWeb) && web != null) return; enWeb = u; cercaPidio = mapa; abrir(u, mapa); }
 
     // ---------- Donde esta, de ahorita: si no, "lo mas cercano" saldria mal ----------
     private String punto = "";
@@ -260,7 +287,7 @@ public final class Buscador extends Piezas {
                     if ("alexia.invalid".equals(r.getUrl().getHost())) return true;
                     String x = String.valueOf(r.getUrl().getScheme()); return !x.equals("https") && !x.equals("http"); }
                 @Override public void doUpdateVisitedHistory(WebView v, String x, boolean r) { revisar(x); }
-                @Override public void onPageFinished(WebView v, String x) { if (modo == LUGARES) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=424'})()", null); revisar(x); }
+                @Override public void onPageFinished(WebView v, String x) { if (cercaPidio && modo == LUGARES) { cercaPidio = false; cercaLista = true; lugar = null; } if (modo == LUGARES) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=424'})()", null); revisar(x); }
             });
             marco.addView(web, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -350,6 +377,7 @@ public final class Buscador extends Piezas {
         String t = Investigador.trabajando;
         if (u != null && u.id != mostrado && (u.pregunta.equals(esperando) || u.pregunta.equals(que))) { mostrado = u.id; esperando = ""; if (modo == RESPUESTA) { poner(u.pregunta); pintar(u); if (u.agotado) ver(GOOGLE); } else if (modo == GOOGLE) { franja(u.error.isEmpty() ? u.breve : u.agotado ? "" : u.error); pintar(u); } }
         else if (esperando.isEmpty() && !t.isEmpty() && !t.equals(que) && modo == RESPUESTA && Voz.actual != null && Voz.actual.buscando()) { poner(t); esperando = t; pintar(null); enseguida(t); }
+        mirarCercano();
         if (modo == LUGARES && web != null) { revisar(web.getUrl()); if (lugar == null && web.getUrl() != null && web.getUrl().contains("/maps/search/")) web.evaluateJavascript(Lugar.ordenar(punto, Lugar.porCalificacion(que)), null); }
         h.postDelayed(this, 700);
     } };

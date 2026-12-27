@@ -28,6 +28,60 @@ public final class Orbe extends View {
     private Aurora cielo;
     private float cx, cy, cr, u = 1;
 
+    // ---------- El personaje, si hay uno puesto en lugar del circulo ----------
+    private static volatile String traje = "";
+    /** Que baila ahorita: vacio si no hay musica; "laptop" si esta trabajando en algo. */
+    static volatile String baile = "";
+    static String traje() { return traje; }
+    static void ponerTraje(String t) { traje = t == null ? "" : t; }
+    /** Solo para el diseñador: su propio personaje y su propio baile. */
+    String muestra = null, bailaMuestra = "";
+    private Muneco muneco;
+    private String deTraje = "";
+    private Pluma pluma;
+    private Muneco muneco() {
+        String x = muestra != null ? muestra : traje;
+        if (!x.equals(deTraje)) { deTraje = x; muneco = null; if (!x.isEmpty()) try { muneco = new Muneco(new org.json.JSONObject(x)); } catch (Exception e) { /* se queda el circulo */ } }
+        return muneco;
+    }
+    private void personaje(Canvas g, Muneco m, float x, float y, float r) {
+        float t = vivo ? (SystemClock.uptimeMillis() % 86400000L) / 1000f : 5;
+        if (base != r || halo == null) { base = 0; halo = new RadialGradient(0, 0, r * 1.25f, new int[]{0x553CAAFF, 0x22288CFF, 0x001450DC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP); base = r; esfera = null; }
+        g.save();
+        g.translate(x, y);
+        relleno.setColor(0xFF000000); relleno.setShader(halo); relleno.setAlpha(modo == SIN_SENAL ? 90 : 255); g.drawCircle(0, 0, r * 1.25f, relleno); relleno.setShader(null);
+        // Un aro que late cuando escucha, para que se note de lejos.
+        if (modo == OYENDO) for (int k = 0; k < 2; k++) { float z = (t * .8f + k * .5f) % 1; linea.setColor((int) (200 * (1 - z)) << 24 | 0x6EE8FF); linea.setStrokeWidth(r * .025f); g.drawCircle(0, 0, r * (.95f + .28f * z), linea); }
+        if (pluma == null) pluma = new Pluma();
+        pluma.g = g;
+        g.translate(0, r * .04f);
+        m.dibujar(pluma, t, modo, muestra != null ? bailaMuestra : baile, r * 1.02f / 100);
+        g.restore();
+    }
+    /** El Lienzo de Android. */
+    private static final class Pluma extends Lienzo {
+        Canvas g; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); final Path c = new Path(); final RectF o = new RectF();
+        { p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); }
+        private Paint de(float k) { p.setStyle(k > 0 ? Paint.Style.STROKE : Paint.Style.FILL); p.setStrokeWidth(k); return p; }
+        @Override void guarda() { g.save(); }
+        @Override void regresa() { g.restore(); }
+        @Override void mueve(float x, float y) { g.translate(x, y); }
+        @Override void gira(float a) { g.rotate(a); }
+        @Override void escala(float x, float y) { g.scale(Math.abs(x) < .02f ? .02f : x, y); }
+        @Override void color(int a) { p.setShader(null); p.setColor(a); }
+        @Override void tono(float x, float y, float r, int a, int b) { p.setColor(0xFF000000); p.setShader(new RadialGradient(x, y, r, a, b, Shader.TileMode.CLAMP)); }
+        @Override void ovalo(float x, float y, float a, float b, float k) { if (a <= 0 || b <= 0) return; o.set(x - a, y - b, x + a, y + b); g.drawOval(o, de(k)); }
+        @Override void caja(float x, float y, float a, float b, float r, float k) { o.set(x, y, a, b); g.drawRoundRect(o, r, r, de(k)); }
+        @Override void linea(float[] q, float k) { c.rewind(); c.moveTo(q[0], q[1]); for (int i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); g.drawPath(c, de(k)); }
+        @Override void figura(float[] q, boolean su, float k) {
+            c.rewind(); int n = q.length / 2;
+            if (!su) { c.moveTo(q[0], q[1]); for (int i = 1; i < n; i++) c.lineTo(q[i * 2], q[i * 2 + 1]); }
+            else { c.moveTo((q[0] + q[n * 2 - 2]) / 2, (q[1] + q[n * 2 - 1]) / 2); for (int i = 0; i < n; i++) { int j = (i + 1) % n; c.quadTo(q[i * 2], q[i * 2 + 1], (q[i * 2] + q[j * 2]) / 2, (q[i * 2 + 1] + q[j * 2 + 1]) / 2); } }
+            c.close(); g.drawPath(c, de(k));
+        }
+        @Override void arco(float x, float y, float a, float b, float d, float cu, float k) { if (a <= 0 || b <= 0) return; o.set(x - a, y - b, x + a, y + b); g.drawArc(o, d, cu, false, de(k)); }
+    }
+
     /** Donde va el circulo dentro de la pantalla completa. */
     void lugar(float x, float y, float r, float unidad) { cx = x; cy = y; cr = r; u = unidad; cielo = new Aurora(); }
     boolean toca(float x, float y) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) < cr * cr * 1.4f; }
@@ -49,9 +103,12 @@ public final class Orbe extends View {
             antes = t;
             amp += (A[modo] - amp) * s; vel += (V[modo] - vel) * s; bri += (L[modo] - bri) * s;
             fase += d * vel;
-            postInvalidateDelayed(paso);
+            postInvalidateDelayed(muneco == null ? paso : paso > 60 ? 60 : android.os.Build.VERSION.SDK_INT < 30 ? Math.max(paso, 42) : paso);
             if (cielo != null) cielo.dibujar(g, getWidth(), getHeight(), u, (t % 100000000L) / 1000f);
         }
+        Muneco mu = muneco();
+        if (mu != null) { if (cr > 0) personaje(g, mu, cx, cy, cr * 1.12f); else personaje(g, mu, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .43f); return; }
+        if (esfera == null) base = 0;
         if (cr > 0) dibujar(g, cx, cy, cr, fase, amp, bri);
         else dibujar(g, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .4f, fase, amp, bri);
     }

@@ -1,0 +1,8 @@
+package com.axel.alexia;
+public class PruebaCercano { static int m=0,n=0; static void v(String q,Object a,Object b){n++; if(!String.valueOf(a).equals(String.valueOf(b))){m++;System.out.println("MAL "+q+": "+a+" en vez de "+b);}}
+ public static void main(String[] z){
+ String[][] t={{"Vamos al BBVA más cercano","bbva"},{"llévame a la farmacia más cercana","farmacia"},{"vamos a una gasolinera cerca","gasolinera"},{"vamos al BBVA","bbva"},{"llévame al oxxo","oxxo"},{"traza la ruta a la gasolinera más cercana en Waze","gasolinera"},{"vamos a un taller mecánico que esté cerca","taller mecanico"},{"vámonos al lugar de tacos más cercano","tacos"},{"llévame al más cercano BBVA","bbva"},{"quiero ir al Walmart más cerca de aquí","walmart"},
+ {"vamos al Zócalo",""},{"llévame a Insurgentes Sur 1602",""},{"vamos a trabajar",""},{"busca tacos cerca",""},{"llévame a casa",""},{"vamos a platicar",""},{"llévame al hospital Ángeles del Pedregal",""},{"vamos a la gasolinera de Viaducto",""}};
+ for(String[] x:t)v(x[0],Cercano.de(x[0]),x[1]);
+ String l="[[\"Banorte\",19.4001,-99.1001],[\"BBVA Insurgentes\",19.405,-99.1],[\"BBVA Centro\",19.43,-99.13],[\"BBVA Monterrey\",25.6,-100.3]]"; Lugar a=Cercano.elegir(l,"bbva","19.40,-99.10"); v("elige",a.nombre,"BBVA Insurgentes"); v("dist",Cercano.distancia(a.km),"600 metros"); v("generico",Cercano.elegir("[[\"Pemex\",19.401,-99.1],[\"Shell\",19.42,-99.1]]","gasolinera","19.40,-99.10").nombre,"Pemex"); v("nada",Cercano.elegir("[]","bbva","19.4,-99.1"),null); v("sin punto",Cercano.elegir(l,"bbva",""),null); v("km",Cercano.distancia(2.04),"2 kilómetros");
+ System.out.println((n-m)+" de "+n+" bien"); System.exit(m);} }

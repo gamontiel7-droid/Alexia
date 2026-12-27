@@ -1236,6 +1236,10 @@ public final class Voz extends Service implements Control.Dueno {
         if (deCategorias(texto)) return;
         if (deApoyo(texto)) return;
         if (deBuzon(texto)) return;
+        // Con el diseñador a la vista, lo que diga es para el personaje.
+        if (!ajena && Disenar.actual != null && (o.tipo.equals(Comandos.CHARLA) || o.tipo.equals(Comandos.PONER) || o.tipo.equals(Comandos.BUSCAR) || o.tipo.equals(Comandos.ABRIR) || Traje.orden(texto) != null)) { Disenar.actual.oir(texto, true); return; }
+        if (deTraje(texto)) return;
+        if (deCercano(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -1264,6 +1268,7 @@ public final class Voz extends Service implements Control.Dueno {
             momento = "";
             if (!ajena && conGemini() && Trato.idea(v)) { platicar(texto); return; } // no es un titulo: que lo entienda Gemini
             gustos.anotar(v, 1);
+            pedidoMusica = v; ritmoDe = "";
             if (dj && v.length() > 0) djTema = v;
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             decir(Trato.pongo(v), poner(v, texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*")), false);
@@ -1625,6 +1630,61 @@ public final class Voz extends Service implements Control.Dueno {
         try { procesar(s); } finally { ajena = false; }
         if (!porHacer.isEmpty()) esperarTurno(haciendo, 0);
         return true;
+    }
+
+    // ---------- El personaje: que baila y sus ordenes ----------
+    static boolean conRed(Context c) { android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(CONNECTIVITY_SERVICE); android.net.NetworkInfo i = m == null ? null : m.getActiveNetworkInfo(); return i != null && i.isConnected(); }
+    private String baileDemo = "", pedidoMusica = "", ritmoDe = "", ritmoEs = "";
+    private long baileHasta = 0;
+    /** Lo que hace el personaje mientras no le hablan: trabaja en su laptop, baila segun la musica, o nada. */
+    String baile() {
+        if (hondos > 0 || buscando) return "laptop";
+        if (SystemClock.elapsedRealtime() < baileHasta) return baileDemo;
+        if (!sonando()) return "";
+        String k = pista + "|" + artista + "|" + (pista.isEmpty() ? pedidoMusica : "");
+        if (!k.equals(ritmoDe)) { ritmoDe = k; ritmoEs = ritmoDe(pista, artista); }
+        return ritmoEs.isEmpty() ? "pop" : ritmoEs;
+    }
+    private String ritmoDe(final String p, final String a) {
+        String r = Ritmo.de(a, p, "");
+        final String c = "ritmo_" + Comandos.limpiar(a);
+        if (r.isEmpty() && !a.isEmpty()) r = Datos.p(this).getString(c, "");
+        if (r.isEmpty() && !a.isEmpty() && conGemini() && internet()) {
+            // No lo conoce: se le pregunta una sola vez y se queda guardado.
+            final String llave = Datos.p(this).getString("gemini", ""), k = ritmoDe;
+            red.execute(new Runnable() { @Override public void run() {
+                final String x = Comandos.limpiar(Gemini.suelto(llave, "¿De qué género es la música de \"" + a.replace('"', ' ') + "\", canción \"" + p.replace('"', ' ') + "\"? Contesta solo una palabra de esta lista: " + Ritmo.TODOS.replace('|', ',') + ".", "", null, false, 8000)[0]);
+                if (x.matches(Ritmo.TODOS)) h.post(new Runnable() { @Override public void run() { Datos.p(Voz.this).edit().putString(c, x).apply(); if (k.equals(ritmoDe)) ritmoEs = x; } });
+            } });
+        }
+        return r.isEmpty() ? Ritmo.genero(pedidoMusica) : r;
+    }
+    private boolean deTraje(String texto) {
+        String[] o = Traje.orden(texto);
+        if (o == null) return false;
+        if (o[0].equals("disenar")) decir("Vamos a diseñarlo. Dime cómo lo imaginas.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Disenar.class), "el diseñador"); } }, false);
+        else if (o[0].equals("circulo")) { Disenar.usar(this, ""); decir("Listo, regresó el círculo.", null, false); }
+        else if (o[0].equals("baila")) {
+            if (Orbe.traje().isEmpty()) Disenar.usar(this, Disenar.ultimo(this));
+            baileDemo = o[1];
+            decir(Trato.una("¡Con gusto!", "Mira nada más.", "Ahí voy."), new Runnable() { @Override public void run() { baileHasta = SystemClock.elapsedRealtime() + 20000; } }, false);
+        } else { String x = o[1].isEmpty() ? Disenar.ultimo(this) : Traje.deCajon(o[1]); Disenar.usar(this, x); decir("Hola, soy " + Traje.nombreDe(x) + ".", null, false); }
+        return true;
+    }
+
+    // ---------- "Vamos al BBVA mas cercano" ----------
+    private boolean deCercano(String texto) {
+        final String q = Cercano.de(texto);
+        if (q.isEmpty()) return false;
+        if (!internet()) { decir("Sin internet no puedo ver cuál está más cerca. Lo busco en el mapa.", new Runnable() { @Override public void run() { irA(Mapas.enlace(prefiereGoogle(), q, null)); } }, false); return true; }
+        decir("Busco " + q + ", lo más cercano.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("cercano", q), "el buscador"); } }, false);
+        return true;
+    }
+    /** El buscador ya vio cual es: se dice y se abre la ruta sola. l null: no se pudo comparar. */
+    void vamosA(final String q, final Lugar l) {
+        final String[] a = l == null ? null : l.punto.split(",");
+        final String u = l == null ? Mapas.enlace(prefiereGoogle(), q, null) : Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])});
+        decir(l == null ? "No pude comparar las distancias. Te lo busco en el mapa." : "El más cercano es " + l.nombre + (l.km > 0 ? ", a " + Cercano.distancia(l.km) : "") + ". Abro la ruta.", new Runnable() { @Override public void run() { irA(u); } }, false);
     }
 
     // ---------- Lo que le pidio recordar de el ----------
@@ -3128,7 +3188,7 @@ public final class Voz extends Service implements Control.Dueno {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
                     .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
-                    .put("liga", ligaBuzon()).put("pide", pideDireccion() == null || !porPermitir.peek().suelta ? "" : porPermitir.peek().lugar())
+                    .put("traje", Orbe.traje()).put("baile", baile()).put("liga", ligaBuzon()).put("pide", pideDireccion() == null || !porPermitir.peek().suelta ? "" : porPermitir.peek().lugar())
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
     }

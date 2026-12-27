@@ -1,0 +1,373 @@
+package com.axel.alexia.estereo;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** El personaje que puede ir en lugar del circulo: escucha y toma nota, trabaja en su laptop, habla, canta y baila segun la musica. Mide 200 de alto, con el centro en 0,0. */
+final class Muneco {
+    static final int ESPERA = 0, OYENDO = 1, PENSANDO = 2, HABLANDO = 3, DORMIDO = 4;
+    // Postura: posicion, inclinacion, cabeza, brazos (0 abajo, 90 a un lado, 180 arriba), pies, estirado, boca, ojos, vuelta
+    private static final int X = 0, Y = 1, G = 2, CG = 3, CY = 4, AI = 5, BI = 6, AD = 7, BD = 8, PIX = 9, PIY = 10, PDX = 11, PDY = 12, SX = 13, SY = 14, BOCA = 15, OJO = 16, VU = 17, MX = 18, MY = 19, N = 20;
+    private final float[] p = new float[N], q = new float[N];
+    final String forma, ojos, lentes, boca, cabeza, cuello, mano, espalda;
+    private final int c1, c2, c3;
+    private final JSONArray extras;
+    private final boolean entero, gomi;
+    private float antes = -1, latido = 0, fase = 0;
+    private Lienzo g;
+    private float t;
+    private int modo;
+    private String baile = "";
+    private float w, hombroY, caderaY, caraY, caraR, manoIX, manoIY, manoDX, manoDY;
+
+    Muneco(JSONObject j) {
+        forma = j.optString("forma", "gomi"); ojos = j.optString("ojos"); lentes = j.optString("lentes"); boca = j.optString("boca"); cabeza = j.optString("cabeza"); cuello = j.optString("cuello"); mano = j.optString("mano"); espalda = j.optString("espalda");
+        c1 = tinta(j.optString("c1"), 0xFFFF4FA3); c2 = tinta(j.optString("c2"), 0xFF38E1D6); c3 = tinta(j.optString("c3"), 0xFFFFE45C);
+        extras = j.optJSONArray("extras");
+        gomi = forma.equals("gomi");
+        entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho");
+        w = gomi ? 50 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : entero ? 48 : 30;
+        hombroY = entero ? 12 : 14; caderaY = entero ? 56 : 58;
+        caraY = entero ? -8 : -48; caraR = entero ? 40 : 46;
+        quieto(p, 0);
+    }
+    static int tinta(String s, int si) { try { return s.matches("#[0-9A-Fa-f]{6}") ? 0xFF000000 | Integer.parseInt(s.substring(1), 16) : si; } catch (RuntimeException e) { return si; } }
+
+    /** Pasos por minuto de cada baile. */
+    static float ritmo(String b) { return b.equals("balada") ? 66 : b.equals("salsa") ? 184 : b.equals("cumbia") ? 98 : b.equals("reggaeton") ? 94 : b.equals("rock") ? 132 : b.equals("electronica") ? 126 : b.equals("banda") ? 124 : b.equals("hiphop") ? 92 : b.equals("bachata") ? 126 : b.equals("jazz") ? 104 : 116; }
+
+    /** t en segundos. */
+    void dibujar(Lienzo l, float ahora, int m, String b, float parte) {
+        g = l; t = ahora; modo = m; baile = b == null ? "" : b;
+        float d = antes < 0 ? 1 : Math.max(0, Math.min(.1f, ahora - antes));
+        antes = ahora;
+        boolean laptop = m == PENSANDO || m == ESPERA && baile.equals("laptop"), baila = m == ESPERA && !baile.isEmpty() && !laptop;
+        latido += d * ritmo(baile) / 60f;
+        quieto(q, t);
+        if (m == DORMIDO) dormir(); else if (m == OYENDO) nota(); else if (laptop) teclear(); else if (m == HABLANDO) hablar(); else if (baila) bailar(); else gracias();
+        float s = d >= 1 ? 1 : Math.min(1, d * (baila ? 16 : 9));
+        for (int i = 0; i < N; i++) p[i] += (q[i] - p[i]) * s;
+        g.guarda();
+        g.escala(parte, parte);
+        sombra();
+        g.mueve(p[X], p[Y]);
+        g.guarda();
+        g.mueve(0, 70); g.gira(p[G]); g.escala(p[SX] * p[VU], p[SY]); g.mueve(0, -70);
+        atras();
+        piernas();
+        if (entero) { g.guarda(); cuerpoEntero(); g.regresa(); } else { torso(); g.guarda(); g.mueve(0, p[CY] - 6); g.gira(p[CG]); g.mueve(0, 6); testa(); cara(); sombrero(); extras("cabeza"); g.regresa(); }
+        if (entero) { g.guarda(); g.mueve(0, p[CY]); cara(); sombrero(); extras("cabeza"); g.regresa(); }
+        extras("cuerpo");
+        pescuezo();
+        if (laptop) compu(); else if (m == OYENDO) libreta();
+        brazo(-1); brazo(1);
+        if (m != OYENDO && !laptop) enMano();
+        g.regresa();
+        if (baila) notas(); else if (m == DORMIDO) zetas(); else if (laptop) ideas();
+        g.regresa();
+    }
+
+    // ---------- Posturas ----------
+    private void quieto(float[] z, float t) {
+        java.util.Arrays.fill(z, 0);
+        float a = sen(t * 2);
+        z[Y] = a * 1.5f; z[SX] = 1 - a * .012f; z[SY] = 1 + a * .018f; z[VU] = 1; z[OJO] = t % 3.7f < .13f || t % 11 > 10.86f ? .05f : 1;
+        z[AI] = 24 + 3 * a; z[BI] = 12; z[AD] = 24 + 3 * a; z[BD] = 12; z[CG] = 2 * sen(t * .9f);
+        z[MX] = sen(t * .7f) * .5f; z[MY] = sen(t * .45f) * .3f;
+    }
+    private void dormir() { q[OJO] = 0; q[CG] = 10 + 2 * sen(t); q[CY] = 3; q[AI] = q[AD] = 14; q[SY] = .96f + .03f * sen(t * 1.4f); }
+    /** Escucha: voltea a verte, asiente y va apuntando. */
+    private void nota() {
+        q[CG] = 7 * sen(t * 1.3f); q[CY] = 2 * Math.abs(sen(t * 3)); q[G] = 3; q[MY] = t % 2.6f < 1.1f ? .8f : -.2f; q[MX] = t % 2.6f < 1.1f ? .4f : 0;
+        q[AI] = 28; q[BI] = -62; q[AD] = 42 + 5 * sen(t * 13); q[BD] = -72 + 7 * sen(t * 17);
+        q[OJO] = t % 2.9f < .12f ? .05f : 1.1f;
+    }
+    /** Trabaja en la laptop: teclea rapido, se acerca a la pantalla y a ratos voltea a verte. */
+    private void teclear() {
+        boolean mira = t % 6 > 4.9f;
+        q[Y] = 2; q[G] = 0; q[CG] = mira ? 9 : 3 * sen(t * 1.1f); q[CY] = mira ? -2 : 3 + sen(t * 5); q[MY] = mira ? -.3f : .9f; q[MX] = mira ? 0 : .6f * sen(t * 2.2f);
+        q[AI] = 34 + 6 * sen(t * 19); q[BI] = -58 + 8 * sen(t * 23); q[AD] = 34 + 6 * sen(t * 21 + 1); q[BD] = -58 + 8 * sen(t * 25 + 2);
+        if (mira) { q[AD] = 60; q[BD] = 150 + 12 * sen(t * 9); q[BOCA] = .25f; }
+    }
+    private void hablar() {
+        q[BOCA] = .25f + .75f * Math.abs(sen(t * 9) * sen(t * 5.3f + 1)); q[CG] = 5 * sen(t * 2.1f); q[Y] = -2 * Math.abs(sen(t * 4));
+        float a = sen(t * 1.7f); q[AI] = 40 + 20 * a; q[BI] = 95 + 30 * sen(t * 2.9f); q[AD] = 40 - 20 * a; q[BD] = 95 + 30 * sen(t * 2.3f + 2);
+    }
+    /** Cuando no hay nada que hacer, cada rato hace una gracia distinta. */
+    private void gracias() {
+        float c = t % 9; int k = (int) (t / 9) * 7 % 6;
+        if (c > 3.2f) return;
+        float a = c / 3.2f, e = sen(a * 3.1416f);
+        if (k == 0) { q[AD] = 90; q[BD] = 160 + 25 * sen(t * 11); q[BOCA] = .5f; q[CG] = 8; } // saluda
+        else if (k == 1) { q[Y] = -26 * Math.abs(sen(a * 9.42f)); q[SY] = 1 + .12f * sen(a * 18.8f); q[SX] = 1 - .1f * sen(a * 18.8f); q[AI] = q[AD] = 120; q[BI] = q[BD] = 160; q[BOCA] = .8f; } // brinca
+        else if (k == 2) { q[VU] = cos(a * 12.566f); q[AI] = q[AD] = 90; q[BI] = q[BD] = 95; q[BOCA] = .6f; } // da vueltas
+        else if (k == 3) { q[AI] = q[AD] = 150 * e; q[BI] = q[BD] = 175 * e; q[SY] = 1 + .12f * e; q[SX] = 1 - .06f * e; q[BOCA] = e; q[OJO] = 1 - e * .95f; } // bosteza y se estira
+        else if (k == 4) { boolean ya = a > .62f; q[CY] = ya ? 9 * (1 - a) * 2.6f : -9 * a; q[OJO] = a > .35f && a < .75f ? .05f : 1; q[BOCA] = ya && a < .74f ? 1 : a < .6f ? a : 0; q[X] = ya ? 9 * sen(t * 40) * (1 - a) : 0; q[SX] = ya ? 1.08f - (a - .62f) * .2f : 1; } // estornuda
+        else { q[CG] = 16 * sen(a * 6.28f); q[MX] = sen(a * 6.28f); q[G] = 4 * sen(a * 6.28f); } // curiosea
+    }
+    private void bailar() {
+        float b = latido, s = sen(b * 3.1416f), s2 = sen(b * 6.2832f), r = Math.abs(s), c = cos(b * 3.1416f);
+        int v = (int) (b / 8) % 4;
+        boolean canta = (int) (b / 8) % 2 == 0;
+        q[OJO] = 1; q[MX] = s * .5f; q[MY] = 0;
+        if (baile.equals("balada")) { // canta con sentimiento
+            q[X] = 9 * sen(b * 1.57f); q[G] = 6 * sen(b * 1.57f); q[CG] = 9 * sen(b * 1.57f + .6f); q[OJO] = b % 8 < 6 ? .04f : 1; q[BOCA] = canta ? .35f + .6f * Math.abs(sen(b * 2.1f)) : .15f;
+            q[AI] = v % 2 == 0 ? 62 + 14 * s : 26; q[BI] = v % 2 == 0 ? 105 + 14 * s : -70; q[AD] = 36; q[BD] = mano.equals("microfono") ? 196 : -66;
+        } else if (baile.equals("salsa")) {
+            float k = b % 4; q[X] = 13 * (k < 2 ? sen(k * 1.57f) : -sen((k - 2) * 1.57f)); q[Y] = -3 * r; q[G] = 7 * s; q[CG] = -7 * s;
+            q[PIX] = k < 1 ? -9 : 0; q[PIY] = k < 1 ? -9 * r : 0; q[PDX] = k > 2 && k < 3 ? 9 : 0; q[PDY] = k > 2 && k < 3 ? -9 * r : 0;
+            q[AI] = 52 + 16 * s; q[BI] = 125 + 22 * c; q[AD] = 52 - 16 * s; q[BD] = 125 - 22 * c; q[BOCA] = .35f; if (b % 16 > 12) q[VU] = cos((b % 16 - 12) * 3.1416f);
+        } else if (baile.equals("cumbia")) { // un pie atras y la mano dando vuelta al sombrero
+            q[X] = 16 * sen(b * .785f); q[Y] = -4 * r; q[G] = 5 * s; q[CG] = 6 * s; q[PIX] = s > 0 ? -12 * s : 0; q[PIY] = s > 0 ? -5 * s : 0; q[PDX] = s < 0 ? -12 * s : 0; q[PDY] = s < 0 ? 5 * s : 0;
+            boolean der = v % 2 == 0; float up = 150 + 14 * s2; q[der ? AD : AI] = up; q[der ? BD : BI] = up + 22 * c; q[der ? AI : AD] = 48; q[der ? BI : BD] = -52; q[BOCA] = .4f + .2f * s; if (b % 32 > 28) q[VU] = cos((b % 32 - 28) * 3.1416f / 2 * 2);
+        } else if (baile.equals("reggaeton")) { // abajo, abajo
+            float k = b % 1, golpe = k < .2f || k > .7f && k < .85f ? 1 : 0; q[SY] = .88f + .05f * (1 - golpe); q[SX] = 1.05f; q[Y] = 5 + 5 * golpe; q[X] = 11 * s; q[G] = -9 * s; q[CG] = 12 * s; q[PIX] = -8; q[PDX] = 8;
+            q[AI] = v % 2 == 0 ? 70 + 35 * s : 130; q[BI] = v % 2 == 0 ? 20 + 60 * r : 175 + 15 * s2; q[AD] = v % 2 == 0 ? 70 - 35 * s : 34; q[BD] = v % 2 == 0 ? 20 + 60 * r : -40; q[BOCA] = canta ? .3f + .5f * r : .2f;
+        } else if (baile.equals("rock")) {
+            q[Y] = -5 * r; q[CG] = 6 * s; q[CY] = 9 * s2; q[G] = 5 * s; q[OJO] = r > .3f ? .05f : 1; q[BOCA] = canta ? .9f : .4f; q[PIX] = -9; q[PDX] = 9; q[PDY] = v == 1 ? -8 * r : 0;
+            q[AI] = 82; q[BI] = 62 + 9 * s; q[AD] = 34 + 9 * s2; q[BD] = -62 + 22 * sen(b * 12.566f); if (v == 3) { q[AI] = 150; q[BI] = 178; }
+        } else if (baile.equals("electronica")) {
+            q[Y] = -20 * r; q[SY] = .94f + .1f * r; q[SX] = 1.05f - .07f * r; q[CG] = 5 * s; q[AI] = 125 + 28 * s2; q[BI] = 170 + 14 * s2; q[AD] = v % 2 == 0 ? 125 + 28 * s2 : 60; q[BD] = v % 2 == 0 ? 170 + 14 * s2 : 80 + 55 * s2; q[BOCA] = .55f;
+        } else if (baile.equals("banda")) { // brinquito, pataditas y manos al cinto
+            q[Y] = -12 * r; q[X] = 14 * sen(b * .785f); q[G] = 6 * s; q[CG] = -5 * s; q[PIX] = s > 0 ? -14 * s : 0; q[PIY] = s > 0 ? -12 * s : 0; q[PDX] = s < 0 ? -14 * s : 0; q[PDY] = s < 0 ? 12 * s : 0;
+            q[AI] = 58; q[BI] = -64; q[AD] = v % 2 == 0 ? 58 : 150; q[BD] = v % 2 == 0 ? -64 : 176 + 10 * s2; q[BOCA] = canta ? .3f + .6f * r : .3f;
+        } else if (baile.equals("hiphop")) {
+            q[Y] = 4 + 5 * r; q[SY] = .95f; q[G] = 10 * sen(b * 1.57f); q[CG] = -13 * sen(b * 1.57f); q[X] = 8 * sen(b * 1.57f); q[AI] = 48 + 28 * s; q[BI] = 100 + 40 * s; q[AD] = 48 - 28 * s; q[BD] = 100 - 40 * s; q[BOCA] = canta ? .25f + .6f * Math.abs(sen(b * 9.4f)) : .15f; q[PIX] = -6; q[PDX] = 6;
+        } else if (baile.equals("bachata")) { // tres pasos y cadera
+            float k = b % 8, z = k < 4 ? k / 3 : 1 - (k - 4) / 3; z = Math.max(0, Math.min(1, z)); boolean cad = k > 3 && k < 4 || k > 7; q[X] = -16 + 32 * z; q[G] = cad ? (k < 4 ? -13 : 13) : 5 * s; q[CG] = cad ? (k < 4 ? 9 : -9) : 0; q[PDY] = cad && k < 4 ? -6 : 0; q[PIY] = cad && k > 4 ? -6 : 0;
+            q[AI] = 48; q[BI] = 118 + 10 * s; q[AD] = 34; q[BD] = -58; q[OJO] = b % 16 < 9 ? .05f : 1; q[BOCA] = canta ? .3f + .4f * r : .12f;
+        } else if (baile.equals("jazz")) {
+            q[X] = 8 * sen(b * 1.57f); q[G] = 5 * sen(b * 1.57f); q[CG] = 8 * s; q[AI] = 46; q[BI] = 118 + 26 * r; q[AD] = 46; q[BD] = 118 + 26 * (1 - r); q[OJO] = v == 1 ? .05f : 1; q[BOCA] = canta ? .3f + .4f * r : .1f; q[PDY] = -4 * r;
+        } else { // pop
+            q[X] = 14 * s; q[Y] = -9 * r; q[G] = 6 * s; q[CG] = 8 * s; q[PIY] = s > .2f ? -7 * s : 0; q[PDY] = s < -.2f ? 7 * s : 0;
+            q[AI] = v == 2 ? 140 : 62 + 26 * s; q[BI] = v == 2 ? 165 + 22 * s2 : 118 + 38 * s; q[AD] = mano.equals("microfono") && canta ? 38 : v == 2 ? 140 : 62 - 26 * s; q[BD] = mano.equals("microfono") && canta ? 192 : v == 2 ? 165 - 22 * s2 : 118 - 38 * s; q[BOCA] = canta ? .25f + .7f * Math.abs(sen(b * 4.7f)) : .4f; q[OJO] = b % 16 > 13 ? .05f : 1;
+        }
+    }
+
+    // ---------- Dibujo ----------
+    private void sombra() { float k = 1 + Math.min(0, p[Y]) / 60; g.color(0x55000000); g.ovalo(p[X] * .9f, 103, 48 * k, 7 * k, 0); }
+    private static int mezcla(int a, int b, float k) { int r = 0; for (int i = 0; i < 32; i += 8) r |= Math.round((a >>> i & 255) * (1 - k) + (b >>> i & 255) * k) << i; return r; }
+    private static int alfa(int c, float k) { return Math.round((c >>> 24) * k) << 24 | c & 0xFFFFFF; }
+    private static int oscuro(int c) { return mezcla(c, 0xFF101428, .38f); }
+    private static int claro(int c) { return mezcla(c, 0xFFFFFFFF, .45f); }
+    /** Gomi cambia de color poco a poco. */
+    private int piel() { if (!gomi) return c1; float k = t / 6 % 3; int a = k < 1 ? c1 : k < 2 ? c2 : c3, b = k < 1 ? c2 : k < 2 ? c3 : c1; float z = k % 1; return vuelta(a, b, z * z * (3 - 2 * z)); }
+    /** Pasa de un color a otro por el arcoiris, sin ponerse gris. */
+    private static int vuelta(int a, int b, float k) {
+        float[] x = hsv(a), y = hsv(b); float d = y[0] - x[0]; if (d > 180) d -= 360; if (d < -180) d += 360;
+        float h = (x[0] + d * k + 360) % 360, s = x[1] + (y[1] - x[1]) * k, v = x[2] + (y[2] - x[2]) * k;
+        int r = 0; for (int i = 0; i < 3; i++) { float z = (5 - 2 * i + h / 60) % 6; r = r << 8 | Math.round(255 * (v - v * s * Math.max(0, Math.min(Math.min(z, 4 - z), 1)))); }
+        return 0xFF000000 | r;
+    }
+    private static float[] hsv(int c) { float r = (c >> 16 & 255) / 255f, g = (c >> 8 & 255) / 255f, b = (c & 255) / 255f, m = Math.max(r, Math.max(g, b)), d = m - Math.min(r, Math.min(g, b)); float h = d == 0 ? 0 : m == r ? 60 * ((g - b) / d) : m == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return new float[]{(h + 360) % 360, m == 0 ? 0 : d / m, m}; }
+
+    private void piernas() {
+        int c = gomi ? piel() : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : c1;
+        for (int k = -1; k <= 1; k += 2) {
+            float x = k * (entero ? 19 : 14), px = x + p[k < 0 ? PIX : PDX], py = 94 + p[k < 0 ? PIY : PDY] - p[Y];
+            g.color(gomi ? mezcla(c, 0xFF101428, .2f) : c);
+            float rx = (x + px) / 2 + k * Math.max(0, 8 - (py - caderaY) * .12f);
+            g.linea(new float[]{x, caderaY, rx, (caderaY + py) / 2, px, py}, gomi ? 13 : 9);
+            g.color(gomi ? c3 : c2); g.ovalo(px + k * 5, py + 2, 14, 8, 0);
+            g.color(0x33FFFFFF); g.ovalo(px + k * 3, py - 1, 7, 3, 0);
+        }
+    }
+    private void brazo(int k) {
+        float a = rad(p[k < 0 ? AI : AD]), b = rad(p[k < 0 ? BI : BD]), x = k * (w - (gomi ? 4 : 2)), y = hombroY, l1 = 26, l2 = 26;
+        if (gomi) { l1 += 3 * sen(t * 3 + k); l2 += 4 * sen(t * 2.3f + k); }
+        float ex = x + k * l1 * sen(a), ey = y + l1 * cos(a), mx = ex + k * l2 * sen(b), my = ey + l2 * cos(b);
+        int c = gomi ? mezcla(piel(), 0xFF101428, .12f) : forma.equals("robot") ? 0xFF9AA8C4 : entero ? 0xFF2B3350 : mezcla(c1, 0xFF101428, .14f);
+        g.color(c); g.linea(new float[]{x, y, ex, ey, mx, my}, gomi ? 13 : 9);
+        g.color(gomi ? claro(piel()) : entero || forma.equals("robot") ? 0xFFF4F7FF : claro(c1)); g.ovalo(mx, my, 9, 9, 0);
+        if (k < 0) { manoIX = mx; manoIY = my; } else { manoDX = mx; manoDY = my; }
+    }
+    private void atras() {
+        if (espalda.equals("capa")) { float o = 6 * sen(t * 3) + p[X] * -.6f; g.color(c3); g.figura(new float[]{-w * .7f, hombroY - 12, w * .7f, hombroY - 12, w + 14 + o, 82, 0 + o, 90, -w - 14 + o, 82}, true, 0); }
+        else if (espalda.equals("alas")) { float a = 10 * sen(t * 6); g.color(alfa(c3, .85f)); for (int k = -1; k <= 1; k += 2) g.figura(new float[]{k * (w - 8), hombroY + 4, k * (w + 26), hombroY - 34 - a, k * (w + 40), hombroY - 8 - a, k * (w + 22), hombroY + 22}, true, 0); }
+        else if (espalda.equals("mochila")) { g.color(c3); g.caja(-w - 10, hombroY - 8, w + 10, hombroY + 42, 12, 0); }
+        if (entero) return;
+        g.color(c1);
+        float m = sen(t * (baile.isEmpty() ? 3 : 8));
+        if (forma.equals("gato")) g.linea(new float[]{20, 58, 42, 54, 52 + 5 * m, 32, 46 + 9 * m, 14}, 9);
+        else if (forma.equals("perro")) g.linea(new float[]{20, 54, 36, 42, 42 + 8 * m, 28}, 10);
+        else if (forma.equals("conejo")) { g.color(claro(c1)); g.ovalo(32, 52, 10, 10, 0); }
+        else if (forma.equals("ajolote")) { g.color(claro(c1)); g.figura(new float[]{18, 50, 44, 44 + 5 * m, 58, 26 + 8 * m, 50, 56 + 5 * m, 24, 66}, true, 0); }
+    }
+    private void torso() {
+        g.tono(-10, 18, 62, claro(c1), c1);
+        if (forma.equals("robot")) { g.color(c1); g.caja(-30, 4, 30, 62, 12, 0); g.color(oscuro(c1)); g.caja(-19, 14, 19, 44, 7, 0); for (int i = 0; i < 3; i++) { g.color(sen(t * 4 + i * 2) > 0 ? i == 0 ? 0xFF5CFFA0 : i == 1 ? c3 : c2 : 0xFF46506E); g.ovalo(-11 + i * 11, 24, 3.6f, 3.6f, 0); } g.color(c2); g.caja(-13, 33, -13 + 26 * (.55f + .45f * sen(t * 3)), 37, 2, 0); g.color(0xFF9AA8C4); g.caja(-8, -8, 8, 8, 3, 0); }
+        else { g.ovalo(0, 34, 31, 34, 0); g.color(alfa(claro(c1), .75f)); g.ovalo(0, 38, 19, 24, 0); }
+    }
+    private void testa() {
+        float y = caraY;
+        if (forma.equals("robot")) {
+            g.color(0xFF9AA8C4); g.linea(new float[]{0, y - 38, 0, y - 54}, 4); g.color(sen(t * 5) > 0 ? c3 : c2); g.ovalo(0, y - 57, 6, 6, 0);
+            g.color(c2); g.caja(-54, y - 12, -44, y + 12, 4, 0); g.caja(44, y - 12, 54, y + 12, 4, 0);
+            g.tono(-16, y - 18, 80, claro(c1), c1); g.caja(-46, y - 36, 46, y + 34, 18, 0); g.color(0xFF172038); g.caja(-37, y - 25, 37, y + 24, 13, 0);
+            return;
+        }
+        if (forma.equals("gato") || forma.equals("oso") || forma.equals("perro") || forma.equals("conejo") || forma.equals("buho")) for (int k = -1; k <= 1; k += 2) {
+            float o = 3 * sen(t * 2.3f + k);
+            g.color(c1);
+            if (forma.equals("gato")) { g.figura(new float[]{k * 44, y - 8, k * 42 + o, y - 58, k * 12, y - 36}, false, 0); g.color(c2); g.figura(new float[]{k * 37, y - 22, k * 37 + o, y - 46, k * 22, y - 34}, false, 0); }
+            else if (forma.equals("oso")) { g.ovalo(k * 34, y - 34, 16, 16, 0); g.color(c2); g.ovalo(k * 34, y - 34, 9, 9, 0); }
+            else if (forma.equals("perro")) { g.color(oscuro(c1)); g.figura(new float[]{k * 30, y - 38, k * 58, y - 18, k * 60 + o * 2, y + 22, k * 42 + o, y + 18}, true, 0); }
+            else if (forma.equals("conejo")) { g.figura(new float[]{k * 26, y - 30, k * 30 + o * 2, y - 84, k * 14 + o * 2, y - 88, k * 6, y - 38}, true, 0); g.color(c2); g.figura(new float[]{k * 21, y - 40, k * 25 + o * 2, y - 74, k * 16 + o * 2, y - 76, k * 12, y - 42}, true, 0); }
+            else g.figura(new float[]{k * 42, y - 16, k * 44, y - 52, k * 14, y - 40}, true, 0);
+        }
+        if (forma.equals("ajolote")) for (int k = -1; k <= 1; k += 2) for (int i = 0; i < 3; i++) { float o = 4 * sen(t * 3 + i), ay = y - 20 + i * 17; g.color(c2); g.linea(new float[]{k * 40, ay, k * 62, ay - 12 + i * 9 + o}, 8); g.ovalo(k * 65, ay - 13 + i * 9 + o, 6, 6, 0); }
+        g.tono(-16, y - 18, 84, claro(c1), c1);
+        g.ovalo(0, y, forma.equals("ajolote") ? 52 : 47, 42, 0);
+        if (forma.equals("buho")) { g.color(claro(c1)); g.ovalo(-17, y - 2, 20, 21, 0); g.ovalo(17, y - 2, 20, 21, 0); }
+        else if (!forma.equals("ajolote")) { g.color(alfa(0xFFFFFFFF, .55f)); g.ovalo(0, y + 19, 21, 14, 0); g.color(0xFF3A2438); g.ovalo(0, y + 9, 5.5f, 4, 0); }
+        if (forma.equals("gato")) { g.color(0x99FFFFFF); for (int k = -1; k <= 1; k += 2) for (int i = 0; i < 2; i++) g.linea(new float[]{k * 26, y + 12 + i * 7, k * 54, y + 8 + i * 11}, 1.6f); }
+    }
+
+    // La gelatina: su orilla se mueve sola y a ratos se vuelve otra figura.
+    private float orilla(double a, int cual) {
+        float s = sen(a), c = cos(a);
+        if (cual == 1) { float k = (float) Math.abs(((a * 5 / 6.2831853 + 1.25) % 1) - .5) * 2; return 38 + 30 * k; } // estrella
+        if (cual == 2) { double de = Math.atan2(c, -s), ab = Math.atan2(c, s); return (float) (50 - 18 * Math.exp(-de * de / .05) + 12 * Math.exp(-Math.pow(Math.abs(de) - .72, 2) / .16) + 17 * Math.exp(-ab * ab / .07) - 9 * Math.exp(-Math.pow(Math.abs(ab) - .85, 2) / .16)); } // corazon
+        if (cual == 3) return Math.min(62, 46 / Math.max(.72f, Math.max(Math.abs(s), Math.abs(c)))); // cuadro
+        if (cual == 4) return 44 + 14 * Math.max(0, -s) * Math.max(0, -s) * Math.max(0, -s) + 6 * Math.max(0, s); // gota
+        return 50 + (s > 0 ? 5 * s : 0);
+    }
+    private void gelatina() {
+        int c = piel(), n = 60;
+        float z = t % 14, k = modo == ESPERA && baile.isEmpty() ? Math.max(0, Math.min(1, Math.min((z - 9) * 2.4f, (13.4f - z) * 2.4f))) : 0;
+        int cual = 1 + (int) (t / 14) % 4;
+        k = k * k * (3 - 2 * k);
+        float fu = modo == HABLANDO ? 3 : baile.isEmpty() ? 1.6f : 2.6f, golpe = (float) Math.exp(-3 * (latido % 1)) * (baile.isEmpty() || modo != ESPERA ? 0 : 3);
+        float[] q = new float[n * 2];
+        for (int i = 0; i < n; i++) {
+            double a = i * 6.2831853 / n;
+            float r = orilla(a, 0) * (1 - k) + orilla(a, cual) * k + fu * sen(3 * a + t * 4) + fu * .7f * sen(5 * a - t * 5.3f) + golpe * sen(2 * a + 1.57f);
+            q[i * 2] = r * cos(a) * 1.03f; q[i * 2 + 1] = 10 + r * sen(a) * (sen(a) > 0 ? .96f : 1.12f);
+        }
+        // Pelusa alrededor
+        for (int i = 0; i < n; i++) { float a = (float) (i * 6.2831853 / n) + .12f * sen(t * 2.2f + i), l = 7 + 5 * ((i * 37 % 10) / 10f) + (i % 15 == 0 ? 2 : 0); g.color(alfa(i % 3 == 0 ? claro(c) : i % 3 == 1 ? c : mezcla(c, c2, .5f), .92f)); g.linea(new float[]{q[i * 2] * .93f, 10 + (q[i * 2 + 1] - 10) * .93f, q[i * 2] + l * cos(a), q[i * 2 + 1] + l * sen(a)}, 5.2f); }
+        g.tono(-12, -16, 92, alfa(claro(c), .97f), alfa(mezcla(c, 0xFF2A1450, .3f), .95f)); g.figura(q, true, 0);
+        // Burbujas que suben por dentro
+        for (int i = 0; i < 7; i++) { float u = (t * (.13f + .03f * (i % 3)) + i * .37f) % 1, bx = 34 * sen(i * 2.4f) * (1 - .3f * u) + 3 * sen(t * 2 + i); g.color(alfa(0xFFFFFFFF, .34f * (1 - Math.abs(2 * u - 1)))); g.ovalo(bx, 50 - 84 * u, 3 + i % 3 * 1.6f, 3 + i % 3 * 1.6f, 0); }
+        g.color(0x7AFFFFFF); g.arco(0, 8, 39, 44, 203, 42, 5.5f); g.ovalo(-14, -36, 3.4f, 3, 0);
+        // Un copete que rebota
+        float o = 9 * sen(t * 3.1f) - p[X] * .5f; for (int i = -1; i <= 1; i++) { g.color(i == 0 ? c3 : mezcla(c3, c, .35f)); g.linea(new float[]{i * 6, -46, i * 11 + o * .4f, -62 - (i == 0 ? 6 : 0), i * 17 + o, -70 - (i == 0 ? 10 : 0)}, 6.5f); }
+    }
+    private void cuerpoEntero() {
+        int o = oscuro(c1);
+        if (gomi) { gelatina(); return; }
+        if (forma.equals("radio")) {
+            g.color(0xFF9AA8C4); g.arco(0, -34, 42, 26, 180, 180, 6); g.linea(new float[]{40, -36, 62, -78 + 3 * sen(t * 5)}, 3); g.color(c3); g.ovalo(62, -80 + 3 * sen(t * 5), 4, 4, 0);
+            g.tono(-20, -20, 120, claro(c1), c1); g.caja(-66, -42, 66, 60, 16, 0); g.color(o); g.caja(-58, 26, 58, 54, 9, 0);
+            float z = baile.isEmpty() ? 1 : 1 + .14f * (float) Math.exp(-4 * (latido % 1)); for (int k = -1; k <= 1; k += 2) { g.color(c2); g.ovalo(k * 40, 40, 13, 13, 0); g.color(0xFF172038); g.ovalo(k * 40, 40, 9 * z, 9 * z, 0); g.color(c3); g.ovalo(k * 40, 40, 3.5f * z, 3.5f * z, 0); }
+            for (int i = 0; i < 7; i++) { float a = baile.isEmpty() ? 4 : 4 + 14 * Math.abs(sen(latido * 3 + i * 1.7f)); g.color(i % 2 == 0 ? c2 : c3); g.caja(-22 + i * 6.6f, 51 - a, -18 + i * 6.6f, 51, 1.5f, 0); }
+        } else if (forma.equals("casete")) {
+            g.tono(-20, -20, 120, claro(c1), c1); g.caja(-68, -40, 68, 58, 12, 0); g.color(0xFFF7F1E1); g.caja(-58, -31, 58, 32, 8, 0); g.color(c2); g.caja(-58, 20, 58, 25, 0, 0); g.color(c3); g.caja(-58, 25, 58, 30, 0, 0);
+            g.color(o); g.figura(new float[]{-34, 58, -28, 40, 28, 40, 34, 58}, false, 0); for (int k = -1; k <= 1; k += 2) { g.guarda(); g.mueve(k * 12, 49); g.gira(t * (baile.isEmpty() ? 60 : 240)); g.color(0xFFF7F1E1); g.ovalo(0, 0, 6.5f, 6.5f, 0); g.color(o); g.linea(new float[]{-6, 0, 6, 0}, 2); g.linea(new float[]{0, -6, 0, 6}, 2); g.regresa(); }
+        } else if (forma.equals("estrella")) {
+            float[] q = new float[20]; for (int i = 0; i < 10; i++) { double a = i * .6283185 - 1.5708; float r = i % 2 == 0 ? 78 : 46; q[i * 2] = r * cos(a); q[i * 2 + 1] = 6 + r * sen(a); } g.color(c2); g.figura(q, true, 9); g.tono(-10, -16, 100, claro(c1), c1); g.figura(q, true, 0);
+        } else if (forma.equals("nube")) { g.tono(-10, -20, 110, 0xFFFFFFFF, c1); g.ovalo(-34, 16, 30, 28, 0); g.ovalo(34, 16, 30, 28, 0); g.ovalo(-14, -14, 32, 32, 0); g.ovalo(20, -8, 28, 28, 0); g.caja(-52, 10, 52, 46, 20, 0); g.ovalo(0, 8, 42, 34, 0); }
+        else if (forma.equals("planeta")) { g.color(c3); g.guarda(); g.mueve(0, 6); g.gira(-16); g.arco(0, 0, 82, 21, 180, 180, 8); g.regresa(); g.tono(-16, -16, 96, claro(c1), c1); g.ovalo(0, 6, 54, 54, 0); g.color(alfa(c2, .7f)); g.ovalo(-28, 34, 9, 6, 0); g.ovalo(30, -26, 10, 8, 0); g.ovalo(33, 30, 6, 5, 0); g.color(c3); g.guarda(); g.mueve(0, 6); g.gira(-16); g.arco(0, 12, 82, 21, 14, 152, 8); g.regresa(); }
+        else if (forma.equals("gota")) { g.tono(-12, -6, 90, claro(c1), c1); g.figura(new float[]{0, -74, 18, -40, 40, -4, 46, 26, 28, 54, 0, 62, -28, 54, -46, 26, -40, -4, -18, -40}, true, 0); g.color(0x88FFFFFF); g.arco(0, 14, 34, 38, 150, 50, 5); }
+        else if (forma.equals("fantasma")) { float[] q = new float[]{-42, 60, -46, 10, -40, -32, 0, -58, 40, -32, 46, 10, 42, 60, 28, 50 + 5 * sen(t * 4), 14, 62, 0, 50 + 5 * sen(t * 4 + 1), -14, 62, -28, 50 + 5 * sen(t * 4 + 2)}; g.tono(-12, -20, 100, 0xFFFFFFFF, c1); g.figura(q, true, 0); }
+        else if (forma.equals("cactus")) { g.color(c1); g.linea(new float[]{0, -30, 0, 46}, 74); g.color(o); for (int i = -1; i <= 1; i++) g.linea(new float[]{i * 20, -44 + Math.abs(i) * 8, i * 20, 58}, 2); g.color(claro(c1)); for (int i = 0; i < 10; i++) { float ax = i % 2 == 0 ? -37 : 37, ay = -30 + i / 2 * 20; g.linea(new float[]{ax, ay, ax * 1.17f, ay - 3}, 2.4f); } g.color(c2); for (int i = 0; i < 5; i++) g.ovalo(16 + 7 * cos(i * 1.257), -68 + 7 * sen(i * 1.257), 5.5f, 5.5f, 0); g.color(c3); g.ovalo(16, -68, 4.5f, 4.5f, 0); }
+        else if (forma.equals("taza")) { for (int i = -1; i <= 1; i++) { g.color(0x77FFFFFF); float y = 5 * sen(t * 2 + i); g.linea(new float[]{i * 17, -46, i * 17 + y, -58, i * 17 - y, -70}, 4); } g.color(c1); g.arco(54, 8, 17, 20, -90, 180, 9); g.tono(-14, -10, 100, claro(c1), c1); g.figura(new float[]{-52, -38, 52, -38, 47, 40, 32, 60, -32, 60, -47, 40}, false, 0); g.color(c2); g.ovalo(0, -38, 52, 10, 0); g.color(0xFF5A3424); g.ovalo(0, -38, 44, 7, 0); }
+        else if (forma.equals("foco")) { g.color(0xFF9AA8C4); g.caja(-20, 40, 20, 62, 6, 0); g.color(0xFF6D7A97); for (int i = 0; i < 2; i++) g.linea(new float[]{-20, 47 + i * 8, 20, 47 + i * 8}, 2.5f); g.color(alfa(c3, .25f + .15f * sen(t * 3))); g.ovalo(0, -8, 66, 66, 0); g.tono(-8, -20, 80, 0xFFFFFFF0, c1); g.ovalo(0, -8, 50, 50, 0); }
+        else { g.tono(-14, -14, 90, claro(c1), c1); g.ovalo(0, 6, 52, 52, 0); }
+    }
+
+    private void cara() {
+        float y = caraY, s = ojos.equals("grandes") || gomi ? 1.35f : 1, x = (gomi ? 19 : forma.equals("robot") ? 17 : 16) * (s > 1 ? 1.08f : 1), ab = Math.max(0, p[OJO]), yo = y - 6;
+        boolean rob = forma.equals("robot"), sol = lentes.equals("sol");
+        for (int k = -1; k <= 1; k += 2) {
+            float r = 11 * s * (gomi && k > 0 ? 1.22f : 1), ox = k * x, oy = yo - (gomi && k > 0 ? 4 : 0);
+            if (sol) continue;
+            if (ab < .3f) { g.color(rob ? c2 : 0xFF251B3A); g.arco(ox, oy + 1, r * .8f, r * .5f, baile.isEmpty() && modo == DORMIDO ? 0 : 180, 180, 3.6f); continue; }
+            if (ojos.equals("pixel") || rob) { g.color(c2); g.caja(ox - r * .75f, oy - r * ab, ox + r * .75f, oy + r * ab, ojos.equals("pixel") ? 1 : r * .5f, 0); g.color(0xCCFFFFFF); g.caja(ox - r * .4f, oy - r * .6f * ab, ox - r * .05f, oy - r * .1f * ab, 1, 0); continue; }
+            if (ojos.equals("felices") && modo != OYENDO) { g.color(0xFF251B3A); g.arco(ox, oy + 3, r * .85f, r * .9f, 180, 180, 4); continue; }
+            g.color(0xFFFFFFFF); g.ovalo(ox, oy, r, r * ab, 0);
+            float px = ox + p[MX] * r * .38f, py = oy + p[MY] * r * .38f + (gomi ? 1.6f * sen(t * 6 + k) : 0), pr = r * (gomi ? .5f : .56f);
+            g.color(0xFF1B1530); g.ovalo(px, py, pr, pr * Math.min(1, ab), 0); g.color(0xFFFFFFFF); g.ovalo(px - pr * .32f, py - pr * .36f, pr * .32f, pr * .32f, 0);
+            if (ojos.equals("pestanas")) { g.color(0xFF251B3A); for (int i = 0; i < 3; i++) { double a = -1.57 + k * (.35 + i * .38); g.linea(new float[]{ox + r * cos(a), oy + r * sen(a), ox + (r + 6) * cos(a), oy + (r + 6) * sen(a)}, 2.4f); } }
+        }
+        if (gomi) { g.color(oscuro(piel())); float e = modo == OYENDO ? -4 : modo == PENSANDO ? 2 : 0; g.linea(new float[]{-x - 11, yo - 20 + e, -x + 9, yo - 23 - e}, 4.2f); g.linea(new float[]{x - 9, yo - 27 - e, x + 14, yo - 25 + e * 2}, 4.2f); }
+        if (!lentes.isEmpty()) { g.color(sol ? 0xFF10131F : 0xFF1E2742); for (int k = -1; k <= 1; k += 2) { float r = 12 * s + 2; if (sol) g.caja(k * x - r, yo - r * .72f, k * x + r, yo + r * .72f, 6, 0); else g.ovalo(k * x, yo, r + 1, r + 1, 3.4f); } g.linea(new float[]{-x + 9 * s, yo - 2, x - 9 * s, yo - 2}, 3.4f); if (sol) { g.color(0x66FFFFFF); for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * x - 6, yo + 3, k * x + 1, yo - 5}, 3); } }
+        // Cachetes y boca
+        if (!rob) { g.color(alfa(gomi ? 0xFFFF3B6B : 0xFFFF6B8A, .38f)); g.ovalo(-x - 15 * s, y + 9, 7, 4.5f, 0); g.ovalo(x + 15 * s, y + 9, 7, 4.5f, 0); }
+        float by = y + (entero ? 15 : rob ? 13 : 19), a = Math.max(0, p[BOCA]), bw = (gomi ? 19 : 12) * (1 - .25f * a);
+        if (forma.equals("buho")) { g.color(c3); g.figura(new float[]{-7, y + 5, 7, y + 5, 0, y + 16 + 5 * a}, false, 0); if (a > .2f) { g.color(0xFF5A1730); g.ovalo(0, y + 17 + 3 * a, 4, 4 * a, 0); } return; }
+        if (rob) { g.color(c3); for (int i = -3; i <= 3; i++) { float z = 1.6f + 7 * a * Math.abs(sen(t * 14 + i * 1.3f)); g.caja(i * 5 - 1.7f, by - z, i * 5 + 1.7f, by + z, 1.5f, 0); } return; }
+        if (a > .12f) {
+            float bh = 3 + 13 * a; g.color(0xFF5A1238); g.figura(new float[]{-bw, by - 2, 0, by - 1, bw, by - 2, bw * .72f, by + bh * .8f, 0, by + bh, -bw * .72f, by + bh * .8f}, true, 0); g.color(0xFFFF7B9C); g.ovalo(0, by + bh * .72f, bw * .5f, bh * .24f, 0); if (gomi) { g.color(0xFFFFFFFF); g.caja(-7, by - 1.5f, -.6f, by + 5, 1.6f, 0); g.caja(.6f, by - 1.5f, 7, by + 4, 1.6f, 0); }
+        } else { g.color(0xFF4A1A3C); if (boca.equals("linea")) g.linea(new float[]{-8, by + 2, 8, by + 2}, 3.4f); else g.arco(0, by - 4, bw, boca.equals("risa") || gomi ? 12 : 8, 18, 144, 3.8f); if (gomi && modo != DORMIDO) { g.color(0xFFFFFFFF); g.caja(-6.5f, by + 5, -.5f, by + 12, 1.6f, 0); g.caja(.5f, by + 5, 6.5f, by + 11, 1.6f, 0); if (modo == OYENDO || modo == PENSANDO) { g.color(0xFFFF7B9C); g.ovalo(13, by + 6, 5, 4.4f, 0); } } }
+    }
+    private void sombrero() {
+        float y = gomi ? -46 : forma.equals("radio") || forma.equals("casete") ? -40 : forma.equals("estrella") ? -48 : forma.equals("gota") ? -52 : forma.equals("cactus") ? -60 : forma.equals("fantasma") ? -52 : forma.equals("nube") ? -40 : forma.equals("taza") ? -46 : entero ? -48 : caraY - 37, r = gomi || !entero ? 40 : 34;
+        if (forma.equals("robot")) y = caraY - 34;
+        if (cabeza.equals("gorra")) { g.color(c3); g.figura(new float[]{-r * .8f, y + 6, -r * .66f, y - 18, 0, y - 28, r * .66f, y - 18, r * .8f, y + 6}, true, 0); g.color(oscuro(c3)); g.linea(new float[]{0, y + 5, r * 1.3f, y + 8}, 8); g.ovalo(0, y - 26, 4, 3, 0); }
+        else if (cabeza.equals("sombrero")) { g.color(c3); g.ovalo(0, y + 3, r * 1.75f, 12, 0); g.color(oscuro(c3)); g.arco(0, y + 3, r * 1.66f, 9, 10, 160, 3); g.color(c3); g.figura(new float[]{-r * .62f, y + 2, -r * .36f, y - 32, r * .36f, y - 32, r * .62f, y + 2}, true, 0); g.color(c2); g.linea(new float[]{-r * .56f, y - 5, 0, y - 1, r * .56f, y - 5}, 6); }
+        else if (cabeza.equals("vaquero")) { g.color(0xFF8A5A33); g.figura(new float[]{-r * 1.5f, y - 10, -r * .7f, y + 6, r * .7f, y + 6, r * 1.5f, y - 10, r * .6f, y + 1, -r * .6f, y + 1}, true, 0); g.linea(new float[]{-r * .8f, y + 2, r * .8f, y + 2}, 9); g.figura(new float[]{-r * .62f, y + 2, -r * .52f, y - 28, 0, y - 20, r * .52f, y - 28, r * .62f, y + 2}, true, 0); g.color(c3); g.linea(new float[]{-r * .58f, y - 4, r * .58f, y - 4}, 5); }
+        else if (cabeza.equals("corona")) { g.color(0xFFFFC93C); g.figura(new float[]{-r * .66f, y + 6, -r * .78f, y - 22, -r * .36f, y - 7, 0, y - 28, r * .36f, y - 7, r * .78f, y - 22, r * .66f, y + 6}, false, 0); g.color(c2); g.ovalo(0, y - 3, 4.5f, 4.5f, 0); }
+        else if (cabeza.equals("mono")) { g.color(c3); g.figura(new float[]{r * .5f, y + 2, r * .06f, y - 13, r * .1f, y + 16}, true, 0); g.figura(new float[]{r * .5f, y + 2, r * .94f, y - 13, r * .9f, y + 16}, true, 0); g.color(oscuro(c3)); g.ovalo(r * .5f, y + 2, 6, 6, 0); }
+        else if (cabeza.equals("flor")) { g.color(c3); for (int i = 0; i < 6; i++) g.ovalo(r * .6f + 9 * cos(i * 1.047), y + 4 + 9 * sen(i * 1.047), 6.5f, 6.5f, 0); g.color(0xFFFFFFFF); g.ovalo(r * .6f, y + 4, 5.5f, 5.5f, 0); }
+        else if (cabeza.equals("audifonos")) { float cy = entero ? caraY - 4 : caraY, ex = entero ? w + 2 : 48; g.color(0xFF232B45); g.arco(0, cy, ex, cy - y + 14, 180, 180, 7); for (int k = -1; k <= 1; k += 2) { g.color(c3); g.caja(k * ex - 8, cy - 14, k * ex + 8, cy + 14, 7, 0); g.color(oscuro(c3)); g.caja(k * ex - 4, cy - 8, k * ex + 4, cy + 8, 4, 0); } }
+        else if (cabeza.equals("antena")) { g.color(0xFF9AA8C4); for (int k = -1; k <= 1; k += 2) { float o = 5 * sen(t * 4 + k); g.linea(new float[]{k * 12, y + 4, k * 22 + o, y - 24}, 3.4f); g.color(c3); g.ovalo(k * 22 + o, y - 26, 6, 6, 0); g.color(0xFF9AA8C4); } }
+        else if (cabeza.equals("copete")) { g.color(c3); g.figura(new float[]{-r * .7f, y + 9, -r * .74f, y - 14, -4, y - 30, r * .8f, y - 26, r * .4f, y - 9, r * .7f, y + 6}, true, 0); }
+    }
+    private void pescuezo() {
+        float y = entero ? 40 : 4; int c = c3;
+        if (entero && (forma.equals("radio") || forma.equals("casete"))) y = 62;
+        if (cuello.equals("corbata")) { g.color(c); g.figura(new float[]{-6, y, 6, y, 4, y + 8, -4, y + 8}, false, 0); g.figura(new float[]{-4, y + 8, 4, y + 8, 9, y + 32, 0, y + 40, -9, y + 32}, false, 0); }
+        else if (cuello.equals("mono")) { g.color(c); g.figura(new float[]{0, y + 4, -19, y - 6, -19, y + 14}, false, 0); g.figura(new float[]{0, y + 4, 19, y - 6, 19, y + 14}, false, 0); g.color(oscuro(c)); g.ovalo(0, y + 4, 5, 5, 0); }
+        else if (cuello.equals("bufanda")) { g.color(c); g.linea(new float[]{-24, y, 0, y + 6, 24, y}, 12); float o = 5 * sen(t * 3); g.linea(new float[]{17, y + 4, 21 + o, y + 32}, 11); g.color(oscuro(c)); g.linea(new float[]{15 + o, y + 32, 27 + o, y + 32}, 3); }
+        else if (cuello.equals("collar")) { g.color(0xFFFFC93C); g.arco(0, y - 3, 22, 16, 10, 160, 4); g.ovalo(0, y + 15, 8, 8, 0); g.color(0xFFB57C00); g.ovalo(0, y + 15, 4.5f, 4.5f, 2); }
+    }
+    private void enMano() {
+        String m = mano.isEmpty() && modo == ESPERA && (baile.equals("balada") || baile.equals("pop")) ? "microfono" : mano.isEmpty() && modo == ESPERA && baile.equals("rock") ? "guitarra" : mano;
+        float x = manoDX, y = manoDY;
+        if (m.equals("microfono")) { g.guarda(); g.mueve(x, y); g.gira(-28); g.color(0xFF232B45); g.linea(new float[]{0, 6, 0, -12}, 6.5f); g.color(0xFFB9C4DB); g.ovalo(0, -18, 8, 8.5f, 0); g.color(0xFF6D7A97); g.linea(new float[]{-7, -18, 7, -18}, 1.4f); g.regresa(); }
+        else if (m.equals("maracas")) for (int k = -1; k <= 1; k += 2) { g.guarda(); g.mueve(k < 0 ? manoIX : x, k < 0 ? manoIY : y); g.gira(k * 18 + 12 * sen(t * 18)); g.color(0xFF8A5A33); g.linea(new float[]{0, 6, 0, -12}, 5); g.color(c3); g.ovalo(0, -22, 10, 12, 0); g.color(c2); g.linea(new float[]{-9, -22, 9, -22}, 4); g.regresa(); }
+        else if (m.equals("guitarra")) { g.guarda(); g.mueve(4, 44); g.gira(-24); g.color(0xFF5A3424); g.linea(new float[]{-20, 0, -76, 0}, 6.5f); g.color(0xFF3A2116); g.caja(-88, -6, -72, 6, 3, 0); g.color(c3); g.ovalo(2, 0, 21, 18, 0); g.ovalo(-17, 0, 14, 13, 0); g.color(0xFF2B1810); g.ovalo(-8, 0, 6, 6, 0); g.color(0xCCFFFFFF); for (int i = -1; i <= 1; i++) g.linea(new float[]{-74, i * 1.7f, 12, i * 1.7f}, .8f); g.regresa(); g.color(gomi ? claro(piel()) : 0xFFF4F7FF); g.ovalo(manoIX, manoIY, 9, 9, 0); g.ovalo(x, y, 9, 9, 0); }
+        else if (m.equals("trompeta")) { g.guarda(); g.mueve(x, y); g.gira(-12); g.color(0xFFFFC93C); g.linea(new float[]{-22, 0, 24, 0}, 6); g.figura(new float[]{20, -3, 42, -15, 42, 15, 20, 3}, false, 0); g.color(0xFFB57C00); for (int i = 0; i < 3; i++) g.linea(new float[]{-6 + i * 8, 0, -6 + i * 8, -9}, 3.4f); g.regresa(); }
+        else if (m.equals("flor")) { g.color(0xFF2E9E57); g.linea(new float[]{x, y + 12, x, y - 14}, 3.4f); g.color(c3); for (int i = 0; i < 6; i++) g.ovalo(x + 7 * cos(i * 1.047), y - 20 + 7 * sen(i * 1.047), 5, 5, 0); g.color(0xFFFFFFFF); g.ovalo(x, y - 20, 4.4f, 4.4f, 0); }
+    }
+    /** La laptop va enfrente: se ve la tapa por atras y la luz de la pantalla le da en la cara. */
+    private void compu() {
+        g.color(alfa(0xFFBFF3FF, .16f + .05f * sen(t * 7))); g.figura(new float[]{-34, 40, 34, 40, 46, -20, -46, -20}, false, 0);
+        g.color(0xFF7D89A6); g.caja(-46, 74, 46, 82, 4, 0);
+        g.color(0xFFC9D3E8); g.caja(-40, 38, 40, 76, 6, 0); g.color(0xFFA9B6D1); g.caja(-40, 70, 40, 76, 3, 0);
+        g.color(c3); g.ovalo(0, 56, 7, 7, 0); g.color(0xFFFFFFFF); g.ovalo(0, 56, 3, 3, 0);
+    }
+    /** Libreta y lapiz; los renglones se van llenando. */
+    private void libreta() {
+        g.guarda(); g.mueve(2, 45); g.gira(-7); g.color(0xFFFFB703); g.caja(-24, -20, 24, 24, 4, 0); g.color(0xFFFFFFFF); g.caja(-21, -15, 21, 21, 2, 0);
+        float k = t * .9f % 4; g.color(0xFF4C6FB5); for (int i = 0; i < 4; i++) { float l = Math.max(0, Math.min(1, k - i)); if (l > 0) g.linea(new float[]{-16, -9 + i * 8, -16 + 32 * l, -9 + i * 8 + (l < 1 ? 1.3f * sen(t * 30) : 0)}, 2.4f); }
+        g.color(0xFF6D7A97); for (int i = -2; i <= 2; i++) g.linea(new float[]{i * 9, -23, i * 9, -16}, 2.4f);
+        g.regresa();
+        float a = rad(p[AD]), b = rad(p[BD]), x = w - 2 + 26 * sen(a) + 26 * sen(b), y = hombroY + 26 * cos(a) + 26 * cos(b);
+        g.color(0xFFFF6B3D); g.linea(new float[]{x + 9, y - 20, x - 5, y + 6}, 5); g.color(0xFFFFE3B8); g.linea(new float[]{x - 5, y + 6, x - 7, y + 10}, 4); g.color(0xFF1B1530); g.ovalo(x - 8, y + 11.5f, 1.8f, 1.8f, 0);
+    }
+    private void notas() {
+        for (int i = 0; i < 3; i++) { float u = (t * .42f + i * .333f) % 1, x = (i - 1) * 58 + 12 * sen(t * 2 + i * 2) + (i == 1 ? 34 : 0), y = -30 - 78 * u, a = 1 - Math.abs(2 * u - 1); g.color(alfa(i == 0 ? c2 : i == 1 ? c3 : claro(c1), a)); g.ovalo(x, y, 6, 4.6f, 0); g.linea(new float[]{x + 5, y - 1, x + 5, y - 19}, 2.6f); g.linea(new float[]{x + 5, y - 19, x + 13, y - 14}, 3.4f); }
+    }
+    private void zetas() { for (int i = 0; i < 3; i++) { float u = (t * .3f + i * .333f) % 1, s = 4 + 5 * u, x = 42 + 22 * u, y = -58 - 44 * u; g.color(alfa(0xFFFFFFFF, .8f * (1 - u))); g.linea(new float[]{x - s, y - s, x + s, y - s, x - s, y + s, x + s, y + s}, 2.6f); } }
+    /** Buscando: puntitos que salen de la laptop y, a ratos, una idea. */
+    private void ideas() {
+        for (int i = 0; i < 3; i++) { g.color(alfa(c2, .35f + .65f * Math.max(0, sen(t * 5 - i * .9f)))); g.ovalo(56 + i * 13, -62 - i * 9, 4 + i * 1.5f, 4 + i * 1.5f, 0); }
+        if (t % 6 > 4.9f) { g.color(0xFFFFE45C); g.ovalo(-62, -72, 11, 11, 0); g.color(0xFF9AA8C4); g.caja(-67, -61, -57, -54, 2, 0); g.color(0xAAFFE45C); for (int i = 0; i < 5; i++) { double a = 3.14 + i * .785; g.linea(new float[]{-62 + 16 * cos(a), -72 + 16 * sen(a), -62 + 22 * cos(a), -72 + 22 * sen(a)}, 2.6f); } }
+    }
+    /** Piezas que pidio al diseñarlo: circulos, cajas, triangulos y lineas pegados a la cabeza o al cuerpo. */
+    private void extras(String donde) {
+        for (int i = 0; extras != null && i < extras.length(); i++) {
+            JSONObject e = extras.optJSONObject(i);
+            if (e == null || !donde.equals(e.optString("p"))) continue;
+            float an = (float) e.optDouble("w", 10) / 2, al = (float) e.optDouble("h", 10) / 2; String f = e.optString("f");
+            g.guarda(); g.mueve((float) e.optDouble("x"), (donde.equals("cabeza") ? caraY : 36) + (float) e.optDouble("y")); g.gira((float) e.optDouble("g")); g.color(tinta(e.optString("c"), c3));
+            if (f.equals("caja")) g.caja(-an, -al, an, al, Math.min(an, al) * .3f, 0); else if (f.equals("triangulo")) g.figura(new float[]{-an, al, 0, -al, an, al}, false, 0); else if (f.equals("linea")) g.linea(new float[]{-an, 0, an, 0}, Math.max(2, al * 2)); else g.ovalo(0, 0, an, al, 0);
+            g.regresa();
+        }
+    }
+    private static float rad(float a) { return a * .0174533f; }
+    private static float sen(double v) { return (float) Math.sin(v); }
+    private static float cos(double v) { return (float) Math.cos(v); }
+}

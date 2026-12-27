@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 /** Lee de la direccion de Google Maps que lugar esta abierto, y arma las direcciones. */
 final class Lugar {
     String nombre = "", punto = "";
+    double km;
     static Lugar de(String u) {
         if (u == null) return null;
         Matcher m = Pattern.compile("^https://(?:www|maps)\\.google\\.[a-z.]+/maps/place/([^/@?]+)").matcher(u);

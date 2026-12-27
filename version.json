@@ -1,7 +1,7 @@
 {
- "codigo": 64,
- "nombre": "2.53",
- "archivo": "Alexia-2.53.apk",
- "sha256": "02cc07106b8e9643832b02c44ad7993b9ec477ea1e29ef4fabad5c9be40cf697",
- "cambios": "Sigue la plática y razona sobre el tema; ya no te manda a Google; la actualización tiene un segundo camino si no se instala"
+ "codigo": 65,
+ "nombre": "2.54",
+ "archivo": "Alexia-2.54.apk",
+ "sha256": "10be3d865497a52ae64bf3d8c9ed6fd3f47534a2e641aa2a063f041f0be34915",
+ "cambios": "Personaje animado que escucha, trabaja y baila según la música, con diseñador; y vamos al más cercano abre la ruta sola"
 }

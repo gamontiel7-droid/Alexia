@@ -8,6 +8,7 @@ import java.io.StringWriter;
 public final class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        Orbe.ponerTraje(Disenar.de(this));
         try { Vigia.poner(this); } catch (RuntimeException e) { /* se intenta al abrir */ }
         final Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

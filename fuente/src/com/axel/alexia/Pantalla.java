@@ -137,6 +137,11 @@ public final class Pantalla extends Piezas {
 
         pendientes = tarjeta(l, "Falta por activar");
 
+        LinearLayout ds0 = tarjeta(l, "Diseñar mi asistente");
+        ds0.addView(texto("En lugar del círculo, un personaje que escucha, trabaja en su laptop, habla y baila según la música. Elige uno o dime tu idea y lo vamos ajustando. También por voz: “diseñar mi asistente”, “baila cumbia”.", 16, SUAVE));
+        ds0.addView(boton("Diseñar", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Disenar.class)); } }), alto());
+        ds0.addView(boton("Cambiar entre círculo y personaje", new Runnable() { @Override public void run() { boolean c = Orbe.traje().isEmpty(); Disenar.usar(Pantalla.this, c ? Disenar.ultimo(Pantalla.this) : ""); aviso(c ? "Puse a " + Traje.nombreDe(Orbe.traje()) : "Puse el círculo"); } }), alto());
+
         LinearLayout sg = tarjeta(l, "Seguridad");
         sg.addView(texto("Sistema de emergencia. Pide tu huella o el bloqueo de tu teléfono para entrar.", 16, SUAVE));
         sg.addView(boton("Abrir seguridad", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Seguridad.class)); } }), alto());

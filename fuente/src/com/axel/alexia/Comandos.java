@@ -192,6 +192,11 @@ public final class Comandos {
         }
         v = saca(t, "(?:abre|abreme|abrir|entra a|ve a|muestra|muestrame)(?: la| el| mi| a)?(?: aplicacion| app)?(?: de)? (.+)");
         if (v != null) return new Orden(ABRIR, v);
+        // Ultimo recurso: si se perdio el "pon" en el dictado pero lo dicho es claramente una coleccion de musica (exitos, clasicos, decadas), que suene, no que lo mande al buscador. Un genero suelto ("cumbias") NO: puede ser charla.
+        if (t.split(" ").length <= 12
+                && t.matches("(?:.* )?(?:exitos|exitazos|clasic[oa]s|clasicazos|grandes exitos|del recuerdo|del ayer|viejit[oa]s|ochentas?|noventas?|setentas?|los (?:80|90|70|2000))(?: .*)?")
+                && !t.matches("(?:.* )?(?:receta|comida|clima|noticias?|significa|que es|que son|quien|cuanto|cuando|donde|por que|como se|dime)(?: .*)?"))
+            return new Orden(PONER, t);
         return new Orden(CHARLA, dicho.trim());
     }
 }

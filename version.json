@@ -1,10 +1,15 @@
 {
- "codigo": 90,
- "nombre": "2.79",
- "archivo": "Alexia-2.79.apk",
- "sha256": "d19198dac1851a828fc10226b97a51fd763851d1768d2be3bbc43530a3019614",
- "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página.",
+ "codigo": 91,
+ "nombre": "2.80",
+ "archivo": "Alexia-2.80.apk",
+ "sha256": "7e37ad82cf57c99134027f62ba8fcf1c813a64a4bd1d6e9d531fc599d52c4c81",
+ "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo",
  "historia": [
+  {
+   "codigo": 91,
+   "nombre": "2.80",
+   "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo"
+  },
   {
    "codigo": 90,
    "nombre": "2.79",
@@ -59,11 +64,6 @@
    "codigo": 80,
    "nombre": "2.69",
    "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial"
-  },
-  {
-   "codigo": 79,
-   "nombre": "2.68",
-   "cambios": "Emergencia sin internet: si quien recibe el SMS también tiene Alexia, le salta en grande con tu ubicación y tu recorrido en un mapa. Nueva orientación ¿Qué se me da?: unas preguntas y tu música te sugieren aptitudes, trabajos, hobbies y viajes que van contigo, privado en tu teléfono"
   }
  ]
 }

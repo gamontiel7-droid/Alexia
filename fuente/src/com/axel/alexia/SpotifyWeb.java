@@ -184,7 +184,9 @@ class SpotifyWeb {
             JSONObject x = artistas.optJSONObject(i);
             if (x != null && n(x.optString("name")).equals(q)) return contexto(e, x);
         }
-        boolean genero = q.matches("(.* )?" + GENEROS + "( .*)?") && q.split(" ").length <= 8 || varias;
+        // Una coleccion (exitos, decadas, "para la fiesta", generos sueltos) va a una LISTA variada, aunque la frase sea larga; no a una sola cancion.
+        boolean coleccion = varias || q.matches("(.* )?(exitos?|exitazos|hits|del momento|de moda|top 50|ochentas?|noventas?|setentas?|sesentas?|[5-9]0s?|2000s?|clasic[oa]s|clasicazos|del recuerdo|del ayer|viejit[oa]s|retro|variad[oa]s?|mezcla|playlist|lista|para (?:la )?(?:fiesta|antro|bailar|manejar|carretera|trabajar|gym|gimnasio))( .*)?");
+        boolean genero = coleccion || q.matches("(.* )?" + GENEROS + "( .*)?") && q.split(" ").length <= 8;
         JSONObject mejor = null;
         int puntos = 0;
         for (int i = 0; i < pistas.length(); i++) {
@@ -215,9 +217,11 @@ class SpotifyWeb {
             if (suya != null && (puntos == 0 && top >= .72 || puntos > 0 && top > 1.0)) { mejor = suya; puntos = 4; parecido = top; }
             else if (puntos == 0 && suya != null && !genero) { mejor = suya; parecido = top; }
         }
-        if (puntos == 0 && genero) for (int i = 0; i < listas.length(); i++) {
-            JSONObject x = listas.optJSONObject(i);
-            if (x != null && !x.optString("uri").isEmpty()) return contexto(e, x);
+        if (puntos == 0 && genero) {
+            // Entre las primeras listas que salen, una al azar: asi no sale siempre la misma y hay variedad cada vez.
+            java.util.List<JSONObject> val = new java.util.ArrayList<JSONObject>();
+            for (int i = 0; i < listas.length(); i++) { JSONObject x = listas.optJSONObject(i); if (x != null && !x.optString("uri").isEmpty()) val.add(x); }
+            if (!val.isEmpty()) return contexto(e, val.get(new SecureRandom().nextInt(Math.min(5, val.size()))));
         }
         if (mejor == null) for (int i = 0; i < pistas.length() && mejor == null; i++) mejor = pistas.optJSONObject(i);
         if (mejor == null) return null;

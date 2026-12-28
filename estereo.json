@@ -1,10 +1,15 @@
 {
- "codigo": 50,
- "nombre": "3.37",
- "archivo": "Estereo-3.37.apk",
- "sha256": "d395b93216416fa1fc95a0f1c0297e138b8d3a173bf51f9e6edd40da6b04fa20",
- "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página.",
+ "codigo": 51,
+ "nombre": "3.38",
+ "archivo": "Estereo-3.38.apk",
+ "sha256": "4c5954e992284f0f1569346d3b0dba6974407688754dac1142f856f56afb0c26",
+ "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo",
  "historia": [
+  {
+   "codigo": 51,
+   "nombre": "3.38",
+   "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo"
+  },
   {
    "codigo": 50,
    "nombre": "3.37",
@@ -59,11 +64,6 @@
    "codigo": 40,
    "nombre": "3.27",
    "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
-  },
-  {
-   "codigo": 39,
-   "nombre": "3.26",
-   "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet"
   }
  ]
 }

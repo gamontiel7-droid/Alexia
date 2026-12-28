@@ -27,6 +27,16 @@ final class Animo {
         return siente && !r.matches("amor|noche|tarde|domingo|lluvia|calma") ? r : "";
     }
 
+    /** De una petición larga y con relleno ("música alegre para el tráfico y busca rock"), saca lo importante: el género y el ánimo.
+     *  Así Alexia confirma corto y busca eso, en vez de repetir toda la frase. Vacío si no encuentra nada útil. */
+    static String nucleo(String dicho) {
+        String t = Comandos.limpiar(dicho), genero = Comandos.genero(t), animo = "";
+        Matcher a = Pattern.compile("\\b(" + SIENTE + ")\\b").matcher(t);
+        if (a.find()) animo = a.group(1);
+        String r = (genero + " " + animo).trim().replaceAll("\\s+", " ");
+        return r;
+    }
+
     /** Lo mismo dicho de otra forma cae en la misma lista: "que me suba la energia" y "energetica" son "energia". */
     static String clave(String momento) {
         String t = " " + Comandos.limpiar(momento) + " ";

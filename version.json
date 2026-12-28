@@ -1,10 +1,15 @@
 {
- "codigo": 74,
- "nombre": "2.63",
- "archivo": "Alexia-2.63.apk",
- "sha256": "c178d40c78bfcadb1eef0fe077d4c022fb239748ecfb33c010f645f47068a626",
- "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa",
+ "codigo": 75,
+ "nombre": "2.64",
+ "archivo": "Alexia-2.64.apk",
+ "sha256": "26102ed1079cb9612457f4f8ed9a8c7fa99704a1ed92ebcfca81613864d93009",
+ "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase",
  "historia": [
+  {
+   "codigo": 75,
+   "nombre": "2.64",
+   "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
+  },
   {
    "codigo": 74,
    "nombre": "2.63",

@@ -2,13 +2,13 @@
  "codigo": 40,
  "nombre": "3.27",
  "archivo": "Estereo-3.27.apk",
- "sha256": "886f7665a17c0a3000203282fdade36ee7fa44b6bd6d451cf9f96e57d881d8af",
- "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa",
+ "sha256": "d57dda089ddedf6f1f52842e6f502686812923c8e25b1aa038519db60eeed9a0",
+ "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase",
  "historia": [
   {
    "codigo": 40,
    "nombre": "3.27",
-   "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa"
+   "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
   },
   {
    "codigo": 39,

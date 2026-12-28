@@ -5,4 +5,9 @@ public class PruebaAnimo { public static void main(String[] z){ int m=0,n=0;
  for(String[] x:c){n++; String r=Animo.momento(x[0]); r=r.isEmpty()?"":Animo.clave(r); if(!r.equals(x[1])){m++;System.out.println("MAL "+x[0]+" -> "+r+" / "+x[1]);}}
  String[][] l={{"hazme una playlist de cumbias para fiesta","crear|cumbias para fiesta|cumbias para fiesta"},{"crea una lista para entrenar que se llame gym","crear|gym|para entrenar"},{"arma una playlist para concentrarme","crear|concentrarme|para concentrarme"},{"pon mi lista gym","poner|gym|"},{"pon la playlist de concentración","poner|concentracion|"},{"guarda esta canción en mi lista gym","agregar|gym|"},{"agrega esta a la lista de fiesta","agregar|fiesta|"},{"agrega más canciones a la lista gym","mas|gym|"},{"qué listas tengo","cuales||"},{"borra la lista gym","borrar|gym|"},{"quita esta canción de la lista","quitar||"},{"pon cumbia","null"},{"agrega leche a la lista de compras","null"},{"lista de compras","null"},{"pon música alegre","null"}};
  for(String[] x:l){n++; Animo a=Animo.lista(x[0]); String r=a==null?"null":a.tipo+"|"+a.nombre+"|"+a.tema; if(!r.equals(x[1])){m++;System.out.println("MAL "+x[0]+" -> "+r+" / "+x[1]);}}
+ // nucleo: de una frase larga con relleno, saca género y ánimo (confirmar corto y buscar eso)
+ String[][] nu={{"pon una música alegre para el tráfico y busca rock","rock alegre"},{"ponme algo movido de cumbia porfa","cumbia movido"},{"pon música de Bad Bunny",""},{"pon música de Los Tigres del Norte",""}};
+ for(String[] x:nu){n++; String r=Animo.nucleo(x[0]); if(!r.equals(x[1])){m++;System.out.println("MAL nucleo "+x[0]+" -> "+r+" / "+x[1]);}}
+ String[][] ge={{"pon rock alegre","rock"},{"ponme cumbia","cumbia"},{"pon música de los tigres",""}};
+ for(String[] x:ge){n++; String r=Comandos.genero(x[0]); if(!r.equals(x[1])){m++;System.out.println("MAL genero "+x[0]+" -> "+r+" / "+x[1]);}}
  System.out.println((n-m)+" de "+n+" bien"); }}

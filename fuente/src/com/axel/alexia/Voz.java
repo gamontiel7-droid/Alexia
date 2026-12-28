@@ -1381,11 +1381,17 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.PONER)) {
             momento = "";
             if (!ajena && conGemini() && Trato.idea(v)) { platicar(texto); return; } // no es un titulo: que lo entienda Gemini
-            gustos.anotar(v, 1);
-            pedidoMusica = v; ritmoDe = "";
-            if (dj && v.length() > 0) djTema = v;
+            // Si dictó una frase larga con relleno, saco el género y el ánimo: confirmo corto y busco eso, no toda la frase.
+            boolean larga = Comandos.limpiar(v).split(" ").length > 4;
+            String nuc = larga ? Animo.nucleo(v) : "";
+            String busca = !nuc.isEmpty() ? nuc : v;
+            gustos.anotar(busca, 1); // aprendo lo importante, no el relleno
+            pedidoMusica = busca; ritmoDe = "";
+            if (dj && busca.length() > 0) djTema = busca;
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
-            decir(Trato.pongo(v), poner(v, texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*")), false);
+            boolean varias = texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*");
+            String di = !larga ? Trato.pongo(v) : nuc.isEmpty() ? Trato.una("Va, ya va.", "Va, enseguida.", "Listo, ya la pongo.") : "Va, pongo música " + nuc + ".";
+            decir(di, poner(busca, varias), false);
         }
         else if (t.equals(Comandos.GUSTA) || t.equals(Comandos.NO_GUSTA)) {
             boolean si = t.equals(Comandos.GUSTA);

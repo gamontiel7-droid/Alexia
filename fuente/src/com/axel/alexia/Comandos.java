@@ -60,6 +60,8 @@ public final class Comandos {
     static boolean musical(String t) { return quiereOirlo(t) || limpiar(t).matches(".*\\b(musica|musical(?:es)?|cancion(?:es)?|rolas?|rolitas?|playlists?|disco|album|albumes|spotify|spotifai|espotifai|artista|cantante|genero|remix|dj)\\b.*"); }
     /** Pidio que suene algo: solo asi se pone musica. */
     static boolean pideMusica(String dicho) { return musical(dicho) || limpiar(dicho).matches(".*\\b(pon|pone|ponme|ponle|ponte|poner|pongas|toca|tocame|tocar|toques|reproduce|reproduceme|reproducir|escuchar|oir|echate|cambiale|cambia|otra|suena|suene)\\b.*"); }
+    /** El género que nombró, si lo nombró: rock, cumbia, pop… Vacío si no. */
+    public static String genero(String dicho) { Matcher m = Pattern.compile("\\b(" + RITMOS + ")\\b").matcher(limpiar(dicho)); return m.find() ? m.group(1) : ""; }
 
     private static Orden telefono(String t) {
         String llama = "(?:llama|llamale|llamar|marca|marcale|marcar|hablale|comunicame|quiero llamar|necesito llamar|puedes llamar|haz(?:me)? una llamada|has una llamada|telefonea)(?: por telefono)?";

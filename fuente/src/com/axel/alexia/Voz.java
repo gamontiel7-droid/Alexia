@@ -1373,6 +1373,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (deBienestar(texto)) return;
         if (!ajena && deFamilia(texto)) return;
         if (!ajena && deOrienta(texto)) return;
+        if (deAyuda(texto)) return;
         if (!ajena && deCancion(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
@@ -2164,6 +2165,16 @@ public final class Voz extends Service implements Control.Dueno {
         if (l == null) { if (mudo) aviso = mal; else decir("No pude preparar el audiolibro. " + mal, null, false); return; }
         Runnable abre = new Runnable() { @Override public void run() { oirLibro(l.id); } };
         if (mudo) abre.run(); else decir(l.tipo.equals(Libro.CLASICO) ? "Lo encontré gratis: " + l.titulo + "." : "Ya está tu audiolibro: " + l.titulo + ". Lo hice yo con información de internet.", abre, false);
+    }
+    /** Recetas y consejos del hogar: abre "Recetas y ayudas" con el paso a paso y los videos. */
+    private boolean deAyuda(final String texto) {
+        String t = Comandos.limpiar(texto);
+        boolean si = t.matches("(dame |pon |busca |quiero |ponme )?(una |la )?receta (de|para|del|de la|de los|de las) .+")
+                || t.matches("como (hago|hacer|preparo|preparar|cocino|cocinar|se hace|se prepara|se cocina) (un |una |el |la |los |las )?.+")
+                || t.matches("(tips|consejos|trucos|ayuda|ayudame|como) (para |de )?(quitar|limpiar|reparar|arreglar|sacar|desmanchar|destapar|lavar|eliminar) .+");
+        if (!si) return false;
+        decir("Va, te busco el paso a paso y los mejores videos.", new Runnable() { @Override public void run() { Ayudas.abrir(Voz.this, texto); } }, false);
+        return true;
     }
     private boolean deLibro(String texto, Comandos.Orden o) {
         final Lector r = Lector.actual;

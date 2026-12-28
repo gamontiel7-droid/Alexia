@@ -175,6 +175,9 @@ public final class Pantalla extends Piezas {
         bc.addView(texto("Si recuerdas un pedacito de la letra, di: “¿qué canción dice…?” y Alexia te la encuentra. Si la quieres buscar cantando o tarareando, di: “¿qué canción es esta?” y te abro el identificador de Google.", 16, SUAVE));
         bc.addView(boton("Buscar cantando o tarareando (Google)", new Runnable() { @Override public void run() { Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox"); if (i != null) ir(i); else ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=identificar+canci%C3%B3n"))); } }), alto());
 
+        LinearLayout ry = tarjeta(l, "Recetas y ayudas");
+        ry.addView(texto("Pídele una receta o un consejo (quitar el sarro, etc.): te da el paso a paso, te lo lee y te abre los mejores videos.", 15, SUAVE));
+        ry.addView(boton("Abrir recetas y ayudas", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Ayudas.class)); } }), alto());
         LinearLayout or = tarjeta(l, "¿Qué se me da?");
         or.addView(texto("Unas preguntas sobre lo que te gusta y se te facilita, y Alexia te da una idea de tus aptitudes y qué trabajos podrías explorar. Es una guía, no un diagnóstico. Di: “¿qué se me da?”.", 16, SUAVE));
         or.addView(boton("Abrir orientación", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Orientacion.class)); } }), alto());

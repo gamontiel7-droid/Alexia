@@ -1365,6 +1365,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (deBienestar(texto)) return;
         if (!ajena && deFamilia(texto)) return;
         if (!ajena && deOrienta(texto)) return;
+        if (!ajena && deCancion(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -3170,6 +3171,25 @@ public final class Voz extends Service implements Control.Dueno {
             } catch (Exception e) { dice = "No pude mandar el mensaje ahorita. Intenta otra vez."; }
             final String z = dice; h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
         } });
+    }
+    /** Buscar una canción: por el sonido o tarareando (lo abre en Google), o por una frase de la letra (la encuentra Alexia). */
+    private boolean deCancion(String texto) {
+        String t = Comandos.limpiar(texto);
+        if (t.matches(".*\\b(que cancion es esta|que cancion suena ahorita|identifica(?:r)? (?:esta )?cancion|reconoce(?:r)? (?:esta )?cancion|buscar (?:una )?cancion (?:tarareando|cantando|con mi voz)|cancion tarareando|como se llama esta cancion|que es esta cancion|shazam)\\b.*")) {
+            decir("Para reconocerla cantando o por el sonido lo hace Google. Te lo abro: toca el micrófono y di “¿qué canción es esta?” o tararéala.", new Runnable() { @Override public void run() {
+                Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox");
+                if (i == null || !lanzar(i, "Google")) lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=identificar+canci%C3%B3n")), "Google");
+            } }, false);
+            return true;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:que |cual |como se llama (?:la )?|dime (?:que |cual |la )|a ver (?:que |cual )|busca(?:me)? (?:la )?)?cancion (?:es la que |que |esa que |esta que )?(?:dice|canta|va|habla de|empieza con|hace|suena asi) (.{3,})").matcher(t);
+        if (m.matches()) {
+            String frase = m.group(1).trim();
+            if (conGemini() && internet()) platicar("¿Qué canción dice así: \"" + frase + "\"? Dime el título y el artista en una frase corta. Si la reconoces con seguridad, dila y pregunta si la pongo; si no estás seguro, dilo con sinceridad y no la inventes.");
+            else buscarAlgo("qué canción dice " + frase);
+            return true;
+        }
+        return false;
     }
     private boolean deOrienta(String texto) {
         String t = Comandos.limpiar(texto);

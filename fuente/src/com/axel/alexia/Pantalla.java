@@ -171,6 +171,10 @@ public final class Pantalla extends Piezas {
         ag.addView(texto("Pon tu meta de vasos de agua y de pasos. Alexia te va preguntando si ya tomaste agua y te invita a moverte, hasta tu meta del día. Di: “ya tomé agua”, “¿cuántos pasos llevo?”.", 16, SUAVE));
         ag.addView(boton("Abrir agua y caminar", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Agua.class)); } }), alto());
 
+        LinearLayout bc = tarjeta(l, "Buscar una canción");
+        bc.addView(texto("Si recuerdas un pedacito de la letra, di: “¿qué canción dice…?” y Alexia te la encuentra. Si la quieres buscar cantando o tarareando, di: “¿qué canción es esta?” y te abro el identificador de Google.", 16, SUAVE));
+        bc.addView(boton("Buscar cantando o tarareando (Google)", new Runnable() { @Override public void run() { Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox"); if (i != null) ir(i); else ir(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=identificar+canci%C3%B3n"))); } }), alto());
+
         LinearLayout or = tarjeta(l, "¿Qué se me da?");
         or.addView(texto("Unas preguntas sobre lo que te gusta y se te facilita, y Alexia te da una idea de tus aptitudes y qué trabajos podrías explorar. Es una guía, no un diagnóstico. Di: “¿qué se me da?”.", 16, SUAVE));
         or.addView(boton("Abrir orientación", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Orientacion.class)); } }), alto());

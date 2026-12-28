@@ -1,10 +1,15 @@
 {
- "codigo": 81,
- "nombre": "2.70",
- "archivo": "Alexia-2.70.apk",
- "sha256": "890833d152ebba6b4b4f193c9377801066695b25ee0f24027c2e6bbce8fc2509",
- "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código",
+ "codigo": 82,
+ "nombre": "2.71",
+ "archivo": "Alexia-2.71.apk",
+ "sha256": "feda197a2064456b4346bdfc7e1b5d22daf049dd0baabe78c864f97353646ee2",
+ "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google",
  "historia": [
+  {
+   "codigo": 82,
+   "nombre": "2.71",
+   "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google"
+  },
   {
    "codigo": 81,
    "nombre": "2.70",
@@ -59,11 +64,6 @@
    "codigo": 71,
    "nombre": "2.60",
    "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás"
-  },
-  {
-   "codigo": 70,
-   "nombre": "2.59",
-   "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado"
   }
  ]
 }

@@ -3,12 +3,12 @@
  "nombre": "3.33",
  "archivo": "Estereo-3.33.apk",
  "sha256": "7d77e6b52bd118e56ad36a2d26250b3c690ea1d537301b319497b81245e5ab11",
- "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h.",
+ "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone.",
  "historia": [
   {
    "codigo": 46,
    "nombre": "3.33",
-   "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h."
+   "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone."
   },
   {
    "codigo": 45,

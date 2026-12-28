@@ -92,16 +92,17 @@ public final class Panel extends Piezas {
     private final Luego refresca = new Luego() { @Override public void es(JSONObject j) { ver(); } };
     private void copiar(String t, final String k) { new AlertDialog.Builder(this).setTitle(t).setMessage(k + "\n\nNo la pegues en un chat.").setPositiveButton("Copiar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("", k)); aviso("Copiada"); } }).show(); }
     private void invitar() {
-        final EditText e = campo("Nombre, por ejemplo: Sam"); e.setTextColor(0xFF111111);
-        new AlertDialog.Builder(this).setTitle("¿Para quién es?").setView(e).setNegativeButton("Cancelar", null).setPositiveButton("Generar código", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { final String n = e.getText().toString().trim(); try { pide("/panel/invitar", new JSONObject().put("para", n), new Luego() { @Override public void es(JSONObject j) { invitacion(n, j.optString("codigo")); ver(); } }); } catch (Exception x) { /* no pasa */ } } }).show();
+        // Un solo toque: genera el código para compartir, sin preguntar para quién (el nombre lo pone cada quien al registrarse).
+        try { pide("/panel/invitar", new JSONObject().put("para", ""), new Luego() { @Override public void es(JSONObject j) { invitacion("", j.optString("codigo")); ver(); } }); } catch (Exception x) { /* no pasa */ }
     }
     /** Muestra el código para que bajen la app y se enlacen, con opción de copiarlo o compartir todo (con la liga de descarga). */
     private void invitacion(final String n, final String c) {
-        final String apk = "https://github.com/gamontiel7-droid/Alexia/raw/main/Alexia.apk";
-        final String msg = (n.isEmpty() ? "Hola" : "Hola, " + n) + ". Te invito a usar Alexia, mi asistente de voz para Android.\n\n1) Baja la app aquí:\n" + apk + "\n\n2) Ábrela y mete tu código:\n" + c + "\n\n(O entra directo a este enlace, que hace las dos cosas y dura 7 días:\n" + Familia.CASA + "/i/" + c + ")";
-        new AlertDialog.Builder(this).setTitle("Invitación" + (n.isEmpty() ? "" : " para " + n))
-            .setMessage("Dale este código para que baje la app y se enlace:\n\n" + c + "\n\nO comparte el mensaje completo con la liga de descarga. Dura 7 días.")
-            .setPositiveButton("Compartir todo", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Mandar invitación")); } })
+        final String liga = Familia.CASA + "/i/" + c;
+        // Enlace que se adapta solo al celular (Android o iPhone) y guía la instalación y el registro.
+        final String msg = "Te invito a usar Alexia. Abre este enlace en tu celular y sigue los pasos:\n" + liga + "\n\nTu código, por si lo pide: " + c + "\n(Dura 7 días.)";
+        new AlertDialog.Builder(this).setTitle("Código de invitación")
+            .setMessage("Comparte este enlace (sirve en Android y en iPhone):\n\n" + liga + "\n\nO solo el código:  " + c + "\n\nDura 7 días.")
+            .setPositiveButton("Compartir", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Mandar invitación")); } })
             .setNeutralButton("Copiar código", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("codigo", c)); aviso("Código copiado: " + c); } })
             .setNegativeButton("Cerrar", null).show();
     }

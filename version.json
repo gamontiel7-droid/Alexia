@@ -1,10 +1,15 @@
 {
- "codigo": 86,
- "nombre": "2.75",
- "archivo": "Alexia-2.75.apk",
- "sha256": "0bd20355f4c87c14692a6c0ed319f3a19cd99fc3188b36bef763530f58582bd1",
- "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h.",
+ "codigo": 87,
+ "nombre": "2.76",
+ "archivo": "Alexia-2.76.apk",
+ "sha256": "8ec5056d010e76e54dbeafdfc8994f0afd29c8ce04c9ed4b4f1822fb30ea65eb",
+ "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone.",
  "historia": [
+  {
+   "codigo": 87,
+   "nombre": "2.76",
+   "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone."
+  },
   {
    "codigo": 86,
    "nombre": "2.75",
@@ -59,11 +64,6 @@
    "codigo": 76,
    "nombre": "2.65",
    "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca"
-  },
-  {
-   "codigo": 75,
-   "nombre": "2.64",
-   "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
   }
  ]
 }

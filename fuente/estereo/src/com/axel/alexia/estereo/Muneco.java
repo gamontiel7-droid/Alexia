@@ -17,7 +17,7 @@ final class Muneco {
     private float cambio = -9, golpe = -9;
     private final int c1, c2, c3;
     private final JSONArray extras;
-    private final boolean entero, gomi, persona, dibujo, comic;
+    private final boolean entero, gomi, persona, dibujo, comic, tortuga, marina;
     // La persona: sus rasgos salen de la foto o de como la describan.
     private final String cabello, cara, cejas, nariz, barba, vestido; private final int tez, cpelo; private final boolean bigote, aretes, pecas, suCara;
     /** El dibujo hecho a mano: {color, grosor, relleno} y sus puntos. */
@@ -32,7 +32,10 @@ final class Muneco {
 
     Muneco(JSONObject j) {
         forma = j.optString("forma", "gomi"); ojos = j.optString("ojos"); lentes = suLentes = j.optString("lentes"); boca = j.optString("boca"); cabeza = suCabeza = j.optString("cabeza"); cuello = suCuello = j.optString("cuello"); mano = suMano = j.optString("mano"); espalda = j.optString("espalda");
-        c1 = tinta(j.optString("c1"), 0xFFFF4FA3); c2 = tinta(j.optString("c2"), 0xFF38E1D6); c3 = tinta(j.optString("c3"), 0xFFFFE45C);
+        tortuga = forma.equals("tortuga"); marina = tortuga && !j.optString("medio").equals("tierra");
+        c1 = tortuga ? (marina ? 0xFF2E9E6E : 0xFF7A9A3A) : tinta(j.optString("c1"), 0xFFFF4FA3);
+        c2 = tortuga ? (marina ? 0xFF8FE0C0 : 0xFFBFD98A) : tinta(j.optString("c2"), 0xFF38E1D6);
+        c3 = tortuga ? 0xFFF2CE6B : tinta(j.optString("c3"), 0xFFFFE45C);
         extras = j.optJSONArray("extras");
         gomi = forma.equals("gomi"); persona = forma.equals("persona"); dibujo = forma.equals("dibujo"); comic = j.optString("estilo").equals("caricatura");
         cabello = j.optString("cabello", "corto"); cara = j.optString("cara", "ovalada"); cejas = j.optString("cejas"); nariz = j.optString("nariz", "chica"); barba = j.optString("barba"); vestido = j.optString("ropa", "playera");
@@ -42,7 +45,7 @@ final class Muneco {
             int n = tz.length(); trazos = new float[n][]; tzColor = new int[n]; tzGrueso = new float[n]; tzLleno = new boolean[n];
             for (int i = 0; i < n; i++) { JSONObject o = tz.optJSONObject(i); JSONArray q = o == null ? null : o.optJSONArray("p"); int m = q == null ? 0 : q.length() / 2 * 2; float[] v = new float[Math.max(4, m)]; for (int k = 0; k < m; k++) v[k] = (float) q.optDouble(k, 0); if (m == 2) { v[2] = v[0] + .1f; v[3] = v[1]; } trazos[i] = v; tzColor[i] = o == null ? 0 : tinta(o.optString("c"), 0xFF14101F); tzGrueso[i] = o == null ? 1 : (float) o.optDouble("g", 3); tzLleno[i] = o != null && o.optInt("r") == 1; }
         }
-        entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho|persona");
+        entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho|persona|tortuga");
         w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : entero ? 48 : 30;
         hombroY = gomi ? 24 : entero ? 12 : 14; caderaY = gomi ? 66 : entero ? 56 : 58;
         caraY = gomi ? 8 : entero ? -8 : -48; caraR = entero ? 40 : 46;
@@ -121,11 +124,13 @@ final class Muneco {
         if (esc && !baile.equals("maneja")) { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; }
         quieto(q, t);
         if (esc) escena(); else if (m == DORMIDO) dormir(); else if (m == OYENDO) nota(); else if (laptop) teclear(); else if (m == HABLANDO) hablar(); else if (baila) { bailar(); if (rol != 0) dueto(); } else gracias();
+        if (tortuga && !baila && m != DORMIDO && m != HABLANDO) tortugaMueve();
         float dg = t - golpe;
         if (dg >= 0 && dg < .9f) dolido(dg);
         float s = dg >= 0 && dg < .3f ? .75f : d >= 1 ? 1 : Math.min(1, d * (baila ? 16 : 9));
         for (int i = 0; i < N; i++) p[i] += (q[i] - p[i]) * s;
         g.guarda();
+        if (tortuga) tortugaFondo();
         sombra();
         g.mueve(p[X], p[Y]);
         g.guarda();
@@ -446,7 +451,39 @@ final class Muneco {
         if (persona) { cuerpo(); return; }
         g.tono(-10, 18, 62, claro(c1), c1);
         if (forma.equals("robot")) { g.color(c1); g.caja(-30, 4, 30, 62, 12, 0); g.color(oscuro(c1)); g.caja(-19, 14, 19, 44, 7, 0); for (int i = 0; i < 3; i++) { g.color(sen(t * 4 + i * 2) > 0 ? i == 0 ? 0xFF5CFFA0 : i == 1 ? c3 : c2 : 0xFF46506E); g.ovalo(-11 + i * 11, 24, 3.6f, 3.6f, 0); } g.color(c2); g.caja(-13, 33, -13 + 26 * (.55f + .45f * sen(t * 3)), 37, 2, 0); g.color(0xFF9AA8C4); g.caja(-8, -8, 8, 8, 3, 0); }
+        else if (tortuga) {
+            g.color(0xFFF2E0B0); g.ovalo(0, 46, 24, 24, 0); // panza clara
+            g.tono(-10, 8, 72, claro(c1), c1); g.ovalo(0, 30, 35, 33, 0); // caparazón
+            g.color(oscuro(c1)); g.arco(0, 30, 35, 33, 200, 140, 4); // orilla de abajo
+            g.color(alfa(c3, .92f)); g.ovalo(0, 16, 9, 8, 0); g.ovalo(0, 40, 9, 9, 0); // placas del centro
+            for (int k = -1; k <= 1; k += 2) { g.ovalo(k * 18, 24, 8, 8, 0); g.ovalo(k * 16, 44, 8, 8, 0); }
+            g.color(oscuro(c1)); for (int k = -1; k <= 1; k += 2) { g.linea(new float[]{k * 7, 12, k * 26, 30}, 2); g.linea(new float[]{0, 30, k * 24, 48}, 2); }
+        }
         else { g.ovalo(0, 34, 31, 34, 0); g.color(alfa(claro(c1), .75f)); g.ovalo(0, 38, 19, 24, 0); }
+    }
+    /** El mar o la tierra atrás de la tortuga. */
+    private void tortugaFondo() {
+        if (marina) {
+            for (int i = 0; i < 3; i++) { g.color(alfa(0xFF35B6E8, .33f)); float[] o = new float[22]; for (int j = 0; j <= 10; j++) { float xx = -100 + j * 20; o[j * 2] = xx; o[j * 2 + 1] = -46 + i * 46 + 6 * sen(xx * .05f + t * 1.3f + i); } g.linea(o, 5); }
+            for (int i = 0; i < 7; i++) { float bt = (t * .35f + i * .32f) % 1f; g.color(alfa(0xFFBFEBFF, .55f * (1 - bt))); float bx = -70 + i * 22 + 7 * sen(t * 2 + i); float r = 2.5f + i % 3; g.ovalo(bx, 96 - 170 * bt, r, r, 0); }
+        } else {
+            g.color(0xFF6B4A2A); g.caja(-110, 100, 110, 140, 0, 0); g.color(0xFF3F7D38); g.caja(-110, 94, 110, 103, 0, 0);
+            for (int i = -5; i <= 5; i++) { g.color(0xFF4E9A46); float gx = i * 20 + 4 * sen(t * .7f + i); g.linea(new float[]{gx, 100, gx - 5 + 3 * sen(t * 2 + i), 84, gx + 2, 100}, 3); }
+            g.color(0xFF59C24A); g.figura(new float[]{36, 92, 50, 78, 62, 92, 50, 100}, true, 0); g.color(0xFF2F7A2A); g.linea(new float[]{37, 92, 61, 92}, 1.6f);
+        }
+    }
+    /** Nada (marina) o camina y come (tierra). */
+    private void tortugaMueve() {
+        if (marina) {
+            q[Y] = 5 * sen(t * 1.5f); q[G] = 7 * sen(t * 1.5f); q[CG] = 5 * sen(t * 1.5f + .6f); q[BOCA] = .12f;
+            q[AI] = 80 + 55 * sen(t * 3); q[BI] = 120 + 20 * sen(t * 3); q[AD] = 80 - 55 * sen(t * 3); q[BD] = 120 - 20 * sen(t * 3);
+            q[PIX] = 5 * sen(t * 3); q[PDX] = -5 * sen(t * 3); q[PIY] = 3 * sen(t * 3); q[PDY] = -3 * sen(t * 3);
+        } else {
+            boolean come = t % 8 > 6f;
+            q[G] = 3 * sen(t * 1.4f); q[PIX] = 9 * sen(t * 2.6f); q[PDX] = -9 * sen(t * 2.6f);
+            if (come) { q[CY] = 11; q[Y] = 6; q[CG] = 0; q[BOCA] = .55f * Math.abs(sen(t * 11)); q[AI] = 60; q[BI] = 150; q[AD] = 60; q[BD] = 150; }
+            else { q[Y] = 1.5f * Math.abs(sen(t * 2.6f)); q[AI] = 40 + 8 * sen(t * 2.6f); q[AD] = 40 - 8 * sen(t * 2.6f); q[BI] = -44; q[BD] = -44; q[BOCA] = .12f; }
+        }
     }
     private void testa() {
         float y = caraY;

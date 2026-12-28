@@ -1,10 +1,15 @@
 {
- "codigo": 41,
- "nombre": "3.28",
- "archivo": "Estereo-3.28.apk",
- "sha256": "1a342274832b5f7fbda4799470aa1a14f5fdc195a15dc99ceac72f885e2c787e",
- "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca",
+ "codigo": 42,
+ "nombre": "3.29",
+ "archivo": "Estereo-3.29.apk",
+ "sha256": "ecd5591c60ab4a1887eaeb43bb28b04dbc6112fa6802c1748ec034a4edb87ef0",
+ "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia",
  "historia": [
+  {
+   "codigo": 42,
+   "nombre": "3.29",
+   "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia"
+  },
   {
    "codigo": 41,
    "nombre": "3.28",

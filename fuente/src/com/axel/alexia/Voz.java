@@ -1119,7 +1119,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (platica == 0) tono(ToneGenerator.TONE_PROP_BEEP); // en la platica no hay tono: contesta y te toca
         if (co != null) sigueCorrido(mio, co);
         else h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, platica == 0 ? 200 : 120);
-        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) { segunda = true; nadaOido("No te escuché"); } } }, 21000);
+        h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno && estado == OYENDO) { segunda = true; nadaOido("No te escuché"); } } }, 12000);
     }
 
     // ---------- Quien entiende la voz: algunos telefonos (POCO, Xiaomi) traen de fabrica uno sin español ----------
@@ -1209,6 +1209,10 @@ public final class Voz extends Service implements Control.Dueno {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, idioma);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        // En lugares con ruido, que corte pronto tras un silencio y no se quede escuchando.
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         if (fuera) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         if (co != null) try {
@@ -1322,6 +1326,7 @@ public final class Voz extends Service implements Control.Dueno {
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
         if (!ajena && contestaAgua(texto)) return;
+        if (!ajena && contestaLugar(texto)) return;
         if (!ajena && familiarBloqueado(texto, o)) return;
         if (!ajena && deRecuerdos(texto)) return;
         if (platica > 0 && Comandos.despide(texto)) { acabarPlatica(); decir("Aquí estoy.", null, false); return; }
@@ -1357,6 +1362,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (deTraje(texto)) return;
         if (deCercano(texto)) return;
         if (deBienestar(texto)) return;
+        if (!ajena && deFamilia(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -1827,12 +1833,53 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     // ---------- "Vamos al BBVA mas cercano" ----------
+    private List<Lugar> cercaLista; private int cercaIdx; private String cercaQue = ""; private long cercaHora = 0;
     private boolean deCercano(String texto) {
         final String q = Cercano.de(texto);
         if (q.isEmpty()) return false;
         if (!internet()) { decir("Sin internet no puedo ver cuál está más cerca. Lo busco en el mapa.", new Runnable() { @Override public void run() { irA(Mapas.enlace(prefiereGoogle(), q, null)); } }, false); return true; }
-        decir("Busco " + q + ", lo más cercano.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("cercano", q), "el buscador"); } }, false);
+        final double[] loc = ubicacion();
+        if (loc == null) { decir("Busco " + q + ", lo más cercano.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("cercano", q), "el buscador"); } }, false); return true; }
+        // Con tu ubicación lo busca solo y abre la ruta, sin que tengas que tocar el teléfono.
+        estado = PENSANDO; aviso = "Buscando " + q + "…"; final int mio = ++turno;
+        buscador.execute(new Runnable() { @Override public void run() {
+            List<Lugar> l = new ArrayList<Lugar>();
+            try { l = Sitios.cerca(q, loc[0], loc[1], new double[]{2.5, 6, 15}); } catch (Exception e) { /* se cae al buscador */ }
+            final List<Lugar> z = l;
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado || mio != turno) return;
+                if (z.isEmpty()) { decir("No encontré " + q + " cerca. Te abro el buscador.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("cercano", q), "el buscador"); } }, false); return; }
+                cercaLista = z; cercaIdx = 0; cercaQue = q; vamosAlCercano();
+            } });
+        } });
         return true;
+    }
+    private void vamosAlCercano() {
+        Lugar l = cercaLista.get(cercaIdx);
+        String[] a = l.punto.split(",");
+        final String u = Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])});
+        cercaHora = SystemClock.elapsedRealtime();
+        decir("El más cercano es " + l.nombre + (l.calle.isEmpty() ? "" : ", en " + l.calle) + (l.km > 0 ? ", a " + Cercano.distancia(l.km) : "") + ". Abro la ruta. Si no es ese, di: otro.", new Runnable() { @Override public void run() { irA(u); } }, true);
+    }
+    /** "otro", "ese no", "la segunda": cambia de lugar de los que encontró. */
+    private boolean contestaLugar(String texto) {
+        if (cercaLista == null || SystemClock.elapsedRealtime() - cercaHora > 60000) { cercaLista = null; return false; }
+        int c = Sitios.cual(texto, cercaLista.size());
+        if (c == -1) return false;
+        if (c == -2) { if (++cercaIdx >= cercaLista.size()) { cercaLista = null; decir("Ya no tengo más " + cercaQue + " cerca.", null, false); return true; } }
+        else cercaIdx = c;
+        vamosAlCercano();
+        return true;
+    }
+    /** La última ubicación conocida del teléfono. null si no hay permiso o no hay. */
+    private double[] ubicacion() {
+        if (!Telefono.tiene(this, android.Manifest.permission.ACCESS_FINE_LOCATION) && !Telefono.tiene(this, android.Manifest.permission.ACCESS_COARSE_LOCATION)) return null;
+        try {
+            android.location.LocationManager m = (android.location.LocationManager) getSystemService(LOCATION_SERVICE);
+            android.location.Location mejor = null;
+            for (String x : new String[]{"gps", "network", "passive"}) try { android.location.Location l = m.getLastKnownLocation(x); if (l != null && (mejor == null || l.getTime() > mejor.getTime())) mejor = l; } catch (RuntimeException e) { /* ese no está */ }
+            return mejor == null ? null : new double[]{mejor.getLatitude(), mejor.getLongitude()};
+        } catch (RuntimeException e) { return null; }
     }
     /** El buscador ya vio cual es: se dice y se abre la ruta sola. l null: no se pudo comparar. */
     void vamosA(final String q, final Lugar l) {
@@ -3078,6 +3125,23 @@ public final class Voz extends Service implements Control.Dueno {
         if (bo.startsWith("tomar") || r == 1) { aguaPreg = 0; Bienestar.tomar(this, bo.startsWith("tomar") ? Integer.parseInt(bo.split("\\|")[1]) : 1); decir((Bienestar.metaAgua(this) ? "¡Felicidades, ya llegaste a tu meta! " : "¡Bien! ") + Bienestar.diceAgua(this), null, false); return true; }
         if (r == 0) { aguaPreg = 0; decir("Está bien, al rato te recuerdo.", null, false); return true; }
         return false;
+    }
+    /** El dueño pregunta por voz si hay mensajes de la familia. */
+    private boolean deFamilia(String texto) {
+        if (Familia.familiar(this) || Datos.p(this).getString("panel_llave", "").isEmpty()) return false;
+        if (!Comandos.limpiar(texto).matches(".*\\b(mensajes? de (?:la )?familia|que me (?:escribio|escribieron|mando|mandaron) (?:la )?familia|hay (?:algun )?mensaje de (?:la )?familia|tengo mensajes de (?:la )?familia|que (?:dice|dicen|quiere|quieren) (?:la )?familia)\\b.*")) return false;
+        estado = PENSANDO; final int mio = ++turno;
+        red.execute(new Runnable() { @Override public void run() {
+            String dice;
+            try {
+                org.json.JSONArray l = Familia.pedir("GET", "/panel/lista", Datos.p(Voz.this).getString("panel_llave", ""), null).getJSONArray("personas");
+                StringBuilder s = new StringBuilder(); int n = 0;
+                for (int i = 0; i < l.length(); i++) { org.json.JSONObject x = l.getJSONObject(i); int nu = x.optInt("nuevos"); if (nu > 0) { n += nu; s.append(s.length() == 0 ? "" : "; ").append(x.optString("nombre")).append(", ").append(nu).append(nu == 1 ? " mensaje" : " mensajes"); } }
+                dice = n == 0 ? "No tienes mensajes nuevos de la familia." : "Tienes " + n + (n == 1 ? " mensaje nuevo" : " mensajes nuevos") + " de la familia: " + s + ". Ábrelo en el panel para leerlo y contestar.";
+            } catch (Exception e) { dice = "No pude revisar los mensajes de la familia ahorita."; }
+            final String z = dice; h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
+        } });
+        return true;
     }
     private boolean deBienestar(String texto) {
         String o = Bienestar.orden(texto);

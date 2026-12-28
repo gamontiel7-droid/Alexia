@@ -34,6 +34,8 @@ public final class Redes extends Piezas {
             gr.addView(interruptor("Buscar WiFi gratis cuando me quede sin internet", "wifi_gratis", false));
             gratisTxt = texto("", 18, TEXTO); gr.addView(gratisTxt);
             gr.addView(texto("Nunca entro a redes con contraseña ajena. En un WiFi gratis cualquiera puede espiar: ahí no abras tu banco ni metas contraseñas; úsalo solo para lo urgente, como buscar, mapas o un mensaje. El WiFi y el GPS deben estar encendidos.", 15, SUAVE));
+            gr.addView(texto("Si la red pide registrarte o aceptar (cafés, hoteles, aeropuertos), yo no meto tus datos. Toca el botón de abajo para abrir su página y acepta tú, viendo qué aceptas.", 15, SUAVE));
+            gr.addView(boton("Abrir la página de la red", new Runnable() { @Override public void run() { ir(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://neverssl.com")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } }), alto());
             gr.addView(boton("Encender el WiFi", new Runnable() { @Override public void run() { wifi(Redes.this); } }), alto());
         }
         LinearLayout a = tarjeta(l, "Mis datos móviles"); uso = texto("", 20, TEXTO); a.addView(uso);
@@ -77,6 +79,6 @@ public final class Redes extends Piezas {
     }
     private final android.os.Handler hh = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable late = new Runnable() { @Override public void run() { if (!isDestroyed()) { ver(); hh.postDelayed(this, 6000); } } };
-    @Override protected void onResume() { super.onResume(); hh.removeCallbacks(late); hh.post(late); }
+    @Override protected void onResume() { super.onResume(); Vigia.poner(this); hh.removeCallbacks(late); hh.post(late); }
     @Override protected void onPause() { super.onPause(); hh.removeCallbacks(late); }
 }

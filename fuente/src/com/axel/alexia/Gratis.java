@@ -38,6 +38,13 @@ final class Gratis {
     static boolean hayInternet(Context c) {
         try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE); android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork()); return k != null && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); } catch (RuntimeException e) { return true; }
     }
+    /** Conectado a un WiFi que pide aceptar o registrarse (portal) antes de dar internet. */
+    static boolean portal(Context c) {
+        try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork());
+            return k != null && k.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) && !k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL);
+        } catch (RuntimeException e) { return false; }
+    }
     /** El telefono ya esta en una de las redes gratis que sugerimos. */
     static boolean enGratis(Context c) {
         try { WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE); android.net.wifi.WifiInfo i = w.getConnectionInfo(); if (i == null) return false; String s = i.getSSID(); if (s == null) return false; s = s.replaceAll("^\"|\"$", ""); return ("\n" + Datos.p(c).getString("gratis_sug", "") + "\n").contains("\n" + s + "\n"); } catch (RuntimeException e) { return false; }
@@ -50,7 +57,9 @@ final class Gratis {
         if (Build.VERSION.SDK_INT < 29 || !p.getBoolean("wifi_gratis", false)) { limpiar(c); return; }
         WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (w == null || !w.isWifiEnabled()) { fija(p, "Prende el WiFi para que pueda buscar redes gratis."); return; }
-        if (hayInternet(c)) { fija(p, enGratis(c) ? "Conectado a WiFi gratis. No metas datos importantes aquí." : "Tienes internet. Vigilando por si se cae."); return; }
+        if (hayInternet(c)) { p.edit().putBoolean("gratis_portal", false).apply(); fija(p, enGratis(c) ? "Conectado a WiFi gratis. No metas datos importantes aquí." : "Tienes internet. Vigilando por si se cae."); return; }
+        if (portal(c)) { p.edit().putBoolean("gratis_portal", true).apply(); fija(p, "Hay WiFi gratis, pero esta red pide que te registres o aceptes. Ábrela para entrar; no meto tus datos."); return; }
+        p.edit().putBoolean("gratis_portal", false).apply();
         try { w.startScan(); } catch (RuntimeException e) { /* Android limita los escaneos; se usa el último */ }
         List<Red> abiertas = new ArrayList<Red>();
         try { for (ScanResult s : w.getScanResults()) if (abierta(s.capabilities)) abiertas.add(new Red(s.SSID, s.level)); } catch (RuntimeException e) { fija(p, "Para buscar WiFi necesito que el GPS esté encendido."); return; }
@@ -72,7 +81,7 @@ final class Gratis {
     static void limpiar(Context c) {
         SharedPreferences p = Datos.p(c); if (!p.contains("gratis_sug") && !p.contains("gratis_estado")) return;
         if (Build.VERSION.SDK_INT >= 29) try { WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE); if (w != null) w.removeNetworkSuggestions(viejas(p)); } catch (RuntimeException e) { /* nada que quitar */ }
-        p.edit().remove("gratis_sug").remove("gratis_estado").apply();
+        p.edit().remove("gratis_sug").remove("gratis_estado").remove("gratis_portal").apply();
     }
     private Gratis() { }
 }

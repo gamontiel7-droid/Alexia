@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 /** Los personajes: los que vienen de cajon, los que diseña Axel, y como se los pide. Todos originales. */
 final class Traje {
-    static final String FORMAS = "gomi|robot|gato|perro|conejo|oso|ajolote|buho|radio|casete|estrella|nube|planeta|gota|fantasma|cactus|taza|foco|bola|persona|dibujo", OJOS = "redondos|grandes|felices|pestanas|pixel", LENTES = "redondos|sol|estrella", BOCAS = "sonrisa|risa|linea",
+    static final String FORMAS = "gomi|robot|gato|perro|conejo|oso|ajolote|buho|radio|casete|estrella|nube|planeta|gota|fantasma|cactus|taza|foco|bola|tortuga|persona|dibujo", OJOS = "redondos|grandes|felices|pestanas|pixel", LENTES = "redondos|sol|estrella", BOCAS = "sonrisa|risa|linea",
             CABEZAS = "gorra|sombrero|vaquero|corona|mono|flor|audifonos|antena|copete|mohicana|fedora|vueltiao|gorro", CUELLOS = "corbata|mono|bufanda|collar|cadena|paliacate", MANOS = "microfono|maracas|guitarra|trompeta|flor|rosa|saxofon|luces", ESPALDAS = "capa|alas|mochila";
     static final String GOMI = "{\"nombre\":\"Gomi\",\"forma\":\"gomi\",\"c1\":\"#FF4FA3\",\"c2\":\"#38E1D6\",\"c3\":\"#FFE45C\"}";
     /** De donde se parte para crear uno: una bolita sin nada puesto. */
@@ -32,6 +32,7 @@ final class Traje {
             String f = Comandos.limpiar(j.optString("forma"));
             if (!f.matches(FORMAS)) return "";
             r.put("nombre", nombre(j.optString("nombre"))).put("forma", f);
+            if (f.equals("tortuga")) r.put("medio", Comandos.limpiar(j.optString("medio")).equals("tierra") ? "tierra" : "marina");
             for (String c : new String[]{"c1", "c2", "c3"}) if (j.optString(c).matches("#[0-9A-Fa-f]{6}")) r.put(c, j.optString(c).toUpperCase(java.util.Locale.ROOT));
             String[][] k = {{"ojos", OJOS}, {"lentes", LENTES}, {"boca", BOCAS}, {"cabeza", CABEZAS}, {"cuello", CUELLOS}, {"mano", MANOS}, {"espalda", ESPALDAS}};
             for (String[] x : k) { String v = Comandos.limpiar(j.optString(x[0])).replace("ñ", "n"); if (v.matches(x[1])) r.put(x[0], v); }
@@ -87,11 +88,12 @@ final class Traje {
 
     /** Lo que se le pide a Gemini: devuelve el personaje completo con el cambio. */
     static String pide(String traje, String platica, String dicho) {
-        return "Diseñas con Axel el personaje animado de su asistente. Se dibuja con piezas. Personaje actual: " + traje + "\nLo que han platicado: " + (platica.isEmpty() ? "nada" : platica) + "\nAxel dice: \"" + dicho.replace('"', '\'') + "\"\n"
+        return "Diseñas con " + Yo.nombre + " el personaje animado de su asistente. Se dibuja con piezas. Personaje actual: " + traje + "\nLo que han platicado: " + (platica.isEmpty() ? "nada" : platica) + "\n" + Yo.nombre + " dice: \"" + dicho.replace('"', '\'') + "\"\n"
             + "Haz el cambio y contesta SOLO un JSON {\"decir\":\"...\",\"personaje\":{...}}. personaje va COMPLETO, conservando lo que no pidió cambiar. Campos: nombre; forma (una de " + FORMAS.replace('|', ',') + "; gomi es una gelatina peluda que cambia de color entre c1, c2 y c3; bola es un círculo); c1 color principal, c2 secundario, c3 de los accesorios, en #RRGGBB; "
             + "ojos (" + OJOS.replace('|', ',') + "); lentes (vacío," + LENTES.replace('|', ',') + "); boca (" + BOCAS.replace('|', ',') + "); cabeza (vacío," + CABEZAS.replace('|', ',') + "; mono es moño, mohicana es cresta de rock, fedora sombrero elegante, vueltiao sombrero de cumbia, gorro tejido); cuello (vacío," + CUELLOS.replace('|', ',') + "); mano (vacío," + MANOS.replace('|', ',') + "); espalda (vacío," + ESPALDAS.replace('|', ',') + "); "
             + "extras: hasta 14 piezas para lo que no exista arriba (bigote, cejas, manchas, escudo, cuernos, pelo): {p: cabeza o cuerpo, f: circulo,caja,triangulo o linea, x, y (centro de esa parte es 0,0; y positivo es abajo; la cabeza mide unos 90 de ancho y 80 de alto, el cuerpo 60 por 60; los ojos están en x -16 y 16, y -6; la boca en y 18), w, h, g giro en grados, c color}. No tapes los ojos ni la boca. "
             + PERSONA + "Conserva el campo estilo si ya viene; si pide estilo caricatura o de historieta, pon estilo: caricatura. "
+            + "Si pide una tortuga, usa forma tortuga y el campo medio: marina (nada en el mar) o tierra (camina y come en la tierra). Si no dijo cuál, en decir pregúntale si la quiere marina o de tierra, y pon medio marina mientras. "
             + "Si la idea trae varias cosas, hazlas todas. "
             + "REGLA: solo personajes originales. Si pide uno conocido de una serie, película, juego, caricatura o marca, o parecido a uno, no copies ni su figura, ni su ropa, ni su peinado, ni sus colores, ni su nombre: haz uno nuevo que dé esa sensación (energía, valentía, nostalgia, ternura) con otra forma y otros colores, y dilo en una frase corta. "
             + "decir: una o dos frases amables, con educación y sin palabras de barrio: qué cambiaste y UNA pregunta corta para seguir ajustando, con dos opciones concretas. De vez en cuando pregunta si ya se quedan con ese.";
@@ -108,8 +110,10 @@ final class Traje {
             JSONObject j = new JSONObject(traje);
             String t = " " + Comandos.limpiar(dicho).replace("ñ", "n") + " ";
             boolean ya = false, quita = t.matches(".* (quita|quitale|sin|borra) .*");
-            String[][] f = {{"robot", "robots?"}, {"gato", "gat[oa]|michi"}, {"perro", "perr[oa]"}, {"conejo", "conej[oa]"}, {"oso", "os[oa]"}, {"ajolote", "ajolote"}, {"buho", "buho|lechuza"}, {"radio", "radio"}, {"casete", "casete|cassette"}, {"estrella", "estrella"}, {"nube", "nube"}, {"planeta", "planeta"}, {"gota", "gota"}, {"fantasma", "fantasma"}, {"cactus", "cactus|nopal"}, {"taza", "taza|cafe"}, {"foco", "foco"}, {"persona", "persona|humano|humana|hombre|mujer|muchach[oa]|señora?|chav[oa]"}, {"gomi", "gomi|gelatina|peludo"}, {"bola", "bola|circulo"}};
-            if (!quita) for (String[] x : f) if (t.matches(".* (" + x[1] + ") .*")) { j.put("forma", x[0]); ya = true; break; }
+            String[][] f = {{"robot", "robots?"}, {"tortuga", "tortugas?"}, {"gato", "gat[oa]|michi"}, {"perro", "perr[oa]"}, {"conejo", "conej[oa]"}, {"oso", "os[oa]"}, {"ajolote", "ajolote"}, {"buho", "buho|lechuza"}, {"radio", "radio"}, {"casete", "casete|cassette"}, {"estrella", "estrella"}, {"nube", "nube"}, {"planeta", "planeta"}, {"gota", "gota"}, {"fantasma", "fantasma"}, {"cactus", "cactus|nopal"}, {"taza", "taza|cafe"}, {"foco", "foco"}, {"persona", "persona|humano|humana|hombre|mujer|muchach[oa]|señora?|chav[oa]"}, {"gomi", "gomi|gelatina|peludo"}, {"bola", "bola|circulo"}};
+            if (!quita) for (String[] x : f) if (t.matches(".* (" + x[1] + ") .*")) { j.put("forma", x[0]); if (x[0].equals("tortuga")) j.put("medio", t.matches(".*\\b(tierra|terrestre|caminando|comiendo)\\b.*") ? "tierra" : "marina"); ya = true; break; }
+            if (j.optString("forma").equals("tortuga") && t.matches(".*\\b(de tierra|terrestre|caminando)\\b.*")) { j.put("medio", "tierra"); ya = true; }
+            if (j.optString("forma").equals("tortuga") && t.matches(".*\\b(marina|de mar|nadando|en el mar|del mar)\\b.*")) { j.put("medio", "marina"); ya = true; }
             String[][] a = {{"cabeza", "gorra", "gorra|cachucha"}, {"cabeza", "vaquero", "vaquero|tejana"}, {"cabeza", "sombrero", "sombrero|charro"}, {"cabeza", "corona", "corona"}, {"cabeza", "audifonos", "audifonos"}, {"cabeza", "antena", "antenas?"}, {"cabeza", "copete", j.optString("forma").equals("persona") ? "nada de esto" : "copete|pelo|cabello"}, {"cabeza", "flor", "flor en la cabeza"}, {"cabeza", "mono", "mono"}, {"cuello", "corbata", "corbata"}, {"cuello", "bufanda", "bufanda"}, {"cuello", "collar", "collar|cadena"}, {"mano", "microfono", "microfono"}, {"mano", "maracas", "maracas"}, {"mano", "guitarra", "guitarra"}, {"mano", "trompeta", "trompeta"}, {"espalda", "capa", "capa"}, {"espalda", "alas", "alas"}, {"espalda", "mochila", "mochila"}, {"lentes", "sol", "lentes (?:de sol|oscuros|negros)"}, {"lentes", "redondos", "lentes|anteojos"}, {"ojos", "pestanas", "pestanas"}, {"ojos", "grandes", "ojos grandes|ojotes"}};
             String puesto = "";
             for (String[] x : a) if (!puesto.contains(x[0]) && t.matches(".* (?:" + x[2] + ") .*")) { if (quita) j.remove(x[0]); else j.put(x[0], x[1]); puesto += x[0]; ya = true; }

@@ -223,7 +223,7 @@ public final class Disenar extends Piezas {
                 if (isDestroyed()) return;
                 if (x[1].isEmpty()) { sencillo(t, hablado); return; }
                 if (traje.equals(de)) { String nu = Traje.conTrazos(x[1], de); if (nu.isEmpty()) { sencillo(t, hablado); return; } cambiar(nu, true); }
-                platica = (platica + " Axel: " + t + ". Tú: " + x[0]); if (platica.length() > 1400) platica = platica.substring(platica.length() - 1400);
+                platica = (platica + " " + Yo.nombre + ": " + t + ". Tú: " + x[0]); if (platica.length() > 1400) platica = platica.substring(platica.length() - 1400);
                 contesta(x[0].isEmpty() ? "¿Así te gusta, o le cambio algo?" : Trato.decente(x[0]), hablado, true);
             } });
         } }, "disena").start();

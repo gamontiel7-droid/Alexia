@@ -34,7 +34,7 @@ public final class Vigia extends BroadcastReceiver {
     private static void poner(Context c, long en) {
         AlarmManager m = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent p = PendingIntent.getBroadcast(c, 61, new Intent(c, Vigia.class).setAction("vigia"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        if (Datos.p(c).getString("gr_codigo", "").isEmpty()) { m.cancel(p); return; }
+        if (Datos.p(c).getString("gr_codigo", "").isEmpty() && !Datos.p(c).getBoolean("wifi_gratis", false)) { m.cancel(p); return; }
         long cuando = SystemClock.elapsedRealtime() + en;
         try { m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, cuando, p); }
         catch (RuntimeException e) { try { m.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, cuando, p); } catch (RuntimeException x) { /* sin alarmas */ } }
@@ -43,6 +43,8 @@ public final class Vigia extends BroadcastReceiver {
     @Override public void onReceive(final Context c, Intent i) {
         poner(c);
         if (Voz.actual != null) { if (Voz.actual.buscar != null) Voz.actual.buscar.cuidar(); return; }
+        try { Gratis.revisar(c); } catch (RuntimeException e) { /* a la otra */ } // el WiFi gratis sigue aunque Alexia esté apagada
+        if (Datos.p(c).getString("gr_codigo", "").isEmpty()) return; // sin grupo, solo era el WiFi
         final PendingResult r = goAsync();
         preguntar(c.getApplicationContext(), new Runnable() { @Override public void run() { r.finish(); } });
     }

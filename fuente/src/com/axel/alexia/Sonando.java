@@ -36,7 +36,7 @@ public final class Sonando extends Piezas {
         reloj = texto("", 76, TEXTO); reloj.setGravity(Gravity.CENTER); reloj.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         l.addView(reloj);
         Calendar c = Calendar.getInstance();
-        TextView t = texto(d.tipo.equals(Cita.TIEMPO) ? "Se cumplió el tiempo" : d.alarma() ? Cita.saludo(c.get(Calendar.HOUR_OF_DAY)) + ", Axel" : d.texto, 30, TEXTO); t.setGravity(Gravity.CENTER); t.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView t = texto(d.tipo.equals(Cita.TIEMPO) ? "Se cumplió el tiempo" : d.alarma() ? Cita.saludo(c.get(Calendar.HOUR_OF_DAY)) + ", " + Yo.nombre : d.texto, 30, TEXTO); t.setGravity(Gravity.CENTER); t.setTypeface(Typeface.DEFAULT_BOLD);
         l.addView(t);
         l.addView(grande("Apagar", 0xFF1B8A4B, 120, new Runnable() { @Override public void run() { if (Despertar.actual != null) Despertar.actual.apagar(); finish(); } }));
         if (d.tipo.equals(Cita.ALARMA)) l.addView(grande("Ya desperté, deja la música", 0xFF2A3B5C, 76, new Runnable() { @Override public void run() { if (Despertar.actual != null) Despertar.actual.soloMusica(); finish(); } }));

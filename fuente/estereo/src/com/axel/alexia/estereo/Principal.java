@@ -167,7 +167,7 @@ public final class Principal extends Activity {
             ver(verde, e.llamada == 1); ver(rojo, e.llamada != 0);
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
-            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.fase == Enlazado.SOLO && e.modo == 0 ? linea() : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
+            poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : !Enlazado.puede(Principal.this) ? "⚠ Falta un permiso. Toca el botón amarillo de abajo para que Waze abra solo y regrese tu pantalla tras la reversa." : e.fase == Enlazado.SOLO && e.modo == 0 ? linea() : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
             poner(abajo, e.libroModo ? "🎧 Modo audiolibro" : e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
@@ -357,7 +357,7 @@ public final class Principal extends Activity {
         // Solo aparece cuando hay version nueva.
         Button ac = nuevoActualizar(); px(ac, 18 * u); ac.setPadding(0, 0, 0, 0); ac.setVisibility(View.GONE); en(f, ac, 76 * u, H - 60 * u, 118 * u, 52 * u); ac.setMaxLines(2); px(ac, 14 * u);
         if (!Enlazado.puede(this)) {
-            Button per = boton("Dar permiso para abrir mapas solos", 0xFFFFB703, OSCURO, 0, new Runnable() { @Override public void run() {
+            Button per = boton("⚠ Falta permiso: tócame (para Waze y la reversa)", 0xFFFFB703, OSCURO, 0, new Runnable() { @Override public void run() {
                 try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (RuntimeException x) { e.aviso = "Este estéreo no tiene esa opción"; }
             } });
             px(per, 17 * u); per.setMaxLines(2); en(f, per, 10 * u, H - 128 * u, 270 * u, 56 * u);

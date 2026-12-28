@@ -1,10 +1,15 @@
 {
- "codigo": 46,
- "nombre": "3.33",
- "archivo": "Estereo-3.33.apk",
- "sha256": "7d77e6b52bd118e56ad36a2d26250b3c690ea1d537301b319497b81245e5ab11",
- "cambios": "Nueva función Recetas y ayudas: pide una receta o un consejo (quitar el sarro, etc.), te da el paso a paso, te lo lee y abre los mejores videos de YouTube, TikTok y Facebook.",
+ "codigo": 47,
+ "nombre": "3.34",
+ "archivo": "Estereo-3.34.apk",
+ "sha256": "3406c813abee511d5fa3e4ea7f44e59f053ca16a284bad9a34a9a5097eb060a3",
+ "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché.",
  "historia": [
+  {
+   "codigo": 47,
+   "nombre": "3.34",
+   "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché."
+  },
   {
    "codigo": 46,
    "nombre": "3.33",
@@ -59,11 +64,6 @@
    "codigo": 36,
    "nombre": "3.23",
    "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
-  },
-  {
-   "codigo": 35,
-   "nombre": "3.22",
-   "cambios": "Botón Animar: con él apagado, el personaje solo toma nota y busca"
   }
  ]
 }

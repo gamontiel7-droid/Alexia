@@ -348,9 +348,11 @@ public final class Enlazado extends Service {
     /** Con el coche andando y sin musica, el muñeco va manejando. */
     private boolean andando() { return rapidez > 2.5f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; }
     String baile() {
-        boolean rapido = rapidez > 22.2f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; // mas de 80 km/h
-        if (fase == LISTO) { if (andando()) return rapido ? "panico" : "maneja"; return baileTel; } // manejando manda; si no, lo que diga el telefono (musica, audiolibro)
-        if (andando()) return rapido ? "panico" : "maneja";
+        boolean reciente = android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000;
+        boolean conduce = rapidez > 11.1f && reciente; // mas de 40 km/h: ya va conduciendo, manda sobre el baile
+        boolean rapido = rapidez > 22.2f && reciente;  // mas de 80 km/h: susto
+        if (fase == LISTO) { if (conduce) return rapido ? "panico" : "maneja"; return baileTel; } // conducir manda; si no, lo que diga el telefono (musica, audiolibro)
+        if (conduce) return rapido ? "panico" : "maneja";
         if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r;
     }
     private void leer(JSONObject j) {

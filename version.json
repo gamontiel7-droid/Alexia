@@ -1,10 +1,15 @@
 {
- "codigo": 88,
- "nombre": "2.77",
- "archivo": "Alexia-2.77.apk",
- "sha256": "7a1d9706f14eb33330d9ed9ee119dc913b0d655682fbe73bfd28481aa0f55f15",
- "cambios": "Nueva función Recetas y ayudas: pide una receta o un consejo (quitar el sarro, etc.), te da el paso a paso, te lo lee y abre los mejores videos de YouTube, TikTok y Facebook.",
+ "codigo": 89,
+ "nombre": "2.78",
+ "archivo": "Alexia-2.78.apk",
+ "sha256": "d65090857204ff1358a54644199321418448c460e7d9b69c2ce61f80778e794e",
+ "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché.",
  "historia": [
+  {
+   "codigo": 89,
+   "nombre": "2.78",
+   "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché."
+  },
   {
    "codigo": 88,
    "nombre": "2.77",
@@ -59,11 +64,6 @@
    "codigo": 78,
    "nombre": "2.67",
    "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy"
-  },
-  {
-   "codigo": 77,
-   "nombre": "2.66",
-   "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia"
   }
  ]
 }

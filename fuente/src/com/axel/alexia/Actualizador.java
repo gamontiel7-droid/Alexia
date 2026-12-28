@@ -163,8 +163,9 @@ public final class Actualizador extends BroadcastReceiver {
 
     /** La pagina de descargas tarda hasta 5 minutos en enterarse de una version nueva; esta otra direccion lo sabe en seguida. */
     private static String datos(String cual) throws IOException {
-        try { return new String(bajar("https://api.github.com/repos/gamontiel7-droid/Alexia/contents/" + cual + "?ref=main", 20000), "UTF-8"); }
-        catch (IOException e) { return new String(bajar(BASE + cual + "?t=" + System.currentTimeMillis() / 60000, 20000), "UTF-8"); }
+        long t = System.currentTimeMillis(); // marca única cada vez: evita que GitHub devuelva una versión vieja en caché
+        try { return new String(bajar("https://api.github.com/repos/gamontiel7-droid/Alexia/contents/" + cual + "?ref=main&t=" + t, 20000), "UTF-8"); }
+        catch (IOException e) { return new String(bajar(BASE + cual + "?t=" + t, 20000), "UTF-8"); }
     }
     /** Baja a un archivo; si se corta, sigue desde donde iba. */
     private static void bajar(String archivo, java.io.File f, int t) throws Exception {

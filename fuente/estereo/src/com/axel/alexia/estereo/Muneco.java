@@ -121,7 +121,7 @@ final class Muneco {
         boolean laptop = m == PENSANDO || m == ESPERA && baile.equals("laptop"), esc = baile.equals("traduce") && m != PENSANDO && m != DORMIDO || m == ESPERA && baile.matches(ESCENAS) || m == HABLANDO && baile.matches("dj|remix"), baila = m == ESPERA && !baile.isEmpty() && !laptop && !esc;
         if (rol < 1) latido += d * ritmo(baile) / 60f;
         vestir(baila ? baile : "");
-        if (esc) { if (baile.matches("maneja|panico|lee")) lentes = "vista"; else { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; } }
+        if (esc) { if (baile.matches("maneja|panico")) lentes = "sol"; else if (baile.equals("lee")) lentes = "vista"; else { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; } } // al conducir: lentes negros
         quieto(q, t);
         if (esc) escena(); else if (m == DORMIDO) dormir(); else if (m == OYENDO) nota(); else if (laptop) teclear(); else if (m == HABLANDO) hablar(); else if (baila) { bailar(); if (rol != 0) dueto(); } else gracias();
         if (tortuga && !baila && m != DORMIDO && m != HABLANDO) tortugaMueve();

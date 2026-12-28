@@ -3418,6 +3418,28 @@ public final class Voz extends Service implements Control.Dueno {
         java.util.Collections.sort(r, new java.util.Comparator<android.speech.tts.Voice>() { @Override public int compare(android.speech.tts.Voice a, android.speech.tts.Voice b) { return a.getName().compareTo(b.getName()); } });
         return r;
     }
+    /** Qué tan natural suena una voz: la calidad del motor manda; de desempate, las mejoradas "x-...". */
+    private int calidadVoz(android.speech.tts.Voice v) {
+        int q = 300; try { q = v.getQuality(); } catch (RuntimeException e) { /* algunas no la dan */ }
+        String n = v.getName().toLowerCase(Locale.ROOT); int bono = 0;
+        if (n.contains("x-")) bono += 40; if (n.contains("local")) bono += 20;
+        return q * 10 + bono;
+    }
+    /** Las voces de audiolibro (español, sin internet) ordenadas de más natural a menos. */
+    java.util.List<android.speech.tts.Voice> vocesLibro() {
+        java.util.List<android.speech.tts.Voice> r = vocesPropias();
+        java.util.Collections.sort(r, new java.util.Comparator<android.speech.tts.Voice>() { @Override public int compare(android.speech.tts.Voice a, android.speech.tts.Voice b) { return calidadVoz(b) - calidadVoz(a); } });
+        return r;
+    }
+    /** La voz más natural que ya está en el teléfono para leer. "" si no hay lista. */
+    String mejorVozLibro() { java.util.List<android.speech.tts.Voice> l = vocesLibro(); return l.isEmpty() ? "" : l.get(0).getName(); }
+    /** Prueba cómo leería el audiolibro con esa voz; deja que Alexia reponga la suya al volver a hablar. */
+    void probarLibro(String nombre) {
+        if (!ttsListo || tts == null) return;
+        try { for (android.speech.tts.Voice v : vocesLibro()) if (v.getName().equals(nombre)) { tts.setVoice(v); break; } } catch (RuntimeException e) { return; }
+        vozPuesta = ""; tts.setPitch(1); tts.setSpeechRate(1);
+        tts.speak("Así voy a leer tus audiolibros.", TextToSpeech.QUEUE_FLUSH, null, "probaLibro");
+    }
     /** La mejor voz de hombre en español que ya este en el telefono. Vacio si no hay una conocida. */
     String vozDeHombre() {
         java.util.List<android.speech.tts.Voice> l = vocesPropias();

@@ -45,8 +45,30 @@ public final class Libros extends Piezas {
         } }), alto());
         l.addView(boton("Abrir uno que ya tengo", new Runnable() { @Override public void run() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "text/plain", "application/epub+zip"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3); } }), alto());
         l.addView(texto("Acepta audio (MP3, M4B), y libros de texto EPUB o TXT sin candado.", 14, SUAVE));
+        l.addView(boton("🎙 Voz del audiolibro", new Runnable() { @Override public void run() { vozLibro(); } }), alto());
         estado = texto("", 17, AMBAR); l.addView(estado);
         lista = columna(); l.addView(lista);
+    }
+
+    /** Elegir con qué voz lee los audiolibros (aparte de la voz con la que Alexia habla). */
+    private void vozLibro() {
+        if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
+        final java.util.List<android.speech.tts.Voice> l = Voz.actual.vocesLibro();
+        if (l.isEmpty()) { bajarVoces(); return; }
+        final String ahora = Datos.p(this).getString("voz_libro", "");
+        String[] n = new String[l.size() + 1]; int ya = -1;
+        for (int i = 0; i < l.size(); i++) { n[i] = "Voz " + (i + 1) + (i == 0 ? "   (la más natural)" : ""); if (l.get(i).getName().equals(ahora)) ya = i; }
+        n[l.size()] = "＋ Bajar una voz más natural (gratis)";
+        new AlertDialog.Builder(this).setTitle("Voz del audiolibro: toca para oírla").setSingleChoiceItems(n, ya, new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) {
+            if (w == l.size()) { bajarVoces(); return; }
+            Datos.p(Libros.this).edit().putString("voz_libro", l.get(w).getName()).apply();
+            if (Voz.actual != null) Voz.actual.probarLibro(l.get(w).getName());
+        } }).setPositiveButton("Listo", null).show();
+    }
+    private void bajarVoces() {
+        aviso("Entra a tu motor de voz (Google), instala una voz de español y regresa aquí.");
+        try { startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+        catch (RuntimeException e) { try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); } catch (RuntimeException e2) { aviso("Abre Ajustes › Sistema › Idiomas › Texto a voz."); } }
     }
     private final Runnable vida = new Runnable() { @Override public void run() { Voz v = Voz.actual; String t = v == null || v.preparando.isEmpty() ? "" : "Preparando: " + v.preparando + "…"; if (!t.contentEquals(estado.getText())) { estado.setText(t); pintar(); } h.postDelayed(this, 1000); } };
     @Override protected void onResume() { super.onResume(); pintar(); h.post(vida); }

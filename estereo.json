@@ -3,12 +3,12 @@
  "nombre": "3.31",
  "archivo": "Estereo-3.31.apk",
  "sha256": "25785a9181cdf09fbc92ad60f83edccdda9496a3f9b483b5d005c64013026081",
- "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño.",
+ "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz.",
  "historia": [
   {
    "codigo": 44,
    "nombre": "3.31",
-   "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño."
+   "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
   },
   {
    "codigo": 43,

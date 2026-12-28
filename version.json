@@ -1,10 +1,15 @@
 {
- "codigo": 83,
- "nombre": "2.72",
- "archivo": "Alexia-2.72.apk",
- "sha256": "1e839b13a2748d3b24de0523b39bca777904e735adab72fd42262a4d2c3d69e7",
- "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño.",
+ "codigo": 84,
+ "nombre": "2.73",
+ "archivo": "Alexia-2.73.apk",
+ "sha256": "9523692e2b643baf24c69de1121f1aade96b05fd53ea2f4c370b2599a68f9332",
+ "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz.",
  "historia": [
+  {
+   "codigo": 84,
+   "nombre": "2.73",
+   "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
+  },
   {
    "codigo": 83,
    "nombre": "2.72",
@@ -59,11 +64,6 @@
    "codigo": 73,
    "nombre": "2.62",
    "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet"
-  },
-  {
-   "codigo": 72,
-   "nombre": "2.61",
-   "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje"
   }
  ]
 }

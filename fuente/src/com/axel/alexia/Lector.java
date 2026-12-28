@@ -210,8 +210,22 @@ public final class Lector extends Service {
         if (tts == null) tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() { @Override public void onInit(final int s) { h.post(new Runnable() { @Override public void run() { ttsListo = s == TextToSpeech.SUCCESS; ttsMal = !ttsListo; } }); } });
         if (!ttsListo) { if (!ttsMal && intento < 30) h.postDelayed(new Runnable() { @Override public void run() { if (mia == vez) hablar(mia, intento + 1); } }, 300); else { nota = "La voz de este teléfono no respondió"; pausar(); } return; }
         if (tts.setLanguage(new Locale("es", "MX")) < 0) tts.setLanguage(new Locale("es"));
-        String n = Datos.p(this).getString("voz_tel", "");
-        try { if (!n.isEmpty()) for (android.speech.tts.Voice v : tts.getVoices()) if (v.getName().equals(n)) { tts.setVoice(v); break; } } catch (RuntimeException e) { /* la de siempre */ }
+        // El audiolibro tiene su propia voz; si no se eligió, usa la más natural que haya en el teléfono (distinta a la de Alexia al hablar).
+        String n = Datos.p(this).getString("voz_libro", "");
+        try {
+            java.util.Set<android.speech.tts.Voice> todas = tts.getVoices();
+            if (n.isEmpty() && todas != null) {
+                android.speech.tts.Voice mejor = null;
+                for (android.speech.tts.Voice v : todas) {
+                    if (v == null || v.getLocale() == null || !v.getLocale().getLanguage().equals("es") || v.isNetworkConnectionRequired()) continue;
+                    if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                    if (mejor == null || v.getQuality() > mejor.getQuality()) mejor = v;
+                }
+                if (mejor != null) n = mejor.getName();
+            }
+            if (n.isEmpty()) n = Datos.p(this).getString("voz_tel", "");
+            if (!n.isEmpty() && todas != null) for (android.speech.tts.Voice v : todas) if (v.getName().equals(n)) { tts.setVoice(v); break; }
+        } catch (RuntimeException e) { /* la de siempre */ }
         tts.setPitch((float) Math.pow(2, Datos.p(this).getInt("voz_tono", 0) / 12.0));
         tts.setSpeechRate(velocidad());
         tts.setAudioAttributes(atributos());

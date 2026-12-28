@@ -570,7 +570,21 @@ public final class Enlazado extends Service {
         h.postDelayed(this, 700);
     } };
 
+    /** Busca la app de Productividad instalada en el estereo y la abre; si no la encuentra, abre la pagina. */
+    private String appProductividad() {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            for (android.content.pm.ApplicationInfo ai : pm.getInstalledApplications(0)) {
+                if (ai.packageName.equals(getPackageName()) || pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
+                String et = String.valueOf(pm.getApplicationLabel(ai)).toLowerCase(java.util.Locale.ROOT), pa = ai.packageName.toLowerCase(java.util.Locale.ROOT);
+                if (et.contains("productividad") || pa.contains("productividad") || pa.contains("axelrod") || pa.contains("daleviral")) return ai.packageName;
+            }
+        } catch (RuntimeException e) { /* sin lista: se abre la pagina */ }
+        return "";
+    }
     void productividad() {
+        String paq = appProductividad();
+        if (!paq.isEmpty()) { Intent i = getPackageManager().getLaunchIntentForPackage(paq); if (i != null) { lanzar(i); return; } }
         try { lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse("https://productividad-axelrod.pages.dev"))); } catch (RuntimeException x) { aviso = "No pude abrir Productividad"; }
     }
 

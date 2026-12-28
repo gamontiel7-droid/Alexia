@@ -3304,9 +3304,25 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(new Runnable() { @Override public void run() { if (cerrado || entregas.ocupada()) return; if (estado != ESPERA) { siguienteNota(1500); return; } mandarCola(); } }, ms);
     }
 
+    /** Busca la app de Productividad instalada en el telefono y la abre; si no la hay, abre la pagina. */
+    private String appProductividad() {
+        try {
+            PackageManager pm = getPackageManager();
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                if (ri.activityInfo == null) continue;
+                String pa = ri.activityInfo.packageName.toLowerCase(Locale.ROOT);
+                if (pa.equals(getPackageName())) continue;
+                String et = String.valueOf(ri.loadLabel(pm)).toLowerCase(Locale.ROOT);
+                if (et.contains("productividad") || pa.contains("productividad") || pa.contains("axelrod") || pa.contains("daleviral")) return ri.activityInfo.packageName;
+            }
+        } catch (RuntimeException e) { /* se abre la pagina */ }
+        return "";
+    }
     private Runnable productividad() {
         return new Runnable() { @Override public void run() {
-            lanzar(verProductividad("/"), "Productividad");
+            String paq = appProductividad();
+            Intent i = paq.isEmpty() ? null : getPackageManager().getLaunchIntentForPackage(paq);
+            lanzar(i != null ? i : verProductividad("/"), "Productividad");
         } };
     }
 

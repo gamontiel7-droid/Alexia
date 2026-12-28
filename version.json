@@ -1,10 +1,15 @@
 {
- "codigo": 89,
- "nombre": "2.78",
- "archivo": "Alexia-2.78.apk",
- "sha256": "add3e3374621bf20f14b59033b734517a50b79cc675c563e80d4ca890b1d0795",
- "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida.",
+ "codigo": 90,
+ "nombre": "2.79",
+ "archivo": "Alexia-2.79.apk",
+ "sha256": "d19198dac1851a828fc10226b97a51fd763851d1768d2be3bbc43530a3019614",
+ "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página.",
  "historia": [
+  {
+   "codigo": 90,
+   "nombre": "2.79",
+   "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página."
+  },
   {
    "codigo": 89,
    "nombre": "2.78",
@@ -59,11 +64,6 @@
    "codigo": 79,
    "nombre": "2.68",
    "cambios": "Emergencia sin internet: si quien recibe el SMS también tiene Alexia, le salta en grande con tu ubicación y tu recorrido en un mapa. Nueva orientación ¿Qué se me da?: unas preguntas y tu música te sugieren aptitudes, trabajos, hobbies y viajes que van contigo, privado en tu teléfono"
-  },
-  {
-   "codigo": 78,
-   "nombre": "2.67",
-   "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy"
   }
  ]
 }

@@ -31,16 +31,31 @@ final class Sonido {
     /** Que hacer con la musica: 0 nada, 1 callarla un momento, 2 bajarla (platica en vivo). */
     static int cual(boolean aqui, int modo, boolean platica) { return !aqui ? 0 : platica ? 2 : modo != 0 ? 1 : 0; }
 
+    private boolean reanudar;
     void fijar(boolean aqui, int modo, boolean platica, long n) {
         int f = cual(aqui, modo, platica);
         if (f != foco) {
-            if (f == 0) audio.abandonAudioFocus(oye);
-            else audio.requestAudioFocus(oye, AudioManager.STREAM_MUSIC, f == 1 ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT : AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            if (f == 0) {
+                audio.abandonAudioFocus(oye);
+                // Muchos estereos pausan Spotify al quitarle el foco y no lo reanudan solos: lo reanudamos nosotros.
+                if (reanudar) { reanudar = false; h.removeCallbacks(reanuda); h.postDelayed(reanuda, 350); }
+            } else {
+                if (foco == 0) reanudar = audio.isMusicActive(); // la musica sonaba cuando Alexia empezo a hablar
+                audio.requestAudioFocus(oye, AudioManager.STREAM_MUSIC, f == 1 ? AudioManager.AUDIOFOCUS_GAIN_TRANSIENT : AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
             foco = f;
         }
         if (n == 0) { if (ya != 0) { ya = 0; callar(); } return; }
         if (n != ya) { ya = n; callar(); traer(n, 0, null); }
     }
+    /** Le da PLAY a la musica (sin reabrir la app). MEDIA_PLAY no pausa si ya suena, asi que es seguro. */
+    private final Runnable reanuda = new Runnable() { @Override public void run() {
+        if (foco != 0) return; // Alexia volvio a hablar: todavia no reanudamos
+        try {
+            audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+            audio.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+        } catch (RuntimeException e) { /* este estereo no deja mandar la tecla */ }
+    } };
     /** Se perdio al telefono: no se queda callando a los demas. */
     void soltarFoco() { if (foco != 0) { audio.abandonAudioFocus(oye); foco = 0; } }
     void soltar() { fijar(false, 0, false, 0); }

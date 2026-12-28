@@ -3,12 +3,12 @@
  "nombre": "2.78",
  "archivo": "Alexia-2.78.apk",
  "sha256": "d65090857204ff1358a54644199321418448c460e7d9b69c2ce61f80778e794e",
- "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché.",
+ "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida.",
  "historia": [
   {
    "codigo": 89,
    "nombre": "2.78",
-   "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché."
+   "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida."
   },
   {
    "codigo": 88,

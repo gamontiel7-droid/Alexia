@@ -173,6 +173,8 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(vigilar, 15000);
         h.postDelayed(pendientes, 20000);
         h.postDelayed(medirDatos, 12000);
+        h.postDelayed(sincroFamilia, 8000);
+        cuidarPasos();
         h.postDelayed(cuidarLlamada, 1000);
         h.postDelayed(mirarCancion, 3000);
         redPropia = new Propia(this);
@@ -745,6 +747,7 @@ public final class Voz extends Service implements Control.Dueno {
             Mareo.quitar();
             if (redPropia != null) redPropia.bajar();
             try { unregisterReceiver(spotify); } catch (RuntimeException e) { /* no estaba */ }
+            if (pasoSensor != null) try { sensores.unregisterListener(oyePasos); } catch (RuntimeException e) { /* nada */ }
             if (control != null) { control.detener(); if (faro != null) faro.apagar(); }
             soltarRed();
             if (enlace != null) enlace.cerrar();
@@ -1318,6 +1321,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (!ajena && contestaConfirmar(texto)) return;
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
+        if (!ajena && contestaAgua(texto)) return;
+        if (!ajena && familiarBloqueado(texto, o)) return;
         if (!ajena && deRecuerdos(texto)) return;
         if (platica > 0 && Comandos.despide(texto)) { acabarPlatica(); decir("Aquí estoy.", null, false); return; }
         if (o.tipo.equals(Comandos.PLATICA)) {
@@ -1351,6 +1356,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!ajena && Disenar.actual != null && Traje.paraDiseno(texto, o.tipo, Disenar.actual.espera())) { Disenar.actual.oir(texto, true); return; }
         if (deTraje(texto)) return;
         if (deCercano(texto)) return;
+        if (deBienestar(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -1608,7 +1614,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
     private static List<String> nuevas(String llave, String pide, String ctx) {
         List<String> l = new ArrayList<String>();
-        String[] r = Gemini.suelto(llave, "Eres un DJ mexicano que conoce muy bien la música. Contexto de Axel: " + ctx + "\n" + pide + "\nContesta SOLO un JSON {\"canciones\":[\"Titulo - Artista\", ...]} con canciones reales que existan en Spotify, variadas en artistas.", "", null, true);
+        String[] r = Gemini.suelto(llave, "Eres un DJ mexicano que conoce muy bien la música. Contexto de " + Yo.nombre + ": " + ctx + "\n" + pide + "\nContesta SOLO un JSON {\"canciones\":[\"Titulo - Artista\", ...]} con canciones reales que existan en Spotify, variadas en artistas.", "", null, true);
         try { org.json.JSONArray a = new org.json.JSONObject(r[0].substring(r[0].indexOf('{'), r[0].lastIndexOf('}') + 1)).getJSONArray("canciones"); for (int i = 0; i < a.length() && i < 30; i++) if (a.optString(i).length() > 2) l.add(a.optString(i)); } catch (Exception e) { /* sin canciones */ }
         return l;
     }
@@ -2045,7 +2051,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (rec != null) rec.cancel();
             seguirVivo = true;
             decir(x.error.isEmpty() ? "Oye, ya tengo lo que investigué. " + x.breve : "Oye, no pude terminar la investigación. " + x.error, null, true);
-        } else decir(x.error.isEmpty() ? "Axel, ya terminé de investigar. Dime: léeme el resultado." : "Axel, no pude terminar la investigación.", null, false);
+        } else decir(x.error.isEmpty() ? Yo.nombre + ", ya terminé de investigar. Dime: léeme el resultado." : Yo.nombre + ", no pude terminar la investigación.", null, false);
     }
     static void avisarHallazgo(Context c, Investigador.Hallazgo x) {
         android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
@@ -3003,7 +3009,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Medidor de datos y WiFi gratis ----------
     private final Runnable medirDatos = new Runnable() { @Override public void run() {
         if (cerrado) return;
-        try { Consumo.medir(Voz.this); avisarDatos(); Gratis.revisar(Voz.this); } catch (RuntimeException e) { /* a la otra */ }
+        try { Consumo.medir(Voz.this); avisarDatos(); Gratis.revisar(Voz.this); avisarBienestar(); } catch (RuntimeException e) { /* a la otra */ }
         h.postDelayed(this, 60000);
     } };
     /** Avisa al salir del WiFi y al llegar al 50, 80 y 100 por ciento del plan. Discreto: un beep y el aviso, o con voz si lo pidió. */
@@ -3020,6 +3026,67 @@ public final class Voz extends Service implements Control.Dueno {
         if (v > 0) { p.edit().putInt("dat_avisado", v).apply(); decirDato(v >= 100 ? "Ya se te acabaron los datos de tu plan de este mes." : "Llevas el " + v + " por ciento de tus datos del mes."); }
     }
     private void decirDato(String m) { if (Datos.p(this).getBoolean("dat_voz", false) && estado == ESPERA) contarle(m); else { aviso = m; tono(ToneGenerator.TONE_PROP_BEEP); } }
+
+    // ---------- Familia: sincroniza qué le activaron, y bloquea lo que no tiene ----------
+    private final Runnable sincroFamilia = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        if (Familia.familiar(Voz.this)) new Thread(new Runnable() { @Override public void run() { Familia.traer(Voz.this); } }, "familia").start();
+        h.postDelayed(this, 30 * 60000L);
+    } };
+    /** Si es un familiar y pidió algo que no tiene activado, lo dice amablemente y no lo hace. */
+    private boolean familiarBloqueado(String texto, Comandos.Orden o) {
+        if (!Familia.familiar(this)) return false;
+        if (Familia.enPausa(this)) { decir("Ahorita estoy en pausa. Dile a quien te invitó que me reactive cuando pueda.", null, false); return true; }
+        String fn = Funciones.de(texto, o);
+        if (fn.isEmpty() || Familia.tiene(this, fn)) return false;
+        decir(Funciones.nombre(fn) + " no la tengo activada todavía. Si quieres, pídela en Mis datos, en Pedir algo, y quien te invitó te la activa.", null, false);
+        return true;
+    }
+
+    // ---------- Agua y caminar ----------
+    private android.hardware.SensorManager sensores;
+    private android.hardware.Sensor pasoSensor;
+    private final android.hardware.SensorEventListener oyePasos = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) { Bienestar.sensor(Voz.this, (long) e.values[0]); }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+    };
+    /** Enciende el contador de pasos si hay permiso y sensor. */
+    void cuidarPasos() {
+        if (pasoSensor != null) return;
+        if (Build.VERSION.SDK_INT >= 29 && checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        if (sensores == null) sensores = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+        pasoSensor = sensores.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER);
+        if (pasoSensor != null) try { sensores.registerListener(oyePasos, pasoSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL); } catch (RuntimeException e) { pasoSensor = null; }
+    }
+    private long bienUlt = 0, aguaPreg = 0;
+    /** Cada tanto pregunta si ya tomaste agua, o te invita a moverte, sin interrumpir nada. */
+    private void avisarBienestar() {
+        if (Familia.familiar(this) && !Familia.tiene(this, "agua")) return;
+        if (!Bienestar.recAgua(this) && !Bienestar.recCaminar(this)) return;
+        if (estado != ESPERA || sonando() || platica > 0 || bloqueadoTel()) return;
+        if (SystemClock.elapsedRealtime() - bienUlt < Bienestar.cadaMin(this) * 60000L) return;
+        boolean agua = Bienestar.recAgua(this) && !Bienestar.metaAgua(this), camina = Bienestar.recCaminar(this) && !Bienestar.metaCaminar(this);
+        if (!agua && !camina) return;
+        bienUlt = SystemClock.elapsedRealtime();
+        if (agua) { aguaPreg = SystemClock.elapsedRealtime(); decir("¿Ya tomaste agua? " + Bienestar.diceAgua(this), null, true); }
+        else decir(Trato.una("Oye, párate tantito a estirarte y caminar.", "Un momentito para moverte y caminar.", "¿Qué tal unos pasos para no estar tanto sentado?"), null, false);
+    }
+    /** Contesta a "¿ya tomaste agua?". Verdadero: ya se atendió. */
+    private boolean contestaAgua(String texto) {
+        if (aguaPreg == 0 || SystemClock.elapsedRealtime() - aguaPreg > 120000) { aguaPreg = 0; return false; }
+        String bo = Bienestar.orden(texto); int r = Permiso.respuesta(texto);
+        if (bo.startsWith("tomar") || r == 1) { aguaPreg = 0; Bienestar.tomar(this, bo.startsWith("tomar") ? Integer.parseInt(bo.split("\\|")[1]) : 1); decir((Bienestar.metaAgua(this) ? "¡Felicidades, ya llegaste a tu meta! " : "¡Bien! ") + Bienestar.diceAgua(this), null, false); return true; }
+        if (r == 0) { aguaPreg = 0; decir("Está bien, al rato te recuerdo.", null, false); return true; }
+        return false;
+    }
+    private boolean deBienestar(String texto) {
+        String o = Bienestar.orden(texto);
+        if (o.isEmpty()) return false;
+        if (o.equals("cuanta")) decir(Bienestar.diceAgua(this), null, false);
+        else if (o.equals("pasos")) decir(Bienestar.dicePasos(this), null, false);
+        else { Bienestar.tomar(this, Integer.parseInt(o.split("\\|")[1])); decir((Bienestar.metaAgua(this) ? "¡Felicidades, llegaste a tu meta de agua! " : "¡Anotado! ") + Bienestar.diceAgua(this), null, false); }
+        return true;
+    }
 
     private void ultimaNota(String s) { Datos.p(this).edit().putString("nota_ultima", s + " · " + android.text.format.DateFormat.format("HH:mm", new java.util.Date())).apply(); }
 
@@ -3114,6 +3181,8 @@ public final class Voz extends Service implements Control.Dueno {
 
     boolean lanzar(Intent i, String nombre) {
         if (i == null) { aviso = "No tienes instalado " + nombre; tono(ToneGenerator.TONE_PROP_NACK); return false; }
+        String pk = i.getPackage() != null ? i.getPackage() : i.getComponent() != null ? i.getComponent().getPackageName() : null;
+        if (!Familia.deja(this, pk)) { aviso = "No tengo permiso para abrir " + nombre + ". Actívalo en Mis datos."; tono(ToneGenerator.TONE_PROP_NACK); return false; }
         if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this) && !Pantalla.visible) {
             aviso = "Falta el permiso “Mostrar sobre otras apps”. Ábreme para darlo.";
             tono(ToneGenerator.TONE_PROP_NACK);

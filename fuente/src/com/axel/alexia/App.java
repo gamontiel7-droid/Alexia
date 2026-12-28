@@ -8,6 +8,7 @@ import java.io.StringWriter;
 public final class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        Familia.empezar(this); // decide si este teléfono es del dueño o de un familiar, y con qué nombre
         Orbe.ponerTraje(Disenar.de(this));
         Orbe.animar = Datos.p(this).getBoolean("animar", true);
         try { Vigia.poner(this); } catch (RuntimeException e) { /* se intenta al abrir */ }

@@ -72,6 +72,7 @@ public final class Pantalla extends Piezas {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Familia.rol(this).equals(Familia.NUEVO)) { startActivity(new Intent(this, Registro.class)); finish(); return; } // instalación nueva: primero se registra
         ScrollView sc = new ScrollView(this);
         sc.setBackgroundColor(FONDO);
         sc.setFillViewport(true);
@@ -152,6 +153,23 @@ public final class Pantalla extends Piezas {
         LinearLayout dw = tarjeta(l, "Datos y WiFi");
         dw.addView(texto("Mide tus datos y te avisa cuando se van acabando. Y el WiFi gratis de emergencia: si te quedas sin datos de viaje, Alexia se conecta sola al WiFi abierto que haya cerca.", 16, SUAVE));
         dw.addView(boton("Abrir datos y WiFi", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Redes.class)); } }), alto());
+
+        LinearLayout fa = tarjeta(l, "Familia");
+        if (Familia.familiar(this)) {
+            fa.addView(texto("Tu asistente y tus datos. Aquí cambias tu nombre, tu personaje, tu música y le pides cosas a quien te invitó.", 16, SUAVE));
+            fa.addView(boton("Mis datos", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Registro.class)); } }), alto());
+        } else {
+            fa.addView(texto("Comparte Alexia con tu familia: los invitas, les activas solo lo que ocupen, y te escriben lo que necesiten. Se maneja desde el teléfono y desde el estéreo.", 16, SUAVE));
+            fa.addView(boton("Abrir el panel de la familia", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Panel.class)); } }), alto());
+        }
+
+        LinearLayout ca = tarjeta(l, "Calendario y pendientes");
+        ca.addView(texto("Tu calendario, tareas, lista de compras y cuentas, guardados en este teléfono. Di: “qué tengo hoy”, “agrega leche a la lista”.", 16, SUAVE));
+        ca.addView(boton("Abrir calendario", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Calendario.class)); } }), alto());
+
+        LinearLayout ag = tarjeta(l, "Agua y caminar");
+        ag.addView(texto("Pon tu meta de vasos de agua y de pasos. Alexia te va preguntando si ya tomaste agua y te invita a moverte, hasta tu meta del día. Di: “ya tomé agua”, “¿cuántos pasos llevo?”.", 16, SUAVE));
+        ag.addView(boton("Abrir agua y caminar", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Agua.class)); } }), alto());
 
         LinearLayout bu = tarjeta(l, "Buscador");
         bu.addView(texto("Busca, lee y te resume. Di: “busca en internet…”, “investiga a fondo…” o “busca tacos cerca”. Lo que buscas viaja a Google o a Tavily para poder contestarte; tu ubicación exacta solo va a Google Maps cuando pides lugares.", 16, SUAVE));

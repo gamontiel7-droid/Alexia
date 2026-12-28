@@ -92,7 +92,7 @@ final class Gemini {
             synchronized (historia) { for (JSONObject h : historia) cont.put(h); }
             cont.put(u);
             JSONObject cuerpo = new JSONObject()
-                .put("system_instruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", REGLAS))))
+                .put("system_instruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", REGLAS.replace("Axel", Yo.nombre)))))
                 .put("contents", cont)
                 .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
             String salida = null;

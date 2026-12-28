@@ -78,10 +78,10 @@ public final class Despertar extends Service {
     static String frase(String tipo, String texto, long hora, int fase, long ya) {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(ya);
-        if (tipo.equals(Cita.TIEMPO)) return "Axel, ya se cumplió el tiempo.";
-        if (tipo.equals(Cita.ALARMA)) { String t = Cita.horaDicha(c).replaceAll(" (de la|del) .*", ""); return Cita.saludo(c.get(Calendar.HOUR_OF_DAY)) + ", Axel. Ya " + (t.startsWith("la ") ? "es " : "son ") + t + "."; }
+        if (tipo.equals(Cita.TIEMPO)) return Yo.nombre + ", ya se cumplió el tiempo.";
+        if (tipo.equals(Cita.ALARMA)) { String t = Cita.horaDicha(c).replaceAll(" (de la|del) .*", ""); return Cita.saludo(c.get(Calendar.HOUR_OF_DAY)) + ", " + Yo.nombre + ". Ya " + (t.startsWith("la ") ? "es " : "son ") + t + "."; }
         String q = texto.isEmpty() ? "tienes un pendiente" : texto;
-        return fase == Despertador.ANTES ? "Axel, tu recordatorio: " + q + ". Es en " + Cita.faltan(hora - ya) + "." : "Axel, ya es hora: " + q + ".";
+        return fase == Despertador.ANTES ? Yo.nombre + ", tu recordatorio: " + q + ". Es en " + Cita.faltan(hora - ya) + "." : Yo.nombre + ", ya es hora: " + q + ".";
     }
 
     private void empezar(Intent i) {

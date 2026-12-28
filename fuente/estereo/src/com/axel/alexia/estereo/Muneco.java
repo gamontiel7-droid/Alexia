@@ -132,16 +132,16 @@ final class Muneco {
         g.mueve(0, 70); g.gira(p[G]); g.escala(p[SX] * p[VU], p[SY]); g.mueve(0, -70);
         atras();
         if (esc && baile.equals("traduce")) { g.color(0xFF7A4A26); g.linea(new float[]{-17, 74, -24, 96 - p[Y]}, 6); g.linea(new float[]{17, 74, 24, 96 - p[Y]}, 6); g.color(0xFFB9793F); g.caja(-36, 64, 36, 76, 6, 0); }
-        piernas();
+        if (!dibujo) piernas(); // un dibujo cobra vida tal cual, sin piernas ni brazos añadidos
         if (entero) { g.guarda(); cuerpoEntero(); g.regresa(); } else { torso(); g.guarda(); g.mueve(0, p[CY] - 6); g.gira(p[CG]); g.mueve(0, 6); testa(); cara(); sombrero(); extras("cabeza"); g.regresa(); }
-        if (entero) { g.guarda(); g.mueve(0, p[CY]); cara(); sombrero(); extras("cabeza"); g.regresa(); }
+        if (entero && !dibujo) { g.guarda(); g.mueve(0, p[CY]); cara(); sombrero(); extras("cabeza"); g.regresa(); }
         extras("cuerpo");
-        ropa();
+        if (!dibujo) ropa();
         pescuezo();
-        if (esc) mueble(); else if (laptop) compu(); else if (m == OYENDO) libreta();
-        brazo(-1); brazo(1);
-        if (m != OYENDO && !laptop && !esc) enMano();
-        if (esc && m == HABLANDO && !baile.equals("traduce")) { String su = mano; mano = "microfono"; enMano(); mano = su; }
+        if (!dibujo) { if (esc) mueble(); else if (laptop) compu(); else if (m == OYENDO) libreta(); }
+        if (!dibujo) { brazo(-1); brazo(1); }
+        if (!dibujo && m != OYENDO && !laptop && !esc) enMano();
+        if (!dibujo && esc && m == HABLANDO && !baile.equals("traduce")) { String su = mano; mano = "microfono"; enMano(); mano = su; }
         g.regresa();
         if (dg >= 0 && dg < .8f) estrellas(dg); else if (t - cambio < .7f && rol < 1) nubecita(t - cambio); else if (esc) { if (baile.equals("traduce")) globos(); else if (!baile.equals("maneja")) notas(); } else if (baila) { if (rol < 1) notas(); } else if (m == DORMIDO) zetas(); else if (laptop) ideas();
         g.regresa();
@@ -323,6 +323,9 @@ final class Muneco {
         q[Y] = 2; q[G] = 0; q[CG] = mira ? 9 : 3 * sen(t * 1.1f); q[CY] = mira ? -2 : 3 + sen(t * 5); q[MY] = mira ? -.3f : .9f; q[MX] = mira ? 0 : .6f * sen(t * 2.2f);
         q[AI] = 34 + 6 * sen(t * 19); q[BI] = -58 + 8 * sen(t * 23); q[AD] = 34 + 6 * sen(t * 21 + 1); q[BD] = -58 + 8 * sen(t * 25 + 2);
         if (mira) { q[AD] = 60; q[BD] = 150 + 12 * sen(t * 9); q[BOCA] = .25f; }
+        // Si lo acaban de tocar mientras busca: con una mano sigue tecleando y con la otra se soba la cabeza.
+        float dg = t - golpe;
+        if (golpe > 0 && dg > .85f && dg < 5.5f) { float r = (float) Math.exp(-.45f * (dg - .85f)); q[AD] = 148; q[BD] = 60 + 22 * sen(t * 7); q[CG] = 6 * sen(t * 7) * r; q[MX] = .15f * sen(t * 7); q[BOCA] = .12f; }
     }
     private void hablar() {
         if (sereno) { q[BOCA] = .2f + .6f * Math.abs(sen(t * 9) * sen(t * 5.3f + 1)); return; }

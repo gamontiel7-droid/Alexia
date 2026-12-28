@@ -1,10 +1,15 @@
 {
- "codigo": 40,
- "nombre": "3.27",
- "archivo": "Estereo-3.27.apk",
- "sha256": "d57dda089ddedf6f1f52842e6f502686812923c8e25b1aa038519db60eeed9a0",
- "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase",
+ "codigo": 41,
+ "nombre": "3.28",
+ "archivo": "Estereo-3.28.apk",
+ "sha256": "1a342274832b5f7fbda4799470aa1a14f5fdc195a15dc99ceac72f885e2c787e",
+ "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca",
  "historia": [
+  {
+   "codigo": 41,
+   "nombre": "3.28",
+   "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca"
+  },
   {
    "codigo": 40,
    "nombre": "3.27",

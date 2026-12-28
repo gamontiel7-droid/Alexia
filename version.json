@@ -1,10 +1,15 @@
 {
- "codigo": 75,
- "nombre": "2.64",
- "archivo": "Alexia-2.64.apk",
- "sha256": "26102ed1079cb9612457f4f8ed9a8c7fa99704a1ed92ebcfca81613864d93009",
- "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase",
+ "codigo": 76,
+ "nombre": "2.65",
+ "archivo": "Alexia-2.65.apk",
+ "sha256": "9e7d947a26c8a44b343d6e02959b6ebdfe18f1f092679df15884b74d37467234",
+ "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca",
  "historia": [
+  {
+   "codigo": 76,
+   "nombre": "2.65",
+   "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca"
+  },
   {
    "codigo": 75,
    "nombre": "2.64",

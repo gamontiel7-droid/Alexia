@@ -625,15 +625,26 @@ public final class Pantalla extends Piezas {
         } });
     }
 
-    /** Al tocar una se escucha y queda puesta; la lista sigue abierta para comparar. */
+    /** Cada voz trae su botón Probar; al elegir una queda puesta. La lista sigue abierta para comparar. */
     private void probarPropias(final String lugar, final List<android.speech.tts.Voice> l) {
-        String[] n = new String[l.size()];
-        int ya = -1;
-        for (int i = 0; i < n.length; i++) { n[i] = "Voz " + (i + 1); if (l.get(i).getName().equals(Datos.p(this).getString("voz_tel", "")) && Datos.p(this).getString("voz_id", "").isEmpty()) ya = i; }
-        new AlertDialog.Builder(this).setTitle(lugar + ": toca para escuchar").setSingleChoiceItems(n, ya, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) {
-            Datos.p(Pantalla.this).edit().putString("voz_tel", l.get(w).getName()).putString("voz_tel_nombre", "Voz " + (w + 1) + ", " + lugar).apply();
-            ponerVoz(null);
-        } }).setPositiveButton("Listo", null).show();
+        ScrollView s = new ScrollView(this);
+        final LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); s.addView(col);
+        new AlertDialog.Builder(this).setTitle(lugar).setView(s).setPositiveButton("Listo", null).show();
+        filasVoz(col, lugar, l);
+    }
+    private void filasVoz(final LinearLayout col, final String lugar, final List<android.speech.tts.Voice> l) {
+        col.removeAllViews();
+        for (int i = 0; i < l.size(); i++) {
+            final int w = i; final android.speech.tts.Voice v = l.get(i);
+            final boolean puesta = v.getName().equals(Datos.p(this).getString("voz_tel", "")) && Datos.p(this).getString("voz_id", "").isEmpty();
+            LinearLayout fila = new LinearLayout(this);
+            fila.addView(boton((puesta ? "✓ " : "") + "Voz " + (w + 1), new Runnable() { @Override public void run() {
+                Datos.p(Pantalla.this).edit().putString("voz_tel", v.getName()).putString("voz_tel_nombre", "Voz " + (w + 1) + ", " + lugar).remove("voz_id").apply();
+                ponerVoz(null); filasVoz(col, lugar, l); aviso("Esta voz quedó para Alexia");
+            } }), new LinearLayout.LayoutParams(0, -2, 2));
+            fila.addView(boton("▶ Probar", new Runnable() { @Override public void run() { if (Voz.actual != null) Voz.actual.probarVoz(v.getName(), "Hola, soy Alexia. Así me oigo."); } }), new LinearLayout.LayoutParams(0, -2, 1));
+            col.addView(fila, alto());
+        }
     }
 
     private void elegirDeDalevoz() {

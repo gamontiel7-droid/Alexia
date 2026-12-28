@@ -343,6 +343,7 @@ public final class Enlazado extends Service {
 
     /** El codigo para recibir una direccion, y la que llego y espera respuesta. */
     volatile String liga = "", pide = "", baileTel = "";
+    volatile boolean libroModo; // el telefono esta en modo audiolibro: los controles mandan en el libro, no en la musica
     /** Que baila el personaje. Sin telefono, segun la musica del estereo. */
     /** Con el coche andando y sin musica, el muñeco va manejando. */
     private boolean andando() { return rapidez > 2.5f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; }
@@ -362,6 +363,7 @@ public final class Enlazado extends Service {
         liga = j.optString("liga"); pide = j.optString("pide");
         if (!liga.startsWith("https://alexia-ir.") || liga.length() > 120) liga = "";
         musicaAqui = j.optBoolean("musica_aqui"); suenaAlla = j.optBoolean("suena", true);
+        libroModo = j.optBoolean("libro_modo");
         int ax = auxilio;
         auxilio = j.optInt("auxilio");
         if (ax == 0 && auxilio > 0) h.post(new Runnable() { @Override public void run() { menu(); } });
@@ -589,7 +591,8 @@ public final class Enlazado extends Service {
     static boolean deMusica(String o) { return o.equals("pausa") || o.equals("anterior") || o.equals("siguiente"); }
     void orden(final String o) {
         if (o.equals("pausa") && !sonando() && enCero()) destraba();
-        if ((sinSenal || porWifi && musicaAqui && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
+        if (!libroModo && (sinSenal || porWifi && musicaAqui && fase == LISTO) && deMusica(o)) { aqui(o); return; } // el telefono no contesta: los botones no se quedan muertos
+        // En modo audiolibro, los controles van al telefono (ahi vive el libro), aunque la musica suene en el estereo.
         if (sinSenal && o.equals("musica")) { aqui("seguir"); return; }
         if (fase == SOLO) { h.post(new Runnable() { @Override public void run() { solo.orden(o); } }); return; }
         final String d = direccion, k = llave;

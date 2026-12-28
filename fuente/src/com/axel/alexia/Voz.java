@@ -3433,13 +3433,16 @@ public final class Voz extends Service implements Control.Dueno {
     }
     /** La voz más natural que ya está en el teléfono para leer. "" si no hay lista. */
     String mejorVozLibro() { java.util.List<android.speech.tts.Voice> l = vocesLibro(); return l.isEmpty() ? "" : l.get(0).getName(); }
-    /** Prueba cómo leería el audiolibro con esa voz; deja que Alexia reponga la suya al volver a hablar. */
-    void probarLibro(String nombre) {
+    /** Habla una frase con esa voz para probarla; deja que Alexia reponga la suya al volver a hablar. */
+    void probarVoz(String nombre, String frase) {
         if (!ttsListo || tts == null) return;
-        try { for (android.speech.tts.Voice v : vocesLibro()) if (v.getName().equals(nombre)) { tts.setVoice(v); break; } } catch (RuntimeException e) { return; }
+        try { for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(nombre)) { tts.setVoice(v); break; } } catch (RuntimeException e) { return; }
         vozPuesta = ""; tts.setPitch(1); tts.setSpeechRate(1);
-        tts.speak("Así voy a leer tus audiolibros.", TextToSpeech.QUEUE_FLUSH, null, "probaLibro");
+        tts.speak(frase, TextToSpeech.QUEUE_FLUSH, null, "proba");
     }
+    void probarLibro(String nombre) { probarVoz(nombre, "Así voy a leer tus audiolibros."); }
+    /** Interruptor: cuando está prendido y hay un libro abierto, los controles mandan en el audiolibro, no en la música. */
+    boolean modoLibro() { return Datos.p(this).getBoolean("modo_libro", false) && Lector.hayLibro(); }
     /** La mejor voz de hombre en español que ya este en el telefono. Vacio si no hay una conocida. */
     String vozDeHombre() {
         java.util.List<android.speech.tts.Voice> l = vocesPropias();
@@ -3769,7 +3772,7 @@ public final class Voz extends Service implements Control.Dueno {
         try {
             return new JSONObject().put("pub", tel.publica()).put("pin", !tel.sello().isEmpty()).put("auxilio", aux.pidiendo() ? aux.segundos() + 1 : 0).put("llamada", tel.llamada()).put("mensajes", Mensajes.nuevos()).put("estado", tel.privado() ? estado == OYENDO ? "Te escucho…" : tel.redaccion != null ? "Redactando mensaje" : estado == HABLANDO ? "Leyendo mensaje" : "" : estadoTexto()).put("oyendo", oyendo()).put("destino", destinoEstereo).put("dj", dj && !remix).put("remix", remix)
                     .put("modo", estado == OYENDO ? 1 : estado == PENSANDO ? 2 : estado == HABLANDO ? 3 : 0).put("musica_aqui", musicaEstereo()).put("wifi", 1).put("rp", Propia.sirve(this) && Propia.permiso(this) ? 1 : 0).put("porwifi", porWifi()).put("voz", vozN).put("suena", sonando()).put("platica", platica == 2).put("bajito", encima).put("fondo", fondo()).put("activa", !pausada()).put("nombre", Datos.nombre(this))
-                    .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn)
+                    .put("haz", SystemClock.elapsedRealtime() - hazHora < 10000 ? haz : "").put("hazn", hazn).put("libro_modo", modoLibro())
                     .put("traje", Orbe.traje()).put("baile", baile()).put("liga", ligaBuzon()).put("pide", pideDireccion() == null || !porPermitir.peek().suelta ? "" : porPermitir.peek().lugar())
                     .put("cancion", cancion()).put("texto", dicho.isEmpty() || tel.privado() ? "" : "Dijiste: " + dicho).toString();
         } catch (Exception e) { return "{}"; }
@@ -3792,9 +3795,9 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.equals("musica")) { if (pausada()) usarAqui(); if (rec != null) rec.cancel(); callar(); mudo = false; procesar("pon música de mis gustos"); }
             else if (o.equals("sube")) volumen(1);
             else if (o.equals("baja")) volumen(-1);
-            else if (o.equals("anterior")) tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run();
-            else if (o.equals("siguiente")) tecla(KeyEvent.KEYCODE_MEDIA_NEXT).run();
-            else if (o.equals("pausa")) pausaOpon();
+            else if (o.equals("anterior")) { if (modoLibro()) Lector.actual.capitulo(-1); else tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run(); }
+            else if (o.equals("siguiente")) { if (modoLibro()) Lector.actual.capitulo(1); else tecla(KeyEvent.KEYCODE_MEDIA_NEXT).run(); }
+            else if (o.equals("pausa")) { if (modoLibro()) { if (Lector.actual.reproduciendo()) Lector.actual.pausar(); else Lector.actual.seguir(); } else pausaOpon(); }
             else if (o.equals("dj")) procesar(dj && !remix ? "quita el modo dj" : "modo dj");
             else if (o.equals("remix")) procesar(dj ? "quita el modo dj" : "modo dj"); // estereos sin actualizar
             else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");

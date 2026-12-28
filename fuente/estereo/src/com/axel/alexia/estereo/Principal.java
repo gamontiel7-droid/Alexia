@@ -168,7 +168,7 @@ public final class Principal extends Activity {
             ver(sobre, e.mensajes > 0);
             if (e.mensajes > 0) poner(sobre, "WhatsApp (" + e.mensajes + ")");
             poner(arriba, e.sinSenal ? "Perdí el teléfono. Reconectando…" : !e.aviso.isEmpty() ? e.aviso : e.fase == Enlazado.SOLO && e.modo == 0 ? linea() : e.modo == 0 && e.estado.startsWith("Di ") ? "" : e.estado);
-            poner(abajo, e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
+            poner(abajo, e.libroModo ? "🎧 Modo audiolibro" : e.cancion.isEmpty() ? "" : "Suena: " + e.cancion);
             if (!Actualizador.aviso().isEmpty()) poner(arriba, Actualizador.aviso());
             orbe.modo(e.sinSenal ? Orbe.SIN_SENAL : e.modo);
             if (djAntes != (e.dj ? 1 : 0)) { djAntes = e.dj ? 1 : 0; dj.setBackground(fondo(e.dj ? 0xFF6C3BD1 : VIDRIO)); }

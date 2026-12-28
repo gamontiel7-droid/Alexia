@@ -1,10 +1,15 @@
 {
- "codigo": 84,
- "nombre": "2.73",
- "archivo": "Alexia-2.73.apk",
- "sha256": "9523692e2b643baf24c69de1121f1aade96b05fd53ea2f4c370b2599a68f9332",
- "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz.",
+ "codigo": 85,
+ "nombre": "2.74",
+ "archivo": "Alexia-2.74.apk",
+ "sha256": "658e3ebe0793f8952f6b8ce14f0680fb502b78b6ff1995f28247e225b7c2f1b5",
+ "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz.",
  "historia": [
+  {
+   "codigo": 85,
+   "nombre": "2.74",
+   "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz."
+  },
   {
    "codigo": 84,
    "nombre": "2.73",
@@ -59,11 +64,6 @@
    "codigo": 74,
    "nombre": "2.63",
    "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa"
-  },
-  {
-   "codigo": 73,
-   "nombre": "2.62",
-   "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet"
   }
  ]
 }

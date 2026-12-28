@@ -63,6 +63,8 @@ public final class Lector extends Service {
     Libro libro() { return libro; }
     /** Las ordenes de pausa y siguiente son para el libro, no para la musica. */
     static boolean manda() { Lector l = actual; return l != null && l.libro != null && l.dueno; }
+    static boolean hayLibro() { Lector l = actual; return l != null && l.libro != null; }
+    boolean reproduciendo() { return quiere; }
     boolean suena() { return quiere && conFoco; }
     boolean quiere() { return quiere; }
     float velocidad() { return Datos.p(this).getInt("libro_vel", 100) / 100f; }

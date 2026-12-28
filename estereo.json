@@ -1,10 +1,15 @@
 {
- "codigo": 44,
- "nombre": "3.31",
- "archivo": "Estereo-3.31.apk",
- "sha256": "25785a9181cdf09fbc92ad60f83edccdda9496a3f9b483b5d005c64013026081",
- "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz.",
+ "codigo": 45,
+ "nombre": "3.32",
+ "archivo": "Estereo-3.32.apk",
+ "sha256": "4d1019984e376c585c9ef665315932c23a8d6c6f5a77bdf1f578f456b8138274",
+ "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz.",
  "historia": [
+  {
+   "codigo": 45,
+   "nombre": "3.32",
+   "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz."
+  },
   {
    "codigo": 44,
    "nombre": "3.31",
@@ -59,11 +64,6 @@
    "codigo": 34,
    "nombre": "3.21",
    "cambios": "El personaje es solo la imagen y no bloquea nada. Spotify del teléfono primero, canción correcta, Gomi con pareja y vestuario, reloj grande"
-  },
-  {
-   "codigo": 32,
-   "nombre": "3.19",
-   "cambios": "Personaje animado, diseñador y “vamos al más cercano”"
   }
  ]
 }

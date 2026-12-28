@@ -1,10 +1,15 @@
 {
- "codigo": 72,
- "nombre": "2.61",
- "archivo": "Alexia-2.61.apk",
- "sha256": "8571ef86a14112c0797326b2869b8da51f9610550c313bf9e39d66f803e9e252",
- "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje",
+ "codigo": 73,
+ "nombre": "2.62",
+ "archivo": "Alexia-2.62.apk",
+ "sha256": "0608a885b92a63c54619acba2e5d7c43ccf7191ba5730c7fe703a289941388fe",
+ "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet",
  "historia": [
+  {
+   "codigo": 73,
+   "nombre": "2.62",
+   "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet"
+  },
   {
    "codigo": 72,
    "nombre": "2.61",

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="72" android:versionName="2.61">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="73" android:versionName="2.62">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -94,6 +94,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/barra"/>
         </receiver>
+        <activity android:name=".Redes" android:exported="false" android:label="Datos y WiFi" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <activity android:name=".Citas" android:exported="false" android:label="Alarmas y recordatorios" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <activity android:name=".Sonando" android:exported="false" android:label="Alarma" android:launchMode="singleInstance" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>
         <receiver android:name=".Arranque" android:exported="true">

@@ -3,12 +3,12 @@
  "nombre": "3.26",
  "archivo": "Estereo-3.26.apk",
  "sha256": "b60ca5e0cec4b9cce8b46974a300aaa36b059bba2f7915cd0384820bbf152a3f",
- "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje",
+ "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet",
  "historia": [
   {
    "codigo": 39,
    "nombre": "3.26",
-   "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje"
+   "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet"
   },
   {
    "codigo": 38,

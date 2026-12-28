@@ -172,6 +172,7 @@ public final class Voz extends Service implements Control.Dueno {
         h.post(avisarTurno);
         h.postDelayed(vigilar, 15000);
         h.postDelayed(pendientes, 20000);
+        h.postDelayed(medirDatos, 12000);
         h.postDelayed(cuidarLlamada, 1000);
         h.postDelayed(mirarCancion, 3000);
         redPropia = new Propia(this);
@@ -2985,6 +2986,27 @@ public final class Voz extends Service implements Control.Dueno {
         h.postDelayed(this, 30000);
     } };
     void mandarPendientes() { insiste = true; mandarCola(); }
+
+    // ---------- Medidor de datos y WiFi gratis ----------
+    private final Runnable medirDatos = new Runnable() { @Override public void run() {
+        if (cerrado) return;
+        try { Consumo.medir(Voz.this); avisarDatos(); Gratis.revisar(Voz.this); } catch (RuntimeException e) { /* a la otra */ }
+        h.postDelayed(this, 60000);
+    } };
+    /** Avisa al salir del WiFi y al llegar al 50, 80 y 100 por ciento del plan. Discreto: un beep y el aviso, o con voz si lo pidió. */
+    private void avisarDatos() {
+        android.content.SharedPreferences p = Datos.p(this);
+        boolean movil = Consumo.movil(this), estaba = p.getBoolean("dat_estaba_movil", false);
+        if (movil != estaba) p.edit().putBoolean("dat_estaba_movil", movil).apply();
+        if (p.getBoolean("dat_sin_wifi", true) && movil && !estaba && p.getInt("dat_plan", 0) > 0) decirDato("Saliste del WiFi: ya estás gastando tus datos.");
+        long plan = p.getInt("dat_plan", 0) * 1048576L;
+        if (plan <= 0) return;
+        long ini = Consumo.inicio(System.currentTimeMillis(), p.getInt("dat_corte", 1));
+        if (p.getLong("dat_perini", 0) != ini) { p.edit().putLong("dat_perini", ini).putInt("dat_avisado", 0).apply(); return; }
+        int v = Consumo.aviso(Consumo.suma(p, ini, System.currentTimeMillis()), plan, p.getInt("dat_avisado", 0));
+        if (v > 0) { p.edit().putInt("dat_avisado", v).apply(); decirDato(v >= 100 ? "Ya se te acabaron los datos de tu plan de este mes." : "Llevas el " + v + " por ciento de tus datos del mes."); }
+    }
+    private void decirDato(String m) { if (Datos.p(this).getBoolean("dat_voz", false) && estado == ESPERA) contarle(m); else { aviso = m; tono(ToneGenerator.TONE_PROP_BEEP); } }
 
     private void ultimaNota(String s) { Datos.p(this).edit().putString("nota_ultima", s + " · " + android.text.format.DateFormat.format("HH:mm", new java.util.Date())).apply(); }
 

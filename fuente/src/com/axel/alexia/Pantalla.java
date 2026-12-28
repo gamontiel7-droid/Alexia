@@ -149,6 +149,10 @@ public final class Pantalla extends Piezas {
         en.addView(texto("Di “Alexa, ¿dónde estás?” y contesta a todo volumen. También puedes hacer sonar tu otro teléfono, ver dónde quedó o marcarlo como robado.", 16, SUAVE));
         en.addView(boton("Abrir", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Encontrar.class)); } }), alto());
 
+        LinearLayout dw = tarjeta(l, "Datos y WiFi");
+        dw.addView(texto("Mide tus datos y te avisa cuando se van acabando. Y el WiFi gratis de emergencia: si te quedas sin datos de viaje, Alexia se conecta sola al WiFi abierto que haya cerca.", 16, SUAVE));
+        dw.addView(boton("Abrir datos y WiFi", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Redes.class)); } }), alto());
+
         LinearLayout bu = tarjeta(l, "Buscador");
         bu.addView(texto("Busca, lee y te resume. Di: “busca en internet…”, “investiga a fondo…” o “busca tacos cerca”. Lo que buscas viaja a Google o a Tavily para poder contestarte; tu ubicación exacta solo va a Google Maps cuando pides lugares.", 16, SUAVE));
         bu.addView(boton("Abrir el buscador", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Buscador.class)); } }), alto());

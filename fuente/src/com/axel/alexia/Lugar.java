@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /** Lee de la direccion de Google Maps que lugar esta abierto, y arma las direcciones. */
 final class Lugar {
-    String nombre = "", punto = "";
+    String nombre = "", punto = "", calle = "";
     double km;
     static Lugar de(String u) {
         if (u == null) return null;

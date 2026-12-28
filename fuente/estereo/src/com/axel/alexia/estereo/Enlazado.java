@@ -347,7 +347,12 @@ public final class Enlazado extends Service {
     /** Que baila el personaje. Sin telefono, segun la musica del estereo. */
     /** Con el coche andando y sin musica, el muñeco va manejando. */
     private boolean andando() { return rapidez > 2.5f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; }
-    String baile() { if (fase == LISTO) return baileTel.isEmpty() && andando() ? "maneja" : baileTel; if (!sonando() && andando()) return "maneja"; if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r; }
+    String baile() {
+        boolean rapido = rapidez > 22.2f && android.os.SystemClock.elapsedRealtime() - rapidezHora < 8000; // mas de 80 km/h
+        if (fase == LISTO) { if (andando()) return rapido ? "panico" : "maneja"; return baileTel; } // manejando manda; si no, lo que diga el telefono (musica, audiolibro)
+        if (andando()) return rapido ? "panico" : "maneja";
+        if (!sonando()) return ""; String r = Ritmo.de("", cancion, ""); return r.isEmpty() ? "pop" : r;
+    }
     private void leer(JSONObject j) {
         estado = j.optString("estado"); cancion = j.optString("cancion"); texto = j.optString("texto");
         oyendo = j.optBoolean("oyendo"); dj = j.optBoolean("dj"); remix = j.optBoolean("remix");

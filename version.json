@@ -1,10 +1,15 @@
 {
- "codigo": 85,
- "nombre": "2.74",
- "archivo": "Alexia-2.74.apk",
- "sha256": "658e3ebe0793f8952f6b8ce14f0680fb502b78b6ff1995f28247e225b7c2f1b5",
- "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz.",
+ "codigo": 86,
+ "nombre": "2.75",
+ "archivo": "Alexia-2.75.apk",
+ "sha256": "0bd20355f4c87c14692a6c0ed319f3a19cd99fc3188b36bef763530f58582bd1",
+ "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h.",
  "historia": [
+  {
+   "codigo": 86,
+   "nombre": "2.75",
+   "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h."
+  },
   {
    "codigo": 85,
    "nombre": "2.74",
@@ -59,11 +64,6 @@
    "codigo": 75,
    "nombre": "2.64",
    "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
-  },
-  {
-   "codigo": 74,
-   "nombre": "2.63",
-   "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa"
   }
  ]
 }

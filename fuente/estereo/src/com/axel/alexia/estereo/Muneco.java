@@ -121,7 +121,7 @@ final class Muneco {
         boolean laptop = m == PENSANDO || m == ESPERA && baile.equals("laptop"), esc = baile.equals("traduce") && m != PENSANDO && m != DORMIDO || m == ESPERA && baile.matches(ESCENAS) || m == HABLANDO && baile.matches("dj|remix"), baila = m == ESPERA && !baile.isEmpty() && !laptop && !esc;
         if (rol < 1) latido += d * ritmo(baile) / 60f;
         vestir(baila ? baile : "");
-        if (esc && !baile.equals("maneja")) { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; }
+        if (esc) { if (baile.matches("maneja|panico|lee")) lentes = "vista"; else { cabeza = "audifonos"; if (!baile.equals("traduce")) lentes = "sol"; } }
         quieto(q, t);
         if (esc) escena(); else if (m == DORMIDO) dormir(); else if (m == OYENDO) nota(); else if (laptop) teclear(); else if (m == HABLANDO) hablar(); else if (baila) { bailar(); if (rol != 0) dueto(); } else gracias();
         if (tortuga && !baila && m != DORMIDO && m != HABLANDO) tortugaMueve();
@@ -148,7 +148,7 @@ final class Muneco {
         if (!dibujo && m != OYENDO && !laptop && !esc) enMano();
         if (!dibujo && esc && m == HABLANDO && !baile.equals("traduce")) { String su = mano; mano = "microfono"; enMano(); mano = su; }
         g.regresa();
-        if (dg >= 0 && dg < .8f) estrellas(dg); else if (t - cambio < .7f && rol < 1) nubecita(t - cambio); else if (esc) { if (baile.equals("traduce")) globos(); else if (!baile.equals("maneja")) notas(); } else if (baila) { if (rol < 1) notas(); } else if (m == DORMIDO) zetas(); else if (laptop) ideas();
+        if (dg >= 0 && dg < .8f) estrellas(dg); else if (t - cambio < .7f && rol < 1) nubecita(t - cambio); else if (esc) { if (baile.equals("traduce")) globos(); else if (!baile.matches("maneja|lee|panico")) notas(); } else if (baila) { if (rol < 1) notas(); } else if (m == DORMIDO) zetas(); else if (laptop) ideas();
         g.regresa();
     }
 
@@ -205,13 +205,21 @@ final class Muneco {
     private void nubecita(float a) { float k = a / .7f; for (int i = 0; i < 12; i++) { double z = i * .5236; float r = 30 + 60 * k; g.color(alfa(i % 3 == 0 ? c3 : i % 3 == 1 ? 0xFFFFFFFF : c2, .8f * (1 - k))); g.ovalo(p[X] + r * cos(z), 10 + r * sen(z), 15 * (1 - k * .6f), 15 * (1 - k * .6f), 0); } }
 
     // ---------- Escenas: acompaña lo que Alexia esta haciendo ----------
-    static final String ESCENAS = "dj|remix|traduce|maneja";
+    static final String ESCENAS = "dj|remix|traduce|maneja|lee|panico";
     private void escena() {
         float b = latido, s = sen(b * 3.1416f), r = Math.abs(s);
         if (baile.equals("maneja")) { // va manejando, gira el volante y a ratos saluda
             float v = sen(t * .9f) + .4f * sen(t * 2.3f); boolean hola = t % 9 > 7.4f;
             q[Y] = 1.4f * sen(t * 11) + 1.5f * sen(t * 3.1f); q[G] = 4 * v; q[CG] = -3 * v; q[MX] = hola ? 0 : v * .7f; q[MY] = -.05f; q[AI] = 34 + 9 * v; q[BI] = -52 + 9 * v; q[AD] = 34 - 9 * v; q[BD] = -52 - 9 * v; q[BOCA] = hola ? .5f : .05f;
             if (hola) { q[AD] = 92; q[BD] = 160 + 24 * sen(t * 11); }
+        } else if (baile.equals("panico")) { // va muy rapido: se agarra asustado, "vamos a morir"
+            float tn = sen(t * 22); q[X] = 2.2f * tn; q[Y] = 2 + 1.6f * Math.abs(sen(t * 14)); q[G] = 3 * sen(t * 19);
+            q[AI] = 150; q[BI] = 150 + 10 * tn; q[AD] = 150; q[BD] = -150 - 10 * tn; // las dos manos arriba, a la cabeza
+            q[BOCA] = 1; q[OJO] = 1.35f; q[CG] = -6; // boca abierta, ojos pelados
+        } else if (baile.equals("lee")) { // sentado leyendo, con los dos brazos sosteniendo el libro
+            q[Y] = 6; q[PIX] = -7; q[PDX] = 7; q[PIY] = -1; q[PDY] = -1; q[CG] = 2 + 1.5f * sen(t * .7f); q[G] = 6;
+            q[OJO] = t % 3.6f < .12f ? .05f : 1; q[MY] = .5f; q[BOCA] = .04f; // mira el libro (pupila abajo)
+            q[AI] = 58; q[BI] = 80; q[AD] = 58; q[BD] = -80; // sostiene el libro
         } else if (baile.equals("traduce")) { // sentado, con audifonos y muy atento; cuando traduce, habla con las manos
             q[Y] = 6; q[PIX] = -7; q[PDX] = 7; q[PIY] = -2 + 3 * sen(t * 4); q[PDY] = -2;
             if (modo == HABLANDO) { hablar(); q[Y] = 6; q[MX] = .6f * sen(t * 1.3f); }
@@ -230,7 +238,15 @@ final class Muneco {
     private void mueble() {
         if (baile.equals("traduce")) return;
         g.guarda(); g.mueve(-p[X], -p[Y]);
-        if (baile.equals("maneja")) {
+        if (baile.equals("lee")) { // un libro abierto en las manos y una taza de cafe humeante a un lado
+            g.color(0xFFE8ECF5); g.figura(new float[]{-34, 34, 0, 28, 34, 34, 34, 70, 0, 64, -34, 70}, false, 0);
+            g.color(0xFFC9D3E8); g.linea(new float[]{0, 28, 0, 64}, 3);
+            g.color(0xFF8CA0C8); for (int k = -1; k <= 1; k += 2) for (int i = 0; i < 4; i++) g.linea(new float[]{k * 7, 40 + i * 6, k * 28, 40 + i * 6}, 1.6f);
+            float tx = 54, ty = 70; // la taza
+            g.color(0xFFFFFFFF); g.caja(tx - 13, ty - 12, tx + 13, ty + 10, 3, 0); g.color(0xFF6B4A2E); g.ovalo(tx, ty - 10, 10, 3.5f, 0);
+            g.color(0xFFFFFFFF); g.arco(tx + 13, ty - 2, 7, 7, 300, 300, 3.4f);
+            g.color(alfa(0xFFFFFFFF, .5f)); for (int i = 0; i < 3; i++) { float u = (t * .7f + i * .33f) % 1; g.linea(new float[]{tx - 5 + 4 * sen(t * 3 + i), ty - 14 - 18 * u, tx - 5 + 5 * sen(t * 3 + i + 1), ty - 16 - 26 * u}, 2.2f * (1 - u)); }
+        } else if (baile.equals("maneja") || baile.equals("panico")) {
             float y = 1.4f * sen(t * 12);
             for (int i = 0; i < 4; i++) { float u = (t * 1.4f + i * .25f) % 1; g.color(alfa(0xFFFFFFFF, .5f * u)); for (int k = -1; k <= 1; k += 2) g.linea(new float[]{k * (66 + 26 * u), 84 + 16 * u, k * (70 + 34 * u), 88 + 17 * u}, 1.5f + 2.5f * u); }
             g.color(0xFF1B2136); g.caja(-62, 78, -42, 105, 6, 0); g.caja(42, 78, 62, 105, 6, 0);

@@ -136,9 +136,9 @@ final class Inicio extends FrameLayout {
         vivo = boton("Platicar en vivo", 19, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.orden("platicar"); } });
         en(cajon, vivo, 12 * u, 12 * u, cw - 24 * u, 54 * u);
         dj = de("DJ", "dj");
-        Button[] l = {dj, null, boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
+        Button[] l = {dj, boton("Audiolibros", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Libros.class)); } }), boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
                 boton("Spotify", 18, new Runnable() { @Override public void run() { p.abrirApp(Voz.SPOTIFY, "Spotify"); } }), de("Waze", "waze"), de("Maps", "maps"), de("Productividad", "productividad")};
-        for (int i = 0; i < 8; i++) if (l[i] != null) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, i == 0 ? cw - 24 * u : b, 54 * u);
+        for (int i = 0; i < 8; i++) if (l[i] != null) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, b, 54 * u);
         suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
         en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         en(cajon, boton("Diseñar mi asistente", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Disenar.class)); } }), 12 * u, 74 * u + 5 * 62 * u, cw - 24 * u, 54 * u);

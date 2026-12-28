@@ -1,10 +1,15 @@
 {
- "codigo": 45,
- "nombre": "3.32",
- "archivo": "Estereo-3.32.apk",
- "sha256": "4d1019984e376c585c9ef665315932c23a8d6c6f5a77bdf1f578f456b8138274",
- "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz.",
+ "codigo": 46,
+ "nombre": "3.33",
+ "archivo": "Estereo-3.33.apk",
+ "sha256": "7d77e6b52bd118e56ad36a2d26250b3c690ea1d537301b319497b81245e5ab11",
+ "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h.",
  "historia": [
+  {
+   "codigo": 46,
+   "nombre": "3.33",
+   "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h."
+  },
   {
    "codigo": 45,
    "nombre": "3.32",
@@ -59,11 +64,6 @@
    "codigo": 35,
    "nombre": "3.22",
    "cambios": "Botón Animar: con él apagado, el personaje solo toma nota y busca"
-  },
-  {
-   "codigo": 34,
-   "nombre": "3.21",
-   "cambios": "El personaje es solo la imagen y no bloquea nada. Spotify del teléfono primero, canción correcta, Gomi con pareja y vestuario, reloj grande"
   }
  ]
 }

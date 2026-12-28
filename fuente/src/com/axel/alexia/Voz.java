@@ -1807,6 +1807,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (hondos > 0 || buscando) return "laptop";
         if (Interprete.trabajando()) return "traduce";
         if (SystemClock.elapsedRealtime() < manejaHasta) return "maneja";
+        if (modoLibro() && Lector.actual != null && Lector.actual.reproduciendo()) return "lee"; // sentado leyendo el audiolibro
         if (!sonando()) return "";
         if (dj) return remix ? "remix" : "dj";
         String k = pista + "|" + artista + "|" + (pista.isEmpty() ? pedidoMusica : "");

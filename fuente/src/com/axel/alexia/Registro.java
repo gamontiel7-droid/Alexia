@@ -35,7 +35,24 @@ public final class Registro extends Piezas {
         l.removeAllViews();
         String r = Familia.rol(this);
         if (r.equals(Familia.DUENO)) { if (!codigo().isEmpty()) aviso("Este teléfono ya es tuyo. La invitación es para otro teléfono."); finish(); return; }
-        if (r.equals(Familia.NUEVO)) alta(); else gusto();
+        if (r.equals(Familia.NUEVO)) alta(); else if (Familia.pendiente(this)) espera(); else gusto();
+    }
+    @Override protected void onResume() { super.onResume(); if (Familia.pendiente(this)) { h.removeCallbacks(revisarEspera); h.postDelayed(revisarEspera, 3000); } }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(revisarEspera); }
+    private final Runnable revisarEspera = new Runnable() { @Override public void run() {
+        if (isDestroyed() || !Familia.pendiente(Registro.this)) return;
+        new Thread(new Runnable() { @Override public void run() { Familia.traer(Registro.this); h.post(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (!Familia.pendiente(Registro.this)) pintar(); else h.postDelayed(revisarEspera, 10000); } }); } }, "familia").start();
+    } };
+    /** Ya se registró pero el dueño todavía no lo aprueba. */
+    private void espera() {
+        h.removeCallbacks(revisarEspera);
+        grande("Casi listo, " + Yo.nombre);
+        l.addView(texto("Tu registro ya se envió. Ahora falta que quien te invitó lo apruebe. En cuanto te apruebe, Alexia se activa sola en este teléfono.", 18, SUAVE));
+        LinearLayout t = tarjeta(l, "Tu registro");
+        t.addView(texto(Datos.p(this).getString("fam_nombre", "") + "\n" + Datos.p(this).getString("fam_correo", ""), 17, TEXTO));
+        l.addView(boton("Ya me aprobaron, revisar", new Runnable() { @Override public void run() { aviso("Reviso…"); h.removeCallbacks(revisarEspera); h.post(revisarEspera); } }), alto());
+        Button z = boton("Borrar mi registro", new Runnable() { @Override public void run() { new AlertDialog.Builder(Registro.this).setTitle("¿Borrar tu registro?").setMessage("Se borra tu nombre y tu correo del servidor. Para usar Alexia necesitarás otra invitación.").setNegativeButton("No", null).setPositiveButton("Borrar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface x, int w) { hacer(new Hace() { @Override public void es() throws Exception { Familia.pedir("POST", "/borrarme", Datos.p(Registro.this).getString("fam_llave", ""), null); Datos.p(Registro.this).edit().putString("fam_rol", Familia.NUEVO).remove("fam_llave").remove("fam_nombre").remove("fam_correo").remove("fam_aprobado").commit(); } }); } }).show(); } }); z.setTextSize(15); z.setAlpha(.7f); l.addView(z, alto());
+        h.postDelayed(revisarEspera, 8000);
     }
     private TextView grande(String t) { TextView v = texto(t, 28, TEXTO); v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); l.addView(v); return v; }
 

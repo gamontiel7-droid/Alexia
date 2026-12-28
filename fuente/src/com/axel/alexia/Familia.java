@@ -36,7 +36,10 @@ final class Familia {
     static List<String> funciones(Context c) { return lista(Datos.p(c).getString("fam_fun", "")); }
     static List<String> lista(String s) { List<String> l = new ArrayList<String>(); if (s.isEmpty()) return Funciones.BASE; try { JSONArray a = new JSONArray(s); for (int i = 0; i < a.length(); i++) l.add(a.getString(i)); } catch (JSONException e) { return Funciones.BASE; } return l; }
     static boolean enPausa(Context c) { return familiar(c) && !Datos.p(c).getBoolean("fam_activo", true); }
-    static boolean tiene(Context c, String f) { return f.isEmpty() || !familiar(c) || Datos.p(c).getBoolean("fam_activo", true) && funciones(c).contains(f); }
+    /** Un familiar recién registrado espera a que el dueño lo apruebe; hasta entonces no tiene funciones. */
+    static boolean aprobado(Context c) { return !familiar(c) || Datos.p(c).getBoolean("fam_aprobado", true); }
+    static boolean pendiente(Context c) { return familiar(c) && !Datos.p(c).getBoolean("fam_aprobado", true); }
+    static boolean tiene(Context c, String f) { return f.isEmpty() || !familiar(c) || aprobado(c) && Datos.p(c).getBoolean("fam_activo", true) && funciones(c).contains(f); }
 
     // ---------- Permiso para abrir cada app ----------
     /** El dueño ya las usa asi; a los demas se les pregunta la primera vez, app por app. */
@@ -61,7 +64,7 @@ final class Familia {
     }
     static void alta(Context c, String codigo, String nombre, String correo) throws Exception {
         JSONObject j = pedir("POST", "/alta", null, new JSONObject().put("codigo", codigo).put("nombre", nombre).put("correo", correo).put("version", Actualizador.version(c)));
-        Datos.p(c).edit().putString("fam_rol", FAMILIAR).putString("fam_llave", j.getString("llave")).putString("fam_nombre", j.optString("nombre")).putString("fam_correo", j.optString("correo")).putString("fam_fun", j.getJSONArray("funciones").toString()).putBoolean("fam_activo", true)
+        Datos.p(c).edit().putString("fam_rol", FAMILIAR).putString("fam_llave", j.getString("llave")).putString("fam_nombre", j.optString("nombre")).putString("fam_correo", j.optString("correo")).putString("fam_fun", j.getJSONArray("funciones").toString()).putBoolean("fam_activo", true).putBoolean("fam_aprobado", j.optBoolean("aprobado", true))
             .putBoolean("flotante", false).putBoolean("estereo", false).putBoolean("anotar", false).putBoolean("recibir", false).commit();
         llamarme(c, j.optString("nombre").split(" ")[0]);
     }
@@ -72,9 +75,10 @@ final class Familia {
         SharedPreferences p = Datos.p(c);
         try {
             JSONObject j = pedir("GET", "/mio?v=" + Actualizador.version(c), p.getString("fam_llave", ""), null);
-            String f = j.getJSONArray("funciones").toString(); boolean a = j.optBoolean("activo", true), cambio = !f.equals(p.getString("fam_fun", "")) && a || a != p.getBoolean("fam_activo", true);
-            SharedPreferences.Editor e = p.edit().putBoolean("fam_activo", a).putInt("fam_nuevos", j.optInt("nuevos")).putLong("fam_visto", System.currentTimeMillis());
-            if (a) e.putString("fam_fun", f).putBoolean("estereo", f.contains("\"estereo\"")).putBoolean("recibir", f.contains("\"ubicacion\"")); 
+            String f = j.getJSONArray("funciones").toString(); boolean a = j.optBoolean("activo", true), ap = j.optBoolean("aprobado", true);
+            boolean cambio = !f.equals(p.getString("fam_fun", "")) && a || a != p.getBoolean("fam_activo", true) || ap != p.getBoolean("fam_aprobado", true);
+            SharedPreferences.Editor e = p.edit().putBoolean("fam_activo", a).putBoolean("fam_aprobado", ap).putInt("fam_nuevos", j.optInt("nuevos")).putLong("fam_visto", System.currentTimeMillis());
+            if (a) e.putString("fam_fun", f).putBoolean("estereo", f.contains("\"estereo\"")).putBoolean("recibir", f.contains("\"ubicacion\""));
             if (!f.contains("\"productividad\"")) e.putBoolean("anotar", false);
             e.commit();
             return cambio;
@@ -83,6 +87,21 @@ final class Familia {
     }
     /** Le escribe al que lo invito. */
     static void escribir(Context c, String t) throws Exception { pedir("POST", "/mensajes", Datos.p(c).getString("fam_llave", ""), new JSONObject().put("texto", t)); }
+    /** El dueño revisa su panel: guarda mensajes nuevos y quién espera aprobación. Devuelve la firma (ids) de los pendientes, "" si no hay o no se pudo. Fuera del hilo principal. */
+    static String revisarPanel(Context c) {
+        String k = Datos.p(c).getString("panel_llave", ""); if (k.isEmpty()) return "";
+        try {
+            JSONArray l = pedir("GET", "/panel/lista", k, null).getJSONArray("personas");
+            int n = 0, pend = 0; StringBuilder msg = new StringBuilder(), sig = new StringBuilder(), pde = new StringBuilder();
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject o = l.getJSONObject(i);
+                int x = o.optInt("nuevos"); n += x; if (x > 0) msg.append(msg.length() == 0 ? "" : ", ").append(o.optString("nombre"));
+                if (!o.optBoolean("aprobado", true)) { pend++; sig.append(o.optString("id")).append(","); pde.append(pde.length() == 0 ? "" : ", ").append(o.optString("nombre")); }
+            }
+            Datos.p(c).edit().putInt("panel_nuevos", n).putString("panel_de", msg.toString()).putInt("panel_pend", pend).putString("panel_pend_de", pde.toString()).apply();
+            return sig.toString();
+        } catch (Exception e) { return ""; }
+    }
     /** Cuantos mensajes nuevos hay de la familia; -1 si no se pudo. */
     static int nuevos(Context c) {
         String k = Datos.p(c).getString("panel_llave", ""); if (k.isEmpty()) return -1;

@@ -438,7 +438,11 @@ public final class Voz extends Service implements Control.Dueno {
                 h.post(new Runnable() { @Override public void run() { otroTelefono(a, false); } });
             } });
             android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            if (w != null) { avisosRed = w.createMulticastLock("alexia"); avisosRed.setReferenceCounted(false); avisosRed.acquire(); }
+            if (w != null) {
+                avisosRed = w.createMulticastLock("alexia"); avisosRed.setReferenceCounted(false); avisosRed.acquire();
+                // WiFi a todo lo que da mientras servimos al estereo: si se duerme, al estereo se le cae la conexion y deja de sonar.
+                try { wifiFuerte = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF : 3, "alexia:estereo"); wifiFuerte.setReferenceCounted(false); wifiFuerte.acquire(); } catch (RuntimeException e) { /* algunos equipos no lo permiten */ }
+            }
         } catch (Exception e) { aviso = "No pude abrir el control del estéreo"; }
     }
 
@@ -597,7 +601,11 @@ public final class Voz extends Service implements Control.Dueno {
 
     private Faro faro;
     private android.net.wifi.WifiManager.MulticastLock avisosRed;
-    private void soltarRed() { if (avisosRed != null) { if (avisosRed.isHeld()) avisosRed.release(); avisosRed = null; } }
+    private android.net.wifi.WifiManager.WifiLock wifiFuerte;
+    private void soltarRed() {
+        if (avisosRed != null) { if (avisosRed.isHeld()) avisosRed.release(); avisosRed = null; }
+        if (wifiFuerte != null) { if (wifiFuerte.isHeld()) wifiFuerte.release(); wifiFuerte = null; }
+    }
 
     // ---------- Un solo telefono activo ----------
     static volatile boolean reclamar; // se toco Encender: este telefono pide el turno
@@ -3089,8 +3097,22 @@ public final class Voz extends Service implements Control.Dueno {
     private final Runnable sincroFamilia = new Runnable() { @Override public void run() {
         if (cerrado) return;
         if (Familia.familiar(Voz.this)) new Thread(new Runnable() { @Override public void run() { Familia.traer(Voz.this); } }, "familia").start();
+        else if (!Datos.p(Voz.this).getString("panel_llave", "").isEmpty()) new Thread(new Runnable() { @Override public void run() { final String sig = Familia.revisarPanel(Voz.this); h.post(new Runnable() { @Override public void run() { avisarPendientes(sig); } }); } }, "panel").start();
         h.postDelayed(this, 30 * 60000L);
     } };
+    /** Al dueño: si alguien nuevo espera su aprobación, le avisa (una sola vez por cada quien). */
+    private void avisarPendientes(String sig) {
+        if (cerrado) return;
+        android.content.SharedPreferences p = Datos.p(this);
+        if (sig.equals(p.getString("panel_pend_sig", ""))) return;
+        p.edit().putString("panel_pend_sig", sig).apply();
+        if (sig.isEmpty()) return;
+        String de = p.getString("panel_pend_de", "");
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("aviso", "Avisos", NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent pi = PendingIntent.getActivity(this, 11, new Intent(this, Panel.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(11, new Notification.Builder(this, "aviso").setSmallIcon(R.drawable.ic_nota).setContentTitle("Alguien quiere entrar a Alexia").setContentText(de.isEmpty() ? "Toca para aprobar" : de + " — toca para aprobar").setAutoCancel(true).setContentIntent(pi).build());
+    }
     /** Si es un familiar y pidió algo que no tiene activado, lo dice amablemente y no lo hace. */
     private boolean familiarBloqueado(String texto, Comandos.Orden o) {
         if (!Familia.familiar(this)) return false;

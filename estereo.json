@@ -1,10 +1,15 @@
 {
- "codigo": 43,
- "nombre": "3.30",
- "archivo": "Estereo-3.30.apk",
- "sha256": "32a5512cacd5abdea1b50b66a0fbb3f72b07d7dd3a4d4206b1fc468ede1db342",
- "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google",
+ "codigo": 44,
+ "nombre": "3.31",
+ "archivo": "Estereo-3.31.apk",
+ "sha256": "25785a9181cdf09fbc92ad60f83edccdda9496a3f9b483b5d005c64013026081",
+ "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño.",
  "historia": [
+  {
+   "codigo": 44,
+   "nombre": "3.31",
+   "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño."
+  },
   {
    "codigo": 43,
    "nombre": "3.30",
@@ -59,11 +64,6 @@
    "codigo": 32,
    "nombre": "3.19",
    "cambios": "Personaje animado, diseñador y “vamos al más cercano”"
-  },
-  {
-   "codigo": 31,
-   "nombre": "3.18",
-   "cambios": "Sigue la plática y razona sobre el tema"
   }
  ]
 }

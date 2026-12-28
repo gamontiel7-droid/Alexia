@@ -82,11 +82,36 @@ public final class Enlazado extends Service {
     }
     @Override public IBinder onBind(Intent i) { return null; }
 
+    // El estereo va enchufado al coche: mantenemos el WiFi a tope y el CPU despierto para que NUNCA se caiga la conexion con el telefono ni se corte la voz.
+    private android.net.wifi.WifiManager.WifiLock wifiFuerte;
+    private android.net.wifi.WifiManager.MulticastLock multi;
+    private android.os.PowerManager.WakeLock cpu;
+    private void agarrarCandados() {
+        try {
+            android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (w != null) {
+                wifiFuerte = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF : 3, "alexia:estereo");
+                wifiFuerte.setReferenceCounted(false); wifiFuerte.acquire();
+                multi = w.createMulticastLock("alexia"); multi.setReferenceCounted(false); multi.acquire();
+            }
+        } catch (RuntimeException e) { /* algunos equipos no lo permiten */ }
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) { cpu = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "alexia:estereo"); cpu.setReferenceCounted(false); cpu.acquire(); }
+        } catch (RuntimeException e) { /* sin wakelock */ }
+    }
+    private void soltarCandados() {
+        try { if (wifiFuerte != null && wifiFuerte.isHeld()) wifiFuerte.release(); } catch (RuntimeException e) { }
+        try { if (multi != null && multi.isHeld()) multi.release(); } catch (RuntimeException e) { }
+        try { if (cpu != null && cpu.isHeld()) cpu.release(); } catch (RuntimeException e) { }
+        wifiFuerte = null; multi = null; cpu = null;
+    }
+
     @Override public int onStartCommand(Intent i, int f, int n) {
         Orbe.ponerTraje(p(this).getString("traje", ""));
         Orbe.animar = p(this).getBoolean("animar", true);
         startForeground(1, nota());
-        if (actual == null) { actual = this; solo = new Solo(this, h); sonido = new Sonido(this, h); entrar = new Entrar(this); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
+        if (actual == null) { actual = this; agarrarCandados(); solo = new Solo(this, h); sonido = new Sonido(this, h); entrar = new Entrar(this); mitad = new Mitad(this, h); regresar(); h.post(cuidar); }
         return START_STICKY;
     }
 
@@ -124,7 +149,7 @@ public final class Enlazado extends Service {
     boolean lineaLista() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return lineaPuesta() && s != null && s.contains("com.axel.alexia.linea/"); }
     void moverLinea(int x1, int x2, int y) { sendBroadcast(new Intent().setClassName("com.axel.alexia.linea", "com.axel.alexia.linea.Orden").putExtra("x1", x1).putExtra("x2", x2).putExtra("y", y)); }
 
-    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (entrar != null) entrar.salir(); if (sonido != null) sonido.soltar(); if (solo != null) solo.cerrar(); ordenes.shutdownNow(); super.onDestroy(); }
+    @Override public void onDestroy() { soltarGps(); vuelta++; actual = null; if (mitad != null) mitad.todo(); h.removeCallbacksAndMessages(null); bolita(false); if (entrar != null) entrar.salir(); if (sonido != null) sonido.soltar(); if (solo != null) solo.cerrar(); soltarCandados(); ordenes.shutdownNow(); super.onDestroy(); }
 
     private Notification nota() {
         Notification.Builder b;

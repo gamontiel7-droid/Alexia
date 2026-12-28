@@ -63,8 +63,23 @@ public final class Panel extends Piezas {
         Datos.p(this).edit().putInt("panel_nuevos", n).apply();
         l.addView(boton("＋ Invitar: generar código", new Runnable() { @Override public void run() { invitar(); } }), alto());
         if (a == null || a.length() == 0) l.addView(texto("Todavía nadie se registra. Invita a alguien y aparecerá aquí con su nombre y correo.", 17, SUAVE), alto());
+        // Primero, quienes acaban de registrarse y esperan tu aprobación.
+        boolean hayPend = false;
+        for (int i = 0; a != null && i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("aprobado", true)) hayPend = true;
+        if (hayPend) {
+            LinearLayout pe = tarjeta(l, "Quieren entrar");
+            for (int i = 0; i < a.length(); i++) {
+                final JSONObject p = a.optJSONObject(i); if (p.optBoolean("aprobado", true)) continue;
+                final String id = p.optString("id");
+                TextView t = texto(p.optString("nombre") + "\n" + p.optString("correo"), 17, TEXTO); t.setTextColor(AMBAR); pe.addView(t);
+                LinearLayout fila = new LinearLayout(this);
+                fila.addView(boton("Aprobar", new Runnable() { @Override public void run() { try { pide("/panel/persona/" + id + "/aprobar", new JSONObject().put("si", true), new Luego() { @Override public void es(JSONObject j) { aviso("Aprobado"); ver(); } }); } catch (Exception e) { /* no pasa */ } } }), new LinearLayout.LayoutParams(0, -2, 1));
+                fila.addView(boton("Rechazar", new Runnable() { @Override public void run() { new AlertDialog.Builder(Panel.this).setTitle("¿Rechazar a " + p.optString("nombre") + "?").setMessage("Se borra su registro. Podrás invitarlo de nuevo con otro código.").setNegativeButton("No", null).setPositiveButton("Rechazar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { try { pide("/panel/persona/" + id + "/aprobar", new JSONObject().put("si", false), refresca); } catch (Exception e) { /* no pasa */ } } }).show(); } }), new LinearLayout.LayoutParams(0, -2, 1));
+                pe.addView(fila, alto());
+            }
+        }
         for (int i = 0; a != null && i < a.length(); i++) {
-            final JSONObject p = a.optJSONObject(i); int m = p.optInt("nuevos");
+            final JSONObject p = a.optJSONObject(i); if (!p.optBoolean("aprobado", true)) continue; int m = p.optInt("nuevos");
             Button b = boton((m > 0 ? "✉ " + m + "   " : "") + p.optString("nombre") + (p.optBoolean("activo") ? "" : "  (en pausa)") + "\n" + p.optString("correo"), new Runnable() { @Override public void run() { abierta = p.optString("id"); pintar(); rollo.scrollTo(0, 0); } });
             b.setMaxLines(4); if (m > 0) b.setTextColor(AMBAR); l.addView(b, alto());
         }

@@ -1,10 +1,15 @@
 {
- "codigo": 82,
- "nombre": "2.71",
- "archivo": "Alexia-2.71.apk",
- "sha256": "feda197a2064456b4346bdfc7e1b5d22daf049dd0baabe78c864f97353646ee2",
- "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google",
+ "codigo": 83,
+ "nombre": "2.72",
+ "archivo": "Alexia-2.72.apk",
+ "sha256": "1e839b13a2748d3b24de0523b39bca777904e735adab72fd42262a4d2c3d69e7",
+ "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño.",
  "historia": [
+  {
+   "codigo": 83,
+   "nombre": "2.72",
+   "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño."
+  },
   {
    "codigo": 82,
    "nombre": "2.71",
@@ -59,11 +64,6 @@
    "codigo": 72,
    "nombre": "2.61",
    "cambios": "En Diseñar: botón Imagen para crear tu asistente desde la galería, una foto o un dibujo hecho con el dedo; y estilo caricatura con tinta y rayones para cualquier personaje"
-  },
-  {
-   "codigo": 71,
-   "nombre": "2.60",
-   "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás"
   }
  ]
 }

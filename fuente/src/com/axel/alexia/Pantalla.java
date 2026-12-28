@@ -72,7 +72,7 @@ public final class Pantalla extends Piezas {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (Familia.rol(this).equals(Familia.NUEVO)) { startActivity(new Intent(this, Registro.class)); finish(); return; } // instalación nueva: primero se registra
+        if (Familia.rol(this).equals(Familia.NUEVO) || Familia.pendiente(this)) { startActivity(new Intent(this, Registro.class)); finish(); return; } // instalación nueva o en espera de aprobación: va a registro
         ScrollView sc = new ScrollView(this);
         sc.setBackgroundColor(FONDO);
         sc.setFillViewport(true);

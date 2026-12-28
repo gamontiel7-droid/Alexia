@@ -212,10 +212,11 @@ final class Muneco {
             float v = sen(t * .9f) + .4f * sen(t * 2.3f); boolean hola = t % 9 > 7.4f;
             q[Y] = 1.4f * sen(t * 11) + 1.5f * sen(t * 3.1f); q[G] = 4 * v; q[CG] = -3 * v; q[MX] = hola ? 0 : v * .7f; q[MY] = -.05f; q[AI] = 34 + 9 * v; q[BI] = -52 + 9 * v; q[AD] = 34 - 9 * v; q[BD] = -52 - 9 * v; q[BOCA] = hola ? .5f : .05f;
             if (hola) { q[AD] = 92; q[BD] = 160 + 24 * sen(t * 11); }
-        } else if (baile.equals("panico")) { // va muy rapido: se agarra asustado, "vamos a morir"
-            float tn = sen(t * 22); q[X] = 2.2f * tn; q[Y] = 2 + 1.6f * Math.abs(sen(t * 14)); q[G] = 3 * sen(t * 19);
-            q[AI] = 150; q[BI] = 150 + 10 * tn; q[AD] = 150; q[BD] = -150 - 10 * tn; // las dos manos arriba, a la cabeza
-            q[BOCA] = 1; q[OJO] = 1.35f; q[CG] = -6; // boca abierta, ojos pelados
+        } else if (baile.equals("panico")) { // va rapidisimo: se agarra fuerte del volante, echado para atras como si el aire se lo llevara
+            float tn = sen(t * 20);
+            q[G] = -14 + 2.2f * tn; q[Y] = -3 + 1.2f * Math.abs(sen(t * 16)); q[CG] = -5; q[X] = 1.2f * sen(t * 13); // echado para atras y tenso
+            q[AI] = 46 + 3 * tn; q[BI] = -68; q[AD] = 46 - 3 * tn; q[BD] = 68; // las dos manos agarradas fuerte del volante
+            q[BOCA] = 1; q[OJO] = 1.35f; // boca abierta, ojos pelados
         } else if (baile.equals("lee")) { // sentado leyendo, con los dos brazos sosteniendo el libro
             q[Y] = 6; q[PIX] = -7; q[PDX] = 7; q[PIY] = -1; q[PDY] = -1; q[CG] = 2 + 1.5f * sen(t * .7f); q[G] = 6;
             q[OJO] = t % 3.6f < .12f ? .05f : 1; q[MY] = .5f; q[BOCA] = .04f; // mira el libro (pupila abajo)

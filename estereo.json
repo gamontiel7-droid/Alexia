@@ -1,10 +1,15 @@
 {
- "codigo": 48,
- "nombre": "3.35",
- "archivo": "Estereo-3.35.apk",
- "sha256": "35ff04c656b10ec8b4b0ebfd89e289d64b8b750d5bf613ab6aa5273fc9ba71e4",
- "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida.",
+ "codigo": 49,
+ "nombre": "3.36",
+ "archivo": "Estereo-3.36.apk",
+ "sha256": "06df0e601865f379c3568dfd2cb8dcd4b5ab4389a40e0650697e302b664deab1",
+ "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida.",
  "historia": [
+  {
+   "codigo": 49,
+   "nombre": "3.36",
+   "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida."
+  },
   {
    "codigo": 48,
    "nombre": "3.35",
@@ -59,11 +64,6 @@
    "codigo": 38,
    "nombre": "3.25",
    "cambios": "El DJ toma peticiones y pone la canción que pides; también la forma para después. Se quitó el botón Remix y se acomodaron los demás"
-  },
-  {
-   "codigo": 37,
-   "nombre": "3.24",
-   "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado"
   }
  ]
 }

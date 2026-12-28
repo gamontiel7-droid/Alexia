@@ -2,13 +2,13 @@
  "codigo": 89,
  "nombre": "2.78",
  "archivo": "Alexia-2.78.apk",
- "sha256": "d65090857204ff1358a54644199321418448c460e7d9b69c2ce61f80778e794e",
- "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida.",
+ "sha256": "add3e3374621bf20f14b59033b734517a50b79cc675c563e80d4ca890b1d0795",
+ "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida.",
  "historia": [
   {
    "codigo": 89,
    "nombre": "2.78",
-   "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida."
+   "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida."
   },
   {
    "codigo": 88,

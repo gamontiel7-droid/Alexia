@@ -90,7 +90,7 @@ final class Corta {
         en(f, letrero, 10 * u, H - 122 * u, W - 20 * u, 54 * u);
         float[][][] s = {Simbolo.ANTERIOR, Simbolo.PAUSA, Simbolo.SIGUIENTE};
         String[] o = {"anterior", "pausa", "siguiente"};
-        float a = (W - 40 * u) / 3;
+        float a = (W - 50 * u) / 4; // 4 lugares: los 3 de música y la pestaña de Productividad
         Simbolo p = null;
         for (int i = 0; i < 3; i++) {
             final String q = o[i];
@@ -101,6 +101,8 @@ final class Corta {
             en(f, z, 10 * u + i * (a + 10 * u), H - 62 * u, a, 54 * u);
         }
         pausa = p;
+        Button prod = boton("Prod", new Runnable() { @Override public void run() { e.aviso = ""; e.productividad(); } }); // abajo a la derecha: abre Productividad
+        en(f, prod, 10 * u + 3 * (a + 10 * u), H - 62 * u, a, 54 * u);
         if (numeros) { f.addView(hora); f.addView(km); } // hasta arriba, para poder agarrarlos donde esten
     }
     private FrameLayout cajon;

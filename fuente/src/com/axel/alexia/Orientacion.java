@@ -23,7 +23,7 @@ public final class Orientacion extends Piezas {
         s.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, i.getSystemWindowInsetTop(), 0, i.getSystemWindowInsetBottom()); return i; } });
         setContentView(s);
         TextView t = texto("¿Qué se me da?", 27, TEXTO); t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); l.addView(t);
-        l.addView(texto("Contesta qué tanto te late cada cosa. Al final te doy una idea de tus aptitudes y qué trabajos podrías explorar. Es una guía para darte ideas, no algo definitivo.", 16, SUAVE));
+        l.addView(texto("Contesta qué tanto te LLAMA cada cosa, no solo lo que ya haces. La idea es ver tu potencial y tu área, aunque tu día a día vaya por otro lado (muchas veces hacemos lo que el ambiente nos marca). Al final te doy una idea de tus aptitudes, y qué trabajos, hobbies y viajes podrían ir contigo. Es una guía, no un diagnóstico.", 16, SUAVE));
         String[] op = {"Sí", "Más o menos", "No"};
         for (int i = 0; i < Orienta.PREGUNTA.length; i++) {
             final int qi = i;

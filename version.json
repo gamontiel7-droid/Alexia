@@ -1,10 +1,15 @@
 {
- "codigo": 79,
- "nombre": "2.68",
- "archivo": "Alexia-2.68.apk",
- "sha256": "131218d076a8439730e1e80faa82365f41813268d2cc0a26e7ae41908c1c0aec",
- "cambios": "Emergencia sin internet: si quien recibe el SMS también tiene Alexia, le salta en grande con tu ubicación y tu recorrido en un mapa. Nueva orientación ¿Qué se me da?: unas preguntas y tu música te sugieren aptitudes, trabajos, hobbies y viajes que van contigo, privado en tu teléfono",
+ "codigo": 80,
+ "nombre": "2.69",
+ "archivo": "Alexia-2.69.apk",
+ "sha256": "2d97cac2af04687c71a682db5f58b61685180ce665b45b222d69bf1c743108fd",
+ "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial",
  "historia": [
+  {
+   "codigo": 80,
+   "nombre": "2.69",
+   "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial"
+  },
   {
    "codigo": 79,
    "nombre": "2.68",
@@ -59,11 +64,6 @@
    "codigo": 69,
    "nombre": "2.58",
    "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
-  },
-  {
-   "codigo": 68,
-   "nombre": "2.57",
-   "cambios": "Botón Animar: con él apagado, el personaje solo toma nota y busca"
   }
  ]
 }

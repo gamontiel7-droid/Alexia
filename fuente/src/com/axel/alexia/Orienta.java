@@ -78,7 +78,7 @@ final class Orienta {
     static String resultado(int[] s, List<String> gustos) {
         List<Integer> o = orden(s);
         if (s[o.get(0)] == 0) return "Contesta las preguntas y te digo por dónde van tus aptitudes.";
-        StringBuilder t = new StringBuilder("Esto es una guía para darte ideas, no algo definitivo.\n\nPor donde más vas:\n");
+        StringBuilder t = new StringBuilder("Esto busca tu POTENCIAL (lo que de verdad va contigo), no solo lo que haces hoy. Es una guía, no algo definitivo.\n\nTu área y tu potencial:\n");
         int fuertes = s[o.get(1)] >= s[o.get(0)] - 2 ? 3 : 2; // si están parejas, muestra 3
         for (int k = 0; k < fuertes && k < o.size() && s[o.get(k)] > 0; k++) {
             int a = o.get(k);
@@ -89,7 +89,8 @@ final class Orienta {
             t.append("   Hobbies que te latirían: ").append(HOBBIES[a]).append(".\n");
             t.append("   Viajes y lugares: ").append(VIAJES[a]).append(".\n");
         }
-        if (gustos != null && !gustos.isEmpty()) t.append("\nY por tu música (").append(Gustos.unir(gustos.subList(0, Math.min(3, gustos.size())))).append("), se nota que te mueve lo que te hace sentir; eso también cuenta para elegir un trabajo donde no te aburras.");
+        if (gustos != null && !gustos.isEmpty()) t.append("\nTu música (").append(Gustos.unir(gustos.subList(0, Math.min(3, gustos.size())))).append(") es parte de tus hábitos de hoy; dice qué te hace sentir, pero no manda sobre tu potencial.");
+        t.append("\n\nOjo: muchas veces hacemos lo que hacemos por el ambiente en el que nacimos o estamos, no por lo que de verdad va con nosotros. Esto apunta a tu POTENCIAL, aunque todavía no lo hayas desarrollado. Si algo de aquí te movió, vale la pena explorarlo, aunque hoy hagas otra cosa.");
         return t.toString();
     }
     private Orienta() { }

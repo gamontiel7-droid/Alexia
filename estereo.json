@@ -3,12 +3,12 @@
  "nombre": "3.30",
  "archivo": "Estereo-3.30.apk",
  "sha256": "32a5512cacd5abdea1b50b66a0fbb3f72b07d7dd3a4d4206b1fc468ede1db342",
- "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial",
+ "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código",
  "historia": [
   {
    "codigo": 43,
    "nombre": "3.30",
-   "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial"
+   "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código"
   },
   {
    "codigo": 42,

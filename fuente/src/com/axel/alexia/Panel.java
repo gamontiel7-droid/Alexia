@@ -61,7 +61,7 @@ public final class Panel extends Piezas {
         JSONArray a = datos.optJSONArray("personas"); int n = 0;
         for (int i = 0; a != null && i < a.length(); i++) n += a.optJSONObject(i).optInt("nuevos");
         Datos.p(this).edit().putInt("panel_nuevos", n).apply();
-        l.addView(boton("＋ Invitar un teléfono", new Runnable() { @Override public void run() { invitar(); } }), alto());
+        l.addView(boton("＋ Invitar: generar código", new Runnable() { @Override public void run() { invitar(); } }), alto());
         if (a == null || a.length() == 0) l.addView(texto("Todavía nadie se registra. Invita a alguien y aparecerá aquí con su nombre y correo.", 17, SUAVE), alto());
         for (int i = 0; a != null && i < a.length(); i++) {
             final JSONObject p = a.optJSONObject(i); int m = p.optInt("nuevos");
@@ -69,7 +69,7 @@ public final class Panel extends Piezas {
             b.setMaxLines(4); if (m > 0) b.setTextColor(AMBAR); l.addView(b, alto());
         }
         JSONArray v = datos.optJSONArray("invitaciones");
-        if (v != null && v.length() > 0) { LinearLayout t = tarjeta(l, "Invitaciones sin usar"); for (int i = 0; i < v.length(); i++) { final JSONObject x = v.optJSONObject(i); LinearLayout f = new LinearLayout(this); f.addView(boton((x.optString("para").isEmpty() ? "Sin nombre" : x.optString("para")) + ": compartir", new Runnable() { @Override public void run() { compartir(x.optString("para"), x.optString("codigo")); } }), new LinearLayout.LayoutParams(0, -2, 2)); f.addView(boton("Quitar", new Runnable() { @Override public void run() { try { pide("/panel/cancelar", new JSONObject().put("codigo", x.optString("codigo")), refresca); } catch (Exception e) { /* no pasa */ } } }), new LinearLayout.LayoutParams(0, -2, 1)); t.addView(f, alto()); } }
+        if (v != null && v.length() > 0) { LinearLayout t = tarjeta(l, "Invitaciones sin usar"); for (int i = 0; i < v.length(); i++) { final JSONObject x = v.optJSONObject(i); LinearLayout f = new LinearLayout(this); f.addView(boton((x.optString("para").isEmpty() ? "Sin nombre" : x.optString("para")) + ": ver código", new Runnable() { @Override public void run() { invitacion(x.optString("para"), x.optString("codigo")); } }), new LinearLayout.LayoutParams(0, -2, 2)); f.addView(boton("Quitar", new Runnable() { @Override public void run() { try { pide("/panel/cancelar", new JSONObject().put("codigo", x.optString("codigo")), refresca); } catch (Exception e) { /* no pasa */ } } }), new LinearLayout.LayoutParams(0, -2, 1)); t.addView(f, alto()); } }
         LinearLayout o = tarjeta(l, "Más");
         o.addView(boton("Usar el panel en otro teléfono mío", new Runnable() { @Override public void run() { pide("/panel/otro", null, new Luego() { @Override public void es(JSONObject j) { copiar("Código de dueño, dura una hora", j.optString("codigo")); } }); } }), alto());
         o.addView(boton("Conectar con Módulo maestro", new Runnable() { @Override public void run() { new AlertDialog.Builder(Panel.this).setTitle("Llave para Módulo maestro").setMessage("Con ella Módulo maestro ve la lista, activa funciones y contesta mensajes. No puede invitar ni borrar. Si ya tenías una, deja de servir.").setNegativeButton("Cancelar", null).setPositiveButton("Crear llave", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { pide("/panel/modulo", null, new Luego() { @Override public void es(JSONObject j) { copiar("Llave de Módulo maestro", j.optString("llave")); } }); } }).show(); } }), alto());
@@ -78,9 +78,18 @@ public final class Panel extends Piezas {
     private void copiar(String t, final String k) { new AlertDialog.Builder(this).setTitle(t).setMessage(k + "\n\nNo la pegues en un chat.").setPositiveButton("Copiar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("", k)); aviso("Copiada"); } }).show(); }
     private void invitar() {
         final EditText e = campo("Nombre, por ejemplo: Sam"); e.setTextColor(0xFF111111);
-        new AlertDialog.Builder(this).setTitle("¿Para quién es?").setView(e).setNegativeButton("Cancelar", null).setPositiveButton("Crear enlace", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { final String n = e.getText().toString().trim(); try { pide("/panel/invitar", new JSONObject().put("para", n), new Luego() { @Override public void es(JSONObject j) { compartir(n, j.optString("codigo")); ver(); } }); } catch (Exception x) { /* no pasa */ } } }).show();
+        new AlertDialog.Builder(this).setTitle("¿Para quién es?").setView(e).setNegativeButton("Cancelar", null).setPositiveButton("Generar código", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { final String n = e.getText().toString().trim(); try { pide("/panel/invitar", new JSONObject().put("para", n), new Luego() { @Override public void es(JSONObject j) { invitacion(n, j.optString("codigo")); ver(); } }); } catch (Exception x) { /* no pasa */ } } }).show();
     }
-    private void compartir(String n, String c) { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, (n.isEmpty() ? "Hola" : "Hola, " + n) + ". Te invito a usar Alexia, una asistente de voz para tu Android. Entra aquí para descargarla y registrarte. El enlace es solo para ti y dura 7 días:\n" + Familia.CASA + "/i/" + c), "Mandar invitación")); }
+    /** Muestra el código para que bajen la app y se enlacen, con opción de copiarlo o compartir todo (con la liga de descarga). */
+    private void invitacion(final String n, final String c) {
+        final String apk = "https://github.com/gamontiel7-droid/Alexia/raw/main/Alexia.apk";
+        final String msg = (n.isEmpty() ? "Hola" : "Hola, " + n) + ". Te invito a usar Alexia, mi asistente de voz para Android.\n\n1) Baja la app aquí:\n" + apk + "\n\n2) Ábrela y mete tu código:\n" + c + "\n\n(O entra directo a este enlace, que hace las dos cosas y dura 7 días:\n" + Familia.CASA + "/i/" + c + ")";
+        new AlertDialog.Builder(this).setTitle("Invitación" + (n.isEmpty() ? "" : " para " + n))
+            .setMessage("Dale este código para que baje la app y se enlace:\n\n" + c + "\n\nO comparte el mensaje completo con la liga de descarga. Dura 7 días.")
+            .setPositiveButton("Compartir todo", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Mandar invitación")); } })
+            .setNeutralButton("Copiar código", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("codigo", c)); aviso("Código copiado: " + c); } })
+            .setNegativeButton("Cerrar", null).show();
+    }
 
     private void detalle(final JSONObject p) {
         final String id = p.optString("id"), base = "/panel/persona/" + id; final int m = p.optInt("nuevos");

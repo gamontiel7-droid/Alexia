@@ -1,10 +1,15 @@
 {
- "codigo": 80,
- "nombre": "2.69",
- "archivo": "Alexia-2.69.apk",
- "sha256": "2d97cac2af04687c71a682db5f58b61685180ce665b45b222d69bf1c743108fd",
- "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial",
+ "codigo": 81,
+ "nombre": "2.70",
+ "archivo": "Alexia-2.70.apk",
+ "sha256": "890833d152ebba6b4b4f193c9377801066695b25ee0f24027c2e6bbce8fc2509",
+ "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código",
  "historia": [
+  {
+   "codigo": 81,
+   "nombre": "2.70",
+   "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código"
+  },
   {
    "codigo": 80,
    "nombre": "2.69",
@@ -59,11 +64,6 @@
    "codigo": 70,
    "nombre": "2.59",
    "cambios": "El DJ habla encima de la canción sin pararla, con voz natural y frases de cabina. La actualización trae junto todo lo que te hayas saltado"
-  },
-  {
-   "codigo": 69,
-   "nombre": "2.58",
-   "cambios": "Corrige el audio del estéreo: di “no se oye” y pasa el sonido por WiFi. El botón de play enciende Spotify solo. Animar arriba de Traductor y sin botón Música"
   }
  ]
 }

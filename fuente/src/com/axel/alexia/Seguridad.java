@@ -110,7 +110,7 @@ public final class Seguridad extends Piezas {
         TextView t = texto("Seguridad", 28, TEXTO);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         l.addView(t);
-        if (!activa) { l.addView(boton("Regresar", new Runnable() { @Override public void run() { finish(); } }), alto()); claves(l); emergencia(l); return; }
+        if (!activa) { l.addView(boton("Regresar", new Runnable() { @Override public void run() { finish(); } }), alto()); claves(l); emergencia(l); recibir(l); return; }
         LinearLayout c = tarjeta(l, "Emergencia activa");
         c.addView(texto("Desde las " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(Voz.actual.aux.desde())) + ". Tus contactos pueden seguirte en vivo.", 18, AMBAR));
         c.addView(boton("Desactivar", new Runnable() { @Override public void run() {
@@ -206,6 +206,16 @@ public final class Seguridad extends Piezas {
         } }), alto());
         auxLog = texto("", 16, SUAVE);
         c.addView(auxLog);
+    }
+    /** Recibir las emergencias de la familia por SMS (sin internet) y verlas en grande con su mapa. */
+    private void recibir(LinearLayout l) {
+        LinearLayout c = tarjeta(l, "Recibir emergencias de mi familia");
+        c.addView(texto("Si alguien de tu familia que también tenga Alexia manda una emergencia por SMS, aquí te salta en grande con su ubicación y su recorrido, aunque no haya internet. Para eso Alexia necesita permiso de leer los mensajes que llegan: solo actúa con los de emergencia, no guarda ni lee los demás.", 16, SUAVE));
+        c.addView(boton(tiene(Manifest.permission.RECEIVE_SMS) ? "Permiso concedido ✓ (tócalo para quitarlo en Ajustes)" : "Permitir recibir emergencias", new Runnable() { @Override public void run() {
+            if (tiene(Manifest.permission.RECEIVE_SMS)) { aviso("Ya está activado. Para quitarlo, ve a los permisos de Alexia en Ajustes de Android."); return; }
+            requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 24);
+        } }), alto());
+        c.addView(boton("Ver el último aviso recibido", new Runnable() { @Override public void run() { ir(new Intent(Seguridad.this, AlertaSos.class)); } }), alto());
     }
     /** 5 grabaciones, como el nombre. El audio no se guarda, solo lo que aprendio. */
     private void grabarFrase(final String n) {

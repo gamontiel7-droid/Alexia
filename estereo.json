@@ -3,12 +3,12 @@
  "nombre": "3.30",
  "archivo": "Estereo-3.30.apk",
  "sha256": "32a5512cacd5abdea1b50b66a0fbb3f72b07d7dd3a4d4206b1fc468ede1db342",
- "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy",
+ "cambios": "Emergencia sin internet: si quien recibe el SMS también tiene Alexia, le salta en grande con tu ubicación y tu recorrido en un mapa. Nueva orientación ¿Qué se me da?: unas preguntas y tu música te sugieren aptitudes, trabajos, hobbies y viajes que van contigo, privado en tu teléfono",
  "historia": [
   {
    "codigo": 43,
    "nombre": "3.30",
-   "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy"
+   "cambios": "Emergencia sin internet: si quien recibe el SMS también tiene Alexia, le salta en grande con tu ubicación y tu recorrido en un mapa. Nueva orientación ¿Qué se me da?: unas preguntas y tu música te sugieren aptitudes, trabajos, hobbies y viajes que van contigo, privado en tu teléfono"
   },
   {
    "codigo": 42,

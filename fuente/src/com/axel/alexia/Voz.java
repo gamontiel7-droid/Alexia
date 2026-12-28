@@ -66,6 +66,7 @@ public final class Voz extends Service implements Control.Dueno {
     private final ExecutorService musica = Executors.newSingleThreadExecutor();
     SpotifyWeb web;
     private Gustos gustos;
+    List<String> gustosFav() { try { return gustos != null ? gustos.favoritos() : new ArrayList<String>(); } catch (RuntimeException e) { return new ArrayList<String>(); } }
     private Enlace enlace;
     private int intentos = 0;
     private volatile String ultimaDelBloque = "";
@@ -1363,6 +1364,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (deCercano(texto)) return;
         if (deBienestar(texto)) return;
         if (!ajena && deFamilia(texto)) return;
+        if (!ajena && deOrienta(texto)) return;
         if (cita(texto, o)) return;
         if (deLibro(texto, o)) return;
         if (deListas(texto)) return;
@@ -3168,6 +3170,12 @@ public final class Voz extends Service implements Control.Dueno {
             } catch (Exception e) { dice = "No pude mandar el mensaje ahorita. Intenta otra vez."; }
             final String z = dice; h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
         } });
+    }
+    private boolean deOrienta(String texto) {
+        String t = Comandos.limpiar(texto);
+        if (!t.matches(".*\\b(test de orientacion|orientacion vocacional|que (?:trabajo|empleo|carrera) me conviene|para que (?:soy|seria) bueno|que se me da|en que soy bueno|que aptitudes tengo|descubrir mis aptitudes)\\b.*")) return false;
+        decir("Te abro unas preguntas y te doy una idea de tus aptitudes y qué podrías explorar.", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Orientacion.class), "Orientación"); } }, false);
+        return true;
     }
     private boolean deBienestar(String texto) {
         String o = Bienestar.orden(texto);

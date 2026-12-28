@@ -171,6 +171,10 @@ public final class Pantalla extends Piezas {
         ag.addView(texto("Pon tu meta de vasos de agua y de pasos. Alexia te va preguntando si ya tomaste agua y te invita a moverte, hasta tu meta del día. Di: “ya tomé agua”, “¿cuántos pasos llevo?”.", 16, SUAVE));
         ag.addView(boton("Abrir agua y caminar", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Agua.class)); } }), alto());
 
+        LinearLayout or = tarjeta(l, "¿Qué se me da?");
+        or.addView(texto("Unas preguntas sobre lo que te gusta y se te facilita, y Alexia te da una idea de tus aptitudes y qué trabajos podrías explorar. Es una guía, no un diagnóstico. Di: “¿qué se me da?”.", 16, SUAVE));
+        or.addView(boton("Abrir orientación", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Orientacion.class)); } }), alto());
+
         LinearLayout bu = tarjeta(l, "Buscador");
         bu.addView(texto("Busca, lee y te resume. Di: “busca en internet…”, “investiga a fondo…” o “busca tacos cerca”. Lo que buscas viaja a Google o a Tavily para poder contestarte; tu ubicación exacta solo va a Google Maps cuando pides lugares.", 16, SUAVE));
         bu.addView(boton("Abrir el buscador", new Runnable() { @Override public void run() { ir(new Intent(Pantalla.this, Buscador.class)); } }), alto());

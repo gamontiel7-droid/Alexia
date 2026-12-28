@@ -8,7 +8,7 @@ final class Funciones {
     static final String[][] TODAS = {
         {"musica", "Música", "Poner canciones, pausar y cambiar"}, {"dj", "DJ", "Mezcla, toma peticiones y presenta canciones"}, {"mapas", "Mapas y rutas", "Llevarte a un lugar o al más cercano"}, {"buscar", "Buscar y platicar", "Preguntas, búsquedas en internet y plática"},
         {"avatar", "Personaje", "Elegirlo, diseñarlo y verlo bailar"}, {"traductor", "Traductor", "Traducir pláticas"}, {"alarmas", "Alarmas y recordatorios", "Con aviso antes de la hora"}, {"notas", "Notas", "De voz, escritas y tickets"}, {"calendario", "Calendario y pendientes", "Fechas, tareas, compras y cuentas, dentro de la app"},
-        {"datos", "Medidor de datos", "Mide el consumo, avisa si no hay WiFi y conecta redes conocidas"}, {"agua", "Agua y caminar", "Recuerda tomar agua y moverse, con meta de vasos y de pasos"}, {"camara", "Cámara", "Fotos, video y “¿qué es esto?”"}, {"libros", "Audiolibros", "Oír libros gratis"}, {"mensajes", "Llamadas y WhatsApp", "Marcar y dictar mensajes"}, {"telefonos", "Encontrar teléfonos", "Hacerlo sonar o ver dónde quedó"},
+        {"datos", "Medidor de datos", "Mide el consumo, avisa si no hay WiFi y conecta redes conocidas"}, {"agua", "Agua y caminar", "Recuerda tomar agua y moverse, con meta de vasos y de pasos"}, {"orienta", "Orientación", "Preguntas para descubrir aptitudes y trabajos que podrían gustarle"}, {"camara", "Cámara", "Fotos, video y “¿qué es esto?”"}, {"libros", "Audiolibros", "Oír libros gratis"}, {"mensajes", "Llamadas y WhatsApp", "Marcar y dictar mensajes"}, {"telefonos", "Encontrar teléfonos", "Hacerlo sonar o ver dónde quedó"},
         {"ubicacion", "Recibir direcciones", "Con código, enlace o Bluetooth"}, {"emergencia", "Emergencia", "Frase y botón de auxilio"}, {"estereo", "Estéreo del auto", "Controlar desde Alexia Estéreo"}, {"productividad", "Productividad", "Mandar gastos y tareas a esa app"}};
     static final List<String> BASE = Arrays.asList("musica", "mapas", "buscar", "avatar", "traductor", "alarmas", "notas", "calendario");
     static String nombre(String id) { for (String[] x : TODAS) if (x[0].equals(id)) return x[1]; return id; }
@@ -24,6 +24,7 @@ final class Funciones {
         if (k.equals(Comandos.GRABA) || k.equals(Comandos.FOTO) || k.equals(Comandos.CAMARA) || k.equals(Comandos.MIRA)) return "camara";
         if (t.matches(".*\\b(?:cuantos? datos|mis datos|consumo de datos|datos (?:llevo|gaste|me quedan)|wifi)\\b.*")) return "datos";
         if (!Bienestar.orden(dicho).isEmpty()) return "agua";
+        if (t.matches(".*\\b(?:test de orientacion|orientacion vocacional|que (?:trabajo|empleo|carrera) me conviene|para que soy bueno|que se me da|que aptitudes tengo)\\b.*")) return "orienta";
         if (t.matches(".*\\bproductividad\\b.*")) return "productividad";
         if (Traje.orden(dicho) != null) return "avatar";
         if (!Cercano.de(dicho).isEmpty()) return "mapas";
@@ -41,7 +42,7 @@ final class Funciones {
     /** Que tarjeta de los ajustes es de que funcion. Las que no estan aqui son de todos. */
     static String deTarjeta(String t) {
         String[][] x = {{"Diseñar mi asistente", "avatar"}, {"Seguridad", "emergencia"}, {"Encontrar mis teléfonos", "telefonos"}, {"Buscador", "buscar"}, {"Notas de voz y tickets", "notas"}, {"Audiolibros gratis", "libros"}, {"Alarmas y recordatorios", "alarmas"}, {"Conectar Spotify", "musica"}, {"Con qué app oigo música", "musica"}, {"Anotar en Productividad", "productividad"},
-            {"Recibir una dirección con un código", "ubicacion"}, {"Direcciones entre teléfonos", "ubicacion"}, {"Llamadas y WhatsApp", "mensajes"}, {"Control en el estéreo", "estereo"}, {"Que el DJ una las canciones", "dj"}, {"Cámara y traductor", "traductor"}, {"Datos y WiFi", "datos"}, {"Agua y caminar", "agua"}, {"Calendario y pendientes", "calendario"}};
+            {"Recibir una dirección con un código", "ubicacion"}, {"Direcciones entre teléfonos", "ubicacion"}, {"Llamadas y WhatsApp", "mensajes"}, {"Control en el estéreo", "estereo"}, {"Que el DJ una las canciones", "dj"}, {"Cámara y traductor", "traductor"}, {"Datos y WiFi", "datos"}, {"Agua y caminar", "agua"}, {"¿Qué se me da?", "orienta"}, {"Calendario y pendientes", "calendario"}};
         for (String[] y : x) if (y[0].equals(t)) return y[1];
         return "";
     }

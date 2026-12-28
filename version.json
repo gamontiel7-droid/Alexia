@@ -1,10 +1,15 @@
 {
- "codigo": 73,
- "nombre": "2.62",
- "archivo": "Alexia-2.62.apk",
- "sha256": "0608a885b92a63c54619acba2e5d7c43ccf7191ba5730c7fe703a289941388fe",
- "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet",
+ "codigo": 74,
+ "nombre": "2.63",
+ "archivo": "Alexia-2.63.apk",
+ "sha256": "c178d40c78bfcadb1eef0fe077d4c022fb239748ecfb33c010f645f47068a626",
+ "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa",
  "historia": [
+  {
+   "codigo": 74,
+   "nombre": "2.63",
+   "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa"
+  },
   {
    "codigo": 73,
    "nombre": "2.62",

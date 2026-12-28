@@ -57,20 +57,13 @@ final class Corta {
         final Button b = boton("Pantalla completa", completa);
         grande = b;
         if (lado == null) { // dividida de verdad: solo estos tres
-            float t = W - 36 * u;
-            // Arriba, cual se queda con toda la pantalla: Alexia o el mapa.
-            b.setText("Alexia completa"); b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); b.setPadding(0, 0, 0, 0);
-            en(f, b, 10 * u, 8 * u, t * .32f, 48 * u);
-            Button wz = boton(e.nombreUltima() + " completo", new Runnable() { @Override public void run() { e.soloMapa(); } });
-            wz.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); wz.setPadding(0, 0, 0, 0); wz.setBackground(fondo(0xE01673A8, u));
-            en(f, wz, 16 * u + t * .32f, 8 * u, t * .32f, 48 * u);
-            Button me = boton("Menú", new Runnable() { @Override public void run() { menu(false); } });
-            me.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); me.setBackground(fondo(0xE06C3BD1, u));
-            en(f, me, 22 * u + t * .64f, 8 * u, W - 32 * u - t * .64f, 48 * u);
-            // Platica en vivo: circulo chico a la izquierda, morado mientras esta prendida.
+            // Ya no hace falta botón de pantalla completa: el estéreo la divide solo. Arriba quedan En vivo y Menú.
             vivo = boton("En\nvivo", new Runnable() { @Override public void run() { e.aviso = ""; if (e.fase == Enlazado.LISTO) e.orden("platicar"); else e.aviso = "Para platicar, elige tu teléfono en pantalla completa"; } });
             vivo.setSingleLine(false); vivo.setMaxLines(2); vivo.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * u); vivo.setIncludeFontPadding(false); vivo.setContentDescription("Platicar en vivo");
-            en(f, vivo, 10 * u, 64 * u, 58 * u, 58 * u);
+            en(f, vivo, 10 * u, 8 * u, 64 * u, 48 * u);
+            Button me = boton("Menú", new Runnable() { @Override public void run() { menu(false); } });
+            me.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * u); me.setBackground(fondo(0xE06C3BD1, u));
+            en(f, me, 84 * u, 8 * u, W - 94 * u, 48 * u);
             Numeros.Toque toque = new Numeros.Toque() { @Override public void es(Numeros n) { if (n == km && !e.conGps()) e.permisoGps(); else medir(n); } };
             hora = new Numeros(c, "hora", "00:00", 62 * u, .5f, 90 * u / H, W, H, 50 * u, toque);
             km = new Numeros(c, "km", "188 km/h", 44 * u, .5f, 1 - 142 * u / H, W, H, 46 * u, toque);

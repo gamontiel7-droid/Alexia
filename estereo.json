@@ -1,10 +1,15 @@
 {
- "codigo": 39,
- "nombre": "3.26",
- "archivo": "Estereo-3.26.apk",
- "sha256": "b60ca5e0cec4b9cce8b46974a300aaa36b059bba2f7915cd0384820bbf152a3f",
- "cambios": "Datos y WiFi: medidor de tus datos con avisos al 50, 80 y 100 por ciento, y WiFi gratis de emergencia que te conecta solo al WiFi abierto cuando te quedas sin internet",
+ "codigo": 40,
+ "nombre": "3.27",
+ "archivo": "Estereo-3.27.apk",
+ "sha256": "886f7665a17c0a3000203282fdade36ee7fa44b6bd6d451cf9f96e57d881d8af",
+ "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa",
  "historia": [
+  {
+   "codigo": 40,
+   "nombre": "3.27",
+   "cambios": "El botón de play ahora reanuda tu última canción en Spotify en vez de buscar un género; y en pantalla dividida se quitaron los botones de pantalla completa"
+  },
   {
    "codigo": 39,
    "nombre": "3.26",

@@ -2277,7 +2277,14 @@ public final class Voz extends Service implements Control.Dueno {
             boolean si = audio.isMusicActive();
             if (!si && musicaEstereo()) try { si = web.suena() != null; } catch (Exception e) { /* se pone de nuevo */ }
             final boolean ya = si;
-            h.post(new Runnable() { @Override public void run() { if (cerrado || mio != turno || estado != ESPERA) return; if (ya) { aviso = ""; return; } mudo = false; procesar("pon música de mis gustos"); } });
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado || mio != turno || estado != ESPERA) return;
+                if (ya) { aviso = ""; return; }
+                // Spotify no reanudó solo: lo abro con lo último que tenía y le doy play. Nunca busco un género.
+                aviso = "";
+                if (musicaEstereo()) { tecla(KeyEvent.KEYCODE_MEDIA_PLAY).run(); return; }
+                if (lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify")) for (int i = 1; i <= 3; i++) h.postDelayed(tecla(KeyEvent.KEYCODE_MEDIA_PLAY), 1800L * i);
+            } });
         } }); } }, 5000);
     }
     /** "No se oye el estereo": se pasa el sonido por WiFi y se quita lo que lo pudiera tener callado. */

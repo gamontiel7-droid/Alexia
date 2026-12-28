@@ -1,10 +1,15 @@
 {
- "codigo": 77,
- "nombre": "2.66",
- "archivo": "Alexia-2.66.apk",
- "sha256": "80dba9771a5cbed6449c88f095bd689cdf2115019b2061bb5e67d2ef0ea011bf",
- "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia",
+ "codigo": 78,
+ "nombre": "2.67",
+ "archivo": "Alexia-2.67.apk",
+ "sha256": "50a0a5e84fbe2a4354614182185680ec6e324c9e36d13b79dd93e6cc07c1472e",
+ "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy",
  "historia": [
+  {
+   "codigo": 78,
+   "nombre": "2.67",
+   "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy"
+  },
   {
    "codigo": 77,
    "nombre": "2.66",
@@ -59,11 +64,6 @@
    "codigo": 67,
    "nombre": "2.56",
    "cambios": "El personaje es solo la imagen y no bloquea nada. Spotify del teléfono primero, canción correcta, Gomi con pareja y vestuario, reloj grande"
-  },
-  {
-   "codigo": 65,
-   "nombre": "2.54",
-   "cambios": "Personaje animado, diseñador y “vamos al más cercano”"
   }
  ]
 }

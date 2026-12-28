@@ -383,6 +383,22 @@ public final class Enlazado extends Service {
         else if (z.equals("llamadas") || z.equals("mensajes") || z.equals("traductor")) { if (fase == LISTO) { Principal.panel = z; menu(); } }
         else if (z.equals("actualiza")) { menu(); h.postDelayed(new Runnable() { @Override public void run() { Actualizador.todo(Principal.visible && Principal.esta != null ? Principal.esta : Enlazado.this); } }, 1500); }
         else if (z.equals("sube") || z.equals("baja")) volumen(z.equals("sube"));
+        else if (z.startsWith("wifi:")) unirseRed(z.substring(5));
+    }
+    /** Se une a la misma red ABIERTA del telefono, para no quedarse sin internet. Solo redes sin contrasena. */
+    private void unirseRed(String ssid) {
+        if (Build.VERSION.SDK_INT < 29 || ssid.isEmpty() || ssid.equals(p(this).getString("wifi_sig", ""))) return;
+        try {
+            WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (w == null) return;
+            android.net.wifi.WifiInfo i = w.getConnectionInfo();
+            String ahora = i == null || i.getSSID() == null ? "" : i.getSSID().replaceAll("^\"|\"$", "");
+            p(this).edit().putString("wifi_sig", ssid).apply();
+            if (ahora.equals(ssid)) return; // ya esta en esa
+            java.util.List<android.net.wifi.WifiNetworkSuggestion> l = new java.util.ArrayList<android.net.wifi.WifiNetworkSuggestion>();
+            l.add(new android.net.wifi.WifiNetworkSuggestion.Builder().setSsid(ssid).build());
+            w.removeNetworkSuggestions(l); w.addNetworkSuggestions(l);
+        } catch (RuntimeException e) { /* Android no lo permitio */ }
     }
 
     static boolean puede(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }

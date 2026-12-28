@@ -38,6 +38,17 @@ final class Gratis {
     static boolean hayInternet(Context c) {
         try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE); android.net.NetworkCapabilities k = m.getNetworkCapabilities(m.getActiveNetwork()); return k != null && k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED); } catch (RuntimeException e) { return true; }
     }
+    /** El SSID de la red WiFi en la que estás, si es abierta (para pasársela al estéreo). Vacío si no es abierta o no hay. */
+    static String ssidAbiertoActual(Context c) {
+        try {
+            WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (w == null || !w.isWifiEnabled()) return "";
+            android.net.wifi.WifiInfo i = w.getConnectionInfo(); if (i == null || i.getSSID() == null) return "";
+            String s = i.getSSID().replaceAll("^\"|\"$", ""); if (s.isEmpty() || s.equals("<unknown ssid>")) return "";
+            for (ScanResult r : w.getScanResults()) if (s.equals(r.SSID) && abierta(r.capabilities)) return s;
+            return "";
+        } catch (RuntimeException e) { return ""; }
+    }
     /** Conectado a un WiFi que pide aceptar o registrarse (portal) antes de dar internet. */
     static boolean portal(Context c) {
         try { android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);

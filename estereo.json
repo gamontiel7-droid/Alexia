@@ -1,10 +1,15 @@
 {
- "codigo": 42,
- "nombre": "3.29",
- "archivo": "Estereo-3.29.apk",
- "sha256": "ecd5591c60ab4a1887eaeb43bb28b04dbc6112fa6802c1748ec034a4edb87ef0",
- "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia",
+ "codigo": 43,
+ "nombre": "3.30",
+ "archivo": "Estereo-3.30.apk",
+ "sha256": "32a5512cacd5abdea1b50b66a0fbb3f72b07d7dd3a4d4206b1fc468ede1db342",
+ "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy",
  "historia": [
+  {
+   "codigo": 43,
+   "nombre": "3.30",
+   "cambios": "El estéreo se une solo a la red WiFi abierta del teléfono para no quedarse sin internet. Puedes contestarle por voz a la familia: contéstale a Fulano que ya voy"
+  },
   {
    "codigo": 42,
    "nombre": "3.29",

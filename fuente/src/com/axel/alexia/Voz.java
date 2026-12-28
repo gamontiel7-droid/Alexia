@@ -3056,7 +3056,7 @@ public final class Voz extends Service implements Control.Dueno {
     // ---------- Medidor de datos y WiFi gratis ----------
     private final Runnable medirDatos = new Runnable() { @Override public void run() {
         if (cerrado) return;
-        try { Consumo.medir(Voz.this); avisarDatos(); Gratis.revisar(Voz.this); avisarBienestar(); } catch (RuntimeException e) { /* a la otra */ }
+        try { Consumo.medir(Voz.this); avisarDatos(); Gratis.revisar(Voz.this); avisarBienestar(); compartirWifi(); } catch (RuntimeException e) { /* a la otra */ }
         h.postDelayed(this, 60000);
     } };
     /** Avisa al salir del WiFi y al llegar al 50, 80 y 100 por ciento del plan. Discreto: un beep y el aviso, o con voz si lo pidió. */
@@ -3073,6 +3073,14 @@ public final class Voz extends Service implements Control.Dueno {
         if (v > 0) { p.edit().putInt("dat_avisado", v).apply(); decirDato(v >= 100 ? "Ya se te acabaron los datos de tu plan de este mes." : "Llevas el " + v + " por ciento de tus datos del mes."); }
     }
     private void decirDato(String m) { if (Datos.p(this).getBoolean("dat_voz", false) && estado == ESPERA) contarle(m); else { aviso = m; tono(ToneGenerator.TONE_PROP_BEEP); } }
+    /** Si el estéreo está conectado y el teléfono entró a una red abierta, le pasa esa red para que se una y no quede sin internet. */
+    private String wifiCompartido = "";
+    private void compartirWifi() {
+        if (!hayApp()) return;
+        String s = Gratis.ssidAbiertoActual(this);
+        if (s.isEmpty()) { wifiCompartido = ""; return; }
+        if (!s.equals(wifiCompartido)) { wifiCompartido = s; hazEnEstereo("wifi:" + s); }
+    }
 
     // ---------- Familia: sincroniza qué le activaron, y bloquea lo que no tiene ----------
     private final Runnable sincroFamilia = new Runnable() { @Override public void run() {
@@ -3126,10 +3134,13 @@ public final class Voz extends Service implements Control.Dueno {
         if (r == 0) { aguaPreg = 0; decir("Está bien, al rato te recuerdo.", null, false); return true; }
         return false;
     }
-    /** El dueño pregunta por voz si hay mensajes de la familia. */
+    /** El dueño, por voz: oír los mensajes de la familia, o contestarle a alguien. */
     private boolean deFamilia(String texto) {
         if (Familia.familiar(this) || Datos.p(this).getString("panel_llave", "").isEmpty()) return false;
-        if (!Comandos.limpiar(texto).matches(".*\\b(mensajes? de (?:la )?familia|que me (?:escribio|escribieron|mando|mandaron) (?:la )?familia|hay (?:algun )?mensaje de (?:la )?familia|tengo mensajes de (?:la )?familia|que (?:dice|dicen|quiere|quieren) (?:la )?familia)\\b.*")) return false;
+        String t = Comandos.limpiar(texto);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:contestale|respondele|dile|mandale(?: un mensaje)?|escribele)(?: a)? (.+?) (?:que|,|:) (.+)").matcher(t);
+        if (m.matches()) { responderFamilia(m.group(1).trim(), Anotar.original(m.group(2).trim(), texto)); return true; }
+        if (!t.matches(".*\\b(mensajes? de (?:la )?familia|que me (?:escribio|escribieron|mando|mandaron) (?:la )?familia|hay (?:algun )?mensaje de (?:la )?familia|tengo mensajes de (?:la )?familia|que (?:dice|dicen|quiere|quieren) (?:la )?familia)\\b.*")) return false;
         estado = PENSANDO; final int mio = ++turno;
         red.execute(new Runnable() { @Override public void run() {
             String dice;
@@ -3137,11 +3148,26 @@ public final class Voz extends Service implements Control.Dueno {
                 org.json.JSONArray l = Familia.pedir("GET", "/panel/lista", Datos.p(Voz.this).getString("panel_llave", ""), null).getJSONArray("personas");
                 StringBuilder s = new StringBuilder(); int n = 0;
                 for (int i = 0; i < l.length(); i++) { org.json.JSONObject x = l.getJSONObject(i); int nu = x.optInt("nuevos"); if (nu > 0) { n += nu; s.append(s.length() == 0 ? "" : "; ").append(x.optString("nombre")).append(", ").append(nu).append(nu == 1 ? " mensaje" : " mensajes"); } }
-                dice = n == 0 ? "No tienes mensajes nuevos de la familia." : "Tienes " + n + (n == 1 ? " mensaje nuevo" : " mensajes nuevos") + " de la familia: " + s + ". Ábrelo en el panel para leerlo y contestar.";
+                dice = n == 0 ? "No tienes mensajes nuevos de la familia." : "Tienes " + n + (n == 1 ? " mensaje nuevo" : " mensajes nuevos") + " de la familia: " + s + ". Para contestar, di: contéstale a " + (l.length() > 0 ? l.getJSONObject(0).optString("nombre").split(" ")[0] : "fulano") + " que…";
             } catch (Exception e) { dice = "No pude revisar los mensajes de la familia ahorita."; }
             final String z = dice; h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
         } });
         return true;
+    }
+    /** Le manda por voz un mensaje a un familiar, buscándolo por su nombre en el panel. */
+    private void responderFamilia(final String quien, final String msg) {
+        estado = PENSANDO; final int mio = ++turno; final String llave = Datos.p(this).getString("panel_llave", "");
+        red.execute(new Runnable() { @Override public void run() {
+            String dice;
+            try {
+                org.json.JSONArray l = Familia.pedir("GET", "/panel/lista", llave, null).getJSONArray("personas");
+                String id = "", nombre = "", qn = Comandos.limpiar(quien);
+                for (int i = 0; i < l.length(); i++) { org.json.JSONObject x = l.getJSONObject(i); String n = Comandos.limpiar(x.optString("nombre")); if (n.equals(qn) || n.startsWith(qn + " ") || (" " + n + " ").contains(" " + qn + " ") || n.split(" ")[0].equals(qn)) { id = x.optString("id"); nombre = x.optString("nombre"); break; } }
+                if (id.isEmpty()) dice = "No encontré a " + quien + " en tu familia. Dime el nombre tal como lo registró.";
+                else { Familia.pedir("POST", "/panel/persona/" + id + "/mensajes", llave, new org.json.JSONObject().put("texto", msg)); dice = "Listo, le mandé a " + nombre.split(" ")[0] + ": " + msg; }
+            } catch (Exception e) { dice = "No pude mandar el mensaje ahorita. Intenta otra vez."; }
+            final String z = dice; h.post(new Runnable() { @Override public void run() { if (mio == turno) decir(z, null, false); } });
+        } });
     }
     private boolean deBienestar(String texto) {
         String o = Bienestar.orden(texto);

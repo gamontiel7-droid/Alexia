@@ -1,10 +1,15 @@
 {
- "codigo": 91,
- "nombre": "2.80",
- "archivo": "Alexia-2.80.apk",
- "sha256": "7e37ad82cf57c99134027f62ba8fcf1c813a64a4bd1d6e9d531fc599d52c4c81",
- "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo",
+ "codigo": 92,
+ "nombre": "2.81",
+ "archivo": "Alexia-2.81.apk",
+ "sha256": "a6e8306638ca228e9659240ede874b62811153b9092443103fb7d211e0143971",
+ "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)",
  "historia": [
+  {
+   "codigo": 92,
+   "nombre": "2.81",
+   "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)"
+  },
   {
    "codigo": 91,
    "nombre": "2.80",
@@ -59,11 +64,6 @@
    "codigo": 81,
    "nombre": "2.70",
    "cambios": "En el panel de Familia, al invitar se genera un código visible: lo puedes copiar o compartir con la liga de descarga, para que bajen la app y se enlacen con ese código"
-  },
-  {
-   "codigo": 80,
-   "nombre": "2.69",
-   "cambios": "Orientación: ahora distingue tu potencial (lo que de verdad va contigo) de tus hábitos de hoy, que muchas veces los marca el ambiente, no tu potencial"
   }
  ]
 }

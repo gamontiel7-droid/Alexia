@@ -1,10 +1,15 @@
 {
- "codigo": 51,
- "nombre": "3.38",
- "archivo": "Estereo-3.38.apk",
- "sha256": "4c5954e992284f0f1569346d3b0dba6974407688754dac1142f856f56afb0c26",
- "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo",
+ "codigo": 52,
+ "nombre": "3.39",
+ "archivo": "Estereo-3.39.apk",
+ "sha256": "f4deae49792d89ff839056f532260f10b051b46811a18b20ad12d12c00786564",
+ "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)",
  "historia": [
+  {
+   "codigo": 52,
+   "nombre": "3.39",
+   "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)"
+  },
   {
    "codigo": 51,
    "nombre": "3.38",
@@ -59,11 +64,6 @@
    "codigo": 41,
    "nombre": "3.28",
    "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca"
-  },
-  {
-   "codigo": 40,
-   "nombre": "3.27",
-   "cambios": "Cuando dictas una petición larga de música, Alexia ya solo confirma corto y busca lo importante (el género y el ánimo), en vez de repetir toda la frase"
   }
  ]
 }

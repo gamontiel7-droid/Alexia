@@ -1369,6 +1369,7 @@ public final class Voz extends Service implements Control.Dueno {
         // Con el diseñador a la vista, lo que diga es para el personaje.
         if (!ajena && Disenar.actual != null && Traje.paraDiseno(texto, o.tipo, Disenar.actual.espera())) { Disenar.actual.oir(texto, true); return; }
         if (deTraje(texto)) return;
+        if (!ajena && deCancionPista(texto)) return;
         if (deCercano(texto)) return;
         if (deBienestar(texto)) return;
         if (!ajena && deFamilia(texto)) return;
@@ -1845,6 +1846,35 @@ public final class Voz extends Service implements Control.Dueno {
         return true;
     }
 
+    // ---------- "Pon la que dice..." (no se acuerda del nombre: la busca por un pedazo de la letra) ----------
+    private boolean deCancionPista(final String texto) {
+        if (!conGemini() || !internet()) return false;
+        final String llave = Datos.p(this).getString("gemini", "");
+        if (llave.isEmpty()) return false;
+        // Toma lo que viene despues de "que dice / que va / que hace / dice algo asi / de la letra..."
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+            "\\b(?:que dice|que va asi|que va|que hace asi|que hace|que empieza(?: con| diciendo)?|que suena|que canta|que su letra dice|de la letra|dice algo asi(?: como)?|va asi(?: como)?|hace asi(?: como)?|algo asi como|mas o menos asi|se oye asi)\\b[,:]?\\s+(.{3,})$")
+            .matcher(Comandos.limpiar(texto));
+        if (!m.find()) return false;
+        final String pista = m.group(1).trim();
+        if (pista.length() < 3) return false;
+        estado = PENSANDO; aviso = "Buscando la canción…"; final int mio = ++turno;
+        decir(Trato.una("Va, ya la busco.", "Enterado, la busco.", "Va, enseguida."), null, false);
+        buscador.execute(new Runnable() { @Override public void run() {
+            String r = "";
+            try { r = Gemini.suelto(llave, "Una persona en México recuerda una canción por un pedazo de su letra o una descripción: \"" + pista.replace('"', ' ') + "\". Responde SOLO la canción más probable en el formato: Título - Artista. Sin comillas, sin explicar nada. Si no estás seguro, la más conocida que encaje. Si de plano no se puede saber, responde: nada", "", null, false, 9000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
+            final String res = r;
+            h.post(new Runnable() { @Override public void run() {
+                if (cerrado || mio != turno) return;
+                if (res.isEmpty() || Comandos.limpiar(res).startsWith("nada")) { decir("No di con esa canción. Dime otro pedacito de la letra.", null, true); return; }
+                String titulo = res.replaceAll("^[0-9.\\-\\s\"]+", "").replaceAll("\"$", "").trim();
+                gustos.anotar(titulo, 1); pedidoMusica = titulo; ritmoDe = "";
+                decir("Es " + titulo + ". Ya la pongo.", poner(titulo, false), false);
+            } });
+        } });
+        return true;
+    }
+
     // ---------- "Vamos al BBVA mas cercano" ----------
     private List<Lugar> cercaLista; private int cercaIdx; private String cercaQue = ""; private long cercaHora = 0;
     private boolean deCercano(String texto) {
@@ -1878,7 +1908,15 @@ public final class Voz extends Service implements Control.Dueno {
     private boolean contestaLugar(String texto) {
         if (cercaLista == null || SystemClock.elapsedRealtime() - cercaHora > 60000) { cercaLista = null; return false; }
         int c = Sitios.cual(texto, cercaLista.size());
-        if (c == -1) return false;
+        if (c == -1) {
+            // La ruta al mas cercano ya se esta abriendo. Si contesta "si/ese/dale", es que si; si dice "otro", cambia; si dice "no", lo deja. Asi su respuesta no se pierde ni la manda al buscador.
+            String s = Comandos.limpiar(texto);
+            int pal = s.trim().isEmpty() ? 0 : s.trim().split("\\s+").length;
+            if (s.matches(".*\\b(?:otr[oa]|siguiente|cambia(?:lo)?|es[ea] no|no es[ea]|otra opcion|otra sucursal|otro lugar)\\b.*")) c = -2;
+            else if (pal <= 2 && s.matches("(?:si|sip|claro|dale|va|vale|sale|ese|esa|ese si|esta bien|asi|perfecto|ok|okay|andale|aja|exacto|gracias|de acuerdo|hazlo|vamos|vamonos|ese es|ese mero)")) { cercaLista = null; return true; }
+            else if (pal <= 3 && s.matches("(?:no|no gracias|ya no|dejalo|cancela(?:lo)?|olvidalo|mejor no|ninguno|asi no)(?: .{0,8})?")) { cercaLista = null; decir("Va, lo dejo.", null, false); return true; }
+            else return false;
+        }
         if (c == -2) { if (++cercaIdx >= cercaLista.size()) { cercaLista = null; decir("Ya no tengo más " + cercaQue + " cerca.", null, false); return true; } }
         else cercaIdx = c;
         vamosAlCercano();

@@ -3851,6 +3851,10 @@ public final class Voz extends Service implements Control.Dueno {
     void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
     boolean musicaEstereo() { return SystemClock.elapsedRealtime() > aquiHasta && (porWifi() || hayApp() && Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty()); }
+    /** Botón "reproducir aquí": la música suena en el teléfono por un buen rato. */
+    void sonarAqui() { aquiHasta = SystemClock.elapsedRealtime() + 8L * 3600000L; }
+    /** Botón "reproducir en el estéreo": la música vuelve a mandarse al estéreo. */
+    void sonarEnEstereo() { aquiHasta = 0; }
 
     void alEstereo(String d) { destinoHora = SystemClock.elapsedRealtime(); destinoEstereo = d; }
 

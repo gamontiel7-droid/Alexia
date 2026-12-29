@@ -1,10 +1,15 @@
 {
- "codigo": 97,
- "nombre": "2.86",
- "archivo": "Alexia-2.86.apk",
- "sha256": "6fc99651d9af4f0a02854ffd4c0041ac5016cedc2e79e61250188d28eefdf42b",
- "cambios": "Panel de apps en el menu del estereo: Musica, Waze, Productividad, Radio",
+ "codigo": 98,
+ "nombre": "2.87",
+ "archivo": "Alexia-2.87.apk",
+ "sha256": "5f35f16f6359dd0b8b123bc2036a5e539153beae22fa25e31f3798558fa03ffb",
+ "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)",
  "historia": [
+  {
+   "codigo": 98,
+   "nombre": "2.87",
+   "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)"
+  },
   {
    "codigo": 97,
    "nombre": "2.86",
@@ -59,11 +64,6 @@
    "codigo": 87,
    "nombre": "2.76",
    "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone."
-  },
-  {
-   "codigo": 86,
-   "nombre": "2.75",
-   "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h."
   }
  ]
 }

@@ -139,7 +139,11 @@ final class Inicio extends FrameLayout {
         Button[] l = {dj, boton("Audiolibros", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Libros.class)); } }), boton("Llamadas", 18, new Runnable() { @Override public void run() { p.ir(new Intent(Intent.ACTION_DIAL)); } }), boton("WhatsApp", 18, new Runnable() { @Override public void run() { p.abrirApp("com.whatsapp", "WhatsApp"); } }),
                 boton("Spotify", 18, new Runnable() { @Override public void run() { p.abrirApp(Voz.SPOTIFY, "Spotify"); } }), de("Waze", "waze"), de("Maps", "maps"), de("Productividad", "productividad")};
         for (int i = 0; i < 8; i++) if (l[i] != null) en(cajon, l[i], 12 * u + i % 2 * (b + 8 * u), 74 * u + i / 2 * 62 * u, b, 54 * u);
-        suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.elegirMusica(); } });
+        suena = boton("", 17, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); Voz v = Voz.actual; if (v == null) return;
+            if (v.musicaEstereo()) { v.sonarAqui(); p.aviso("Ahora la música suena aquí, en el teléfono."); }
+            else { v.sonarEnEstereo(); p.aviso("Ahora la música va al estéreo."); }
+            vuelta(v, false);
+        } });
         en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         en(cajon, boton("Diseñar mi asistente", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Disenar.class)); } }), 12 * u, 74 * u + 5 * 62 * u, cw - 24 * u, 54 * u);
         cajon.setVisibility(GONE);
@@ -230,7 +234,8 @@ final class Inicio extends FrameLayout {
         boolean de24 = android.text.format.DateFormat.is24HourFormat(p);
         poner(donde, android.text.format.DateFormat.format(de24 ? "HH:mm" : "h:mm", c) + (de24 ? "" : c.get(java.util.Calendar.AM_PM) == 0 ? " am" : " pm"));
         donde.setContentDescription(donde.getText() + ". Abrir el menú");
-        poner(suena, "Suena en " + (v != null && v.musicaEstereo() ? "el estéreo" : "el teléfono") + ": cambiar");
+        if (Voz.hayEstereo()) { suena.setVisibility(VISIBLE); poner(suena, v != null && v.musicaEstereo() ? "📱 Reproducir aquí (ahora: estéreo)" : "🔊 Reproducir en el estéreo"); }
+        else { suena.setVisibility(GONE); }
         String t = apagada || enPausa ? (otra ? lugar + ". Toca para usarla aquí" : apagada ? "Toca para encender" : "Toca para activar") : v.estadoTexto();
         if (desde == 0 || android.os.SystemClock.uptimeMillis() - desde < 900) poner(estado, !apagada && !enPausa && v.modoOrbe() == 0 && t.startsWith("Di ") ? "" : t);
         ponerCancion(v == null || enPausa ? "" : v.pista(), v == null ? "" : v.artista());

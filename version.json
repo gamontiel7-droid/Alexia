@@ -1,10 +1,15 @@
 {
- "codigo": 95,
- "nombre": "2.84",
- "archivo": "Alexia-2.84.apk",
- "sha256": "6ad7e6af6075fe520ea4d47ac015ef97f35e22835135de14f039fa442666b760",
- "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones",
+ "codigo": 96,
+ "nombre": "2.85",
+ "archivo": "Alexia-2.85.apk",
+ "sha256": "137bff4de76ded74b69129e9d4037d3cfff3a22caaae009222c060441e5105c5",
+ "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda",
  "historia": [
+  {
+   "codigo": 96,
+   "nombre": "2.85",
+   "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda"
+  },
   {
    "codigo": 95,
    "nombre": "2.84",
@@ -59,11 +64,6 @@
    "codigo": 85,
    "nombre": "2.74",
    "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz."
-  },
-  {
-   "codigo": 84,
-   "nombre": "2.73",
-   "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
   }
  ]
 }

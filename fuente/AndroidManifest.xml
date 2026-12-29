@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="95" android:versionName="2.84">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="96" android:versionName="2.85">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -49,6 +49,8 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.APP_MUSIC"/></intent>
+        <intent><action android:name="android.media.browse.MediaBrowserService"/></intent>
+        <intent><action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="productividad-axelrod.pages.dev"/></intent>

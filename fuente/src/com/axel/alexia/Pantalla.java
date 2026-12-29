@@ -70,6 +70,10 @@ public final class Pantalla extends Piezas {
         android.content.pm.PackageManager pm = getPackageManager();
         try { if (pm.getLaunchIntentForPackage("com.spotify.music") != null && ya.add("com.spotify.music")) r.add(new String[]{"com.spotify.music", "Spotify"}); } catch (RuntimeException e) { }
         try { for (android.content.pm.ResolveInfo x : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0)) { String p = x.activityInfo.packageName; if (ya.add(p)) r.add(new String[]{p, String.valueOf(x.loadLabel(pm))}); } } catch (RuntimeException e) { }
+        // Apps de música/streaming (como Voxtrona) que exponen sesión de música, aunque no se marquen en la categoría de música:
+        try { for (android.content.pm.ResolveInfo x : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) { String p = x.serviceInfo.packageName; if (!p.equals(getPackageName()) && pm.getLaunchIntentForPackage(p) != null && ya.add(p)) r.add(new String[]{p, String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)))}); } } catch (Exception e) { }
+        // Apps que aceptan "buscar y reproducir" por voz:
+        try { for (android.content.pm.ResolveInfo x : pm.queryIntentActivities(new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH"), 0)) { String p = x.activityInfo.packageName; if (!p.equals(getPackageName()) && ya.add(p)) r.add(new String[]{p, String.valueOf(x.loadLabel(pm))}); } } catch (RuntimeException e) { }
         for (String p : new String[]{"com.google.android.apps.youtube.music", "com.amazon.mp3", "deezer.android.app", "com.soundcloud.android", "com.audiomack", "com.apple.android.music", "com.aspiro.tidal", "com.clearchannel.iheartradio.controller"})
             try { if (pm.getLaunchIntentForPackage(p) != null && ya.add(p)) r.add(new String[]{p, String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)))}); } catch (Exception e) { }
         return r;

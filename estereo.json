@@ -3,12 +3,12 @@
  "nombre": "3.39",
  "archivo": "Estereo-3.39.apk",
  "sha256": "f4deae49792d89ff839056f532260f10b051b46811a18b20ad12d12c00786564",
- "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones",
+ "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda",
  "historia": [
   {
    "codigo": 52,
    "nombre": "3.39",
-   "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones"
+   "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda"
   },
   {
    "codigo": 51,

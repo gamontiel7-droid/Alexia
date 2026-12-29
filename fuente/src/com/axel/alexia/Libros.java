@@ -73,23 +73,18 @@ public final class Libros extends Piezas {
         l.addView(texto("Audiolibros gratis", 26, TEXTO));
         l.addView(texto("Busco el audiolibro gratis (de dominio público) y te lo leo de verdad. También por voz: “Alexa, dame un audiolibro de ventas”.", 16, SUAVE));
 
-        l.addView(texto("📖 Por título", 18, TEXTO));
-        final EditText et = campo("Nombre del libro o tema");
+        final EditText et = campo("Título del libro (o tema)");
         l.addView(et);
-        l.addView(boton("Buscar y leer", new Runnable() { @Override public void run() {
-            String t = et.getText().toString().trim();
-            if (t.isEmpty()) return;
-            if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
-            Voz.actual.pedirLibro(t, false); et.setText(""); aviso("Va. Lo busco y te lo pongo en cuanto esté.");
-        } }), alto());
-
-        l.addView(texto("✍ Por autor", 18, TEXTO));
-        final EditText ea = campo("Nombre del autor");
+        final EditText ea = campo("Autor (opcional)");
         l.addView(ea);
-        l.addView(boton("Ver sus audiolibros", new Runnable() { @Override public void run() {
-            String a = ea.getText().toString().trim();
-            if (!a.isEmpty()) buscarAutor(a);
+        l.addView(boton("Buscar y leer", new Runnable() { @Override public void run() {
+            String t = et.getText().toString().trim(), a = ea.getText().toString().trim();
+            if (t.isEmpty() && a.isEmpty()) return;
+            if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
+            if (!t.isEmpty()) { Voz.actual.pedirLibro((t + " " + a).trim(), false); et.setText(""); ea.setText(""); hallados.removeAllViews(); aviso("Va. Lo busco y te lo pongo en cuanto esté."); }
+            else buscarAutor(a); // solo autor: lista sus audiolibros para elegir
         } }), alto());
+        l.addView(texto("Pon el título, o el autor, o los dos. Busca el audiolibro gratis (dominio público) y te lo lee.", 14, SUAVE));
         hallados = columna(); l.addView(hallados);
 
         l.addView(boton("🎧 Audiolibros en Spotify", new Runnable() { @Override public void run() {

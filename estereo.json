@@ -3,12 +3,12 @@
  "nombre": "3.40",
  "archivo": "Estereo-3.40.apk",
  "sha256": "6c3c53c8d71ae88c9803f0866c3c45c063cab719020023bc34acebb1ded9ac25",
- "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)",
+ "cambios": "Si eliges el estereo en Connect, Alexia manda la musica directo al estereo y NO reabre el Spotify del telefono (ya no bota la reproduccion); el DJ tambien suena en el estereo",
  "historia": [
   {
    "codigo": 53,
    "nombre": "3.40",
-   "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)"
+   "cambios": "Si eliges el estereo en Connect, Alexia manda la musica directo al estereo y NO reabre el Spotify del telefono (ya no bota la reproduccion); el DJ tambien suena en el estereo"
   },
   {
    "codigo": 52,

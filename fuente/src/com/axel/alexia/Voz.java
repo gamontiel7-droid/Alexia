@@ -2528,11 +2528,13 @@ public final class Voz extends Service implements Control.Dueno {
                         if (r.contains(" - ") && r.length() < 90) { SpotifyWeb.Eleccion x = web.elegir(r.replaceAll("[\"*\\n]", "").replaceFirst(" - ", " de "), false); if (x != null && !x.duda) { e = x; duda = false; } }
                     }
                     String ap = aparatoEstereo();
-                    final boolean alla = ap != null;
+                    boolean alla = ap != null;
                     if (ap == null && musicaWifi()) { ponerAlla(busca.isEmpty() ? e.nombre : busca); contesto = "Va " + e.nombre; web.sinFalla(); return; }
-                    // En segundo plano: se despierta a Spotify por dentro, ya con la cancion pedida.
-                    if (ap == null) ap = aparatoAqui(e.primera());
-                    if (ap == null) {
+                    // Modo estéreo (Connect elegido): si ahorita no veo el aparato activo, lo mando DIRECTO al aparato guardado y NO abro el Spotify del teléfono (eso le robaría la música al estéreo).
+                    if (ap == null && musicaEstereo()) { ap = Datos.p(Voz.this).getString("musica_en", ""); if (ap.isEmpty()) ap = null; else alla = true; }
+                    // En segundo plano: se despierta a Spotify del teléfono, ya con la cancion pedida. SOLO cuando NO es modo estéreo.
+                    if (ap == null && !musicaEstereo()) ap = aparatoAqui(e.primera());
+                    if (ap == null && !musicaEstereo()) {
                         h.post(new Runnable() { @Override public void run() {
                             volverAlexia = Pantalla.visible;
                             if (lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify")) volverAWaze();
@@ -2543,7 +2545,7 @@ public final class Voz extends Service implements Control.Dueno {
                             ap = miAparato(audio.isMusicActive());
                         }
                     }
-                    if (ap == null) mal = "Spotify no reconoce este teléfono." + (web.vistos.isEmpty() ? " Ábrelo, pon cualquier canción y repite." : " Solo ve: " + web.vistos + ".");
+                    if (ap == null) mal = musicaEstereo() ? "Abre Spotify en el estéreo con tu misma cuenta para que suene ahí." : "Spotify no reconoce este teléfono." + (web.vistos.isEmpty() ? " Ábrelo, pon cualquier canción y repite." : " Solo ve: " + web.vistos + ".");
                     else {
                         try { web.tocar(e, ap); }
                         catch (SpotifyWeb.Falla f) {
@@ -3850,7 +3852,8 @@ public final class Voz extends Service implements Control.Dueno {
     private volatile long hazHora = 0, hazn = 0;
     void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
-    boolean musicaEstereo() { return SystemClock.elapsedRealtime() > aquiHasta && (porWifi() || hayApp() && Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty()); }
+    // Suena en el estéreo si: es modo WiFi, O el usuario eligió un aparato del estéreo en Connect ("La música suena en…"), aunque el enlace WiFi de Alexia no esté. Antes exigía el enlace (hayApp) y por eso jalaba la música al teléfono.
+    boolean musicaEstereo() { return SystemClock.elapsedRealtime() > aquiHasta && (porWifi() || (Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty())); }
     /** Botón "reproducir aquí": la música suena en el teléfono por un buen rato. */
     void sonarAqui() { aquiHasta = SystemClock.elapsedRealtime() + 8L * 3600000L; }
     /** Botón "reproducir en el estéreo": la música vuelve a mandarse al estéreo. */

@@ -1,10 +1,15 @@
 {
- "codigo": 98,
- "nombre": "2.87",
- "archivo": "Alexia-2.87.apk",
- "sha256": "5f35f16f6359dd0b8b123bc2036a5e539153beae22fa25e31f3798558fa03ffb",
- "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)",
+ "codigo": 99,
+ "nombre": "2.88",
+ "archivo": "Alexia-2.88.apk",
+ "sha256": "ddf5da66cf247608c62366a1667b119a87732c5bf98abdd216b14d0792753102",
+ "cambios": "Si eliges el estereo en Connect, Alexia manda la musica directo al estereo y NO reabre el Spotify del telefono (ya no bota la reproduccion); el DJ tambien suena en el estereo",
  "historia": [
+  {
+   "codigo": 99,
+   "nombre": "2.88",
+   "cambios": "Si eliges el estereo en Connect, Alexia manda la musica directo al estereo y NO reabre el Spotify del telefono (ya no bota la reproduccion); el DJ tambien suena en el estereo"
+  },
   {
    "codigo": 98,
    "nombre": "2.87",
@@ -59,11 +64,6 @@
    "codigo": 88,
    "nombre": "2.77",
    "cambios": "Nueva función Recetas y ayudas: pide una receta o un consejo (quitar el sarro, etc.), te da el paso a paso, te lo lee y abre los mejores videos de YouTube, TikTok y Facebook."
-  },
-  {
-   "codigo": 87,
-   "nombre": "2.76",
-   "cambios": "Familia: un solo toque genera el código para compartir (sin preguntar para quién) y el enlace se adapta a Android o iPhone."
   }
  ]
 }

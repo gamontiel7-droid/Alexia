@@ -1858,8 +1858,8 @@ public final class Voz extends Service implements Control.Dueno {
         if (!m.find()) return false;
         final String pista = m.group(1).trim();
         if (pista.length() < 3) return false;
+        // OJO: NO hablar antes de lanzar la búsqueda. Si se habla aquí se adelanta el turno y el resultado se descarta, dejándola atorada "pensando" sin volver a oír. Se confirma y se pone al obtener el resultado (igual que "el más cercano").
         estado = PENSANDO; aviso = "Buscando la canción…"; final int mio = ++turno;
-        decir(Trato.una("Va, ya la busco.", "Enterado, la busco.", "Va, enseguida."), null, false);
         buscador.execute(new Runnable() { @Override public void run() {
             String r = "";
             try { r = Gemini.suelto(llave, "Una persona en México recuerda una canción por un pedazo de su letra o una descripción: \"" + pista.replace('"', ' ') + "\". Responde SOLO la canción más probable en el formato: Título - Artista. Sin comillas, sin explicar nada. Si no estás seguro, la más conocida que encaje. Si de plano no se puede saber, responde: nada", "", null, false, 9000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }

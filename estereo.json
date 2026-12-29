@@ -3,12 +3,12 @@
  "nombre": "3.39",
  "archivo": "Estereo-3.39.apk",
  "sha256": "f4deae49792d89ff839056f532260f10b051b46811a18b20ad12d12c00786564",
- "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)",
+ "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)",
  "historia": [
   {
    "codigo": 52,
    "nombre": "3.39",
-   "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)"
+   "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)"
   },
   {
    "codigo": 51,

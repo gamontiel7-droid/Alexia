@@ -285,12 +285,6 @@ public final class Principal extends Activity {
             boolean ya = !solo && t.id.equals(siempre);
             a.addView(boton((ya ? "✔ " : "") + t.nombre, ya ? AZUL : NORMAL, ya ? OSCURO : TEXTO, 24, new Runnable() { @Override public void run() { e.aviso = ""; e.elegir(t); } }), fila());
         }
-        // Panel de apps del estéreo: abrir/controlar lo de siempre desde un solo lugar.
-        b.addView(texto("Abrir en el estéreo:", 18, SUAVE), fila());
-        b.addView(boton("🎵 Música", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrir(Mapas.SPOTIFY, "música"); } }), fila());
-        b.addView(boton("🗺 Waze", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrir(Mapas.WAZE, "Waze"); } }), fila());
-        b.addView(boton("📊 Productividad", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.productividad(); } }), fila());
-        b.addView(boton("📻 Radio", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrirRadio(); } }), fila());
         b.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
         b.addView(nuevoActualizar(), fila());
         final Button[] lz = {null};
@@ -337,7 +331,7 @@ public final class Principal extends Activity {
         orbe.setOnTouchListener(new View.OnTouchListener() { @Override public boolean onTouch(View v, android.view.MotionEvent m) {
             boolean si = orbe.toca(m.getX(), m.getY());
             if (m.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { if (si) orbe.golpe(); return si; }
-            if (m.getActionMasked() == android.view.MotionEvent.ACTION_UP && si) { e.aviso = ""; e.orden("hablar"); }
+            if (m.getActionMasked() == android.view.MotionEvent.ACTION_UP && si) { e.aviso = ""; e.orden(e.modo != 0 ? "cancelar" : "hablar"); } // si ya está escuchando, el segundo toque la cancela
             return true;
         } });
         en(f, orbe, 0, 0, W, H);
@@ -400,7 +394,8 @@ public final class Principal extends Activity {
         // Animar: baila y actua, o solo toma nota y busca. Arriba del traductor.
         anima = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { if (Orbe.traje().isEmpty()) { e.aviso = "El círculo no baila. Elige un personaje en tu teléfono, en Diseñar"; return; } e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; } });
         animaAntes = -1;
-        java.util.List<Button> lb = new java.util.ArrayList<Button>(java.util.Arrays.asList(lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), prod, anima, tra));
+        Button radio = boton("Radio", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.abrirRadio(); } });
+        java.util.List<Button> lb = new java.util.ArrayList<Button>(java.util.Arrays.asList(lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), radio, prod, anima, tra));
         lb.removeAll(java.util.Collections.singleton(null)); // se reparten todo el alto los que haya
         Button[] c = lb.toArray(new Button[0]);
         float a = (H - 16 * u - (c.length - 1) * 5 * u) / c.length;

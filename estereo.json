@@ -1,10 +1,15 @@
 {
- "codigo": 53,
- "nombre": "3.40",
- "archivo": "Estereo-3.40.apk",
- "sha256": "6c3c53c8d71ae88c9803f0866c3c45c063cab719020023bc34acebb1ded9ac25",
- "cambios": "Si eliges el estereo en Connect, Alexia manda la musica directo al estereo y NO reabre el Spotify del telefono (ya no bota la reproduccion); el DJ tambien suena en el estereo",
+ "codigo": 54,
+ "nombre": "3.41",
+ "archivo": "Estereo-3.41.apk",
+ "sha256": "d1742ca376e141c6f4aa43d6af0f18a6e2d55adfb100bf549188f888dfc10614",
+ "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela",
  "historia": [
+  {
+   "codigo": 54,
+   "nombre": "3.41",
+   "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela"
+  },
   {
    "codigo": 53,
    "nombre": "3.40",
@@ -59,11 +64,6 @@
    "codigo": 43,
    "nombre": "3.30",
    "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google"
-  },
-  {
-   "codigo": 42,
-   "nombre": "3.29",
-   "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia"
   }
  ]
 }

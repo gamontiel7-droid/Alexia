@@ -68,7 +68,7 @@ final class Flotante {
                     equis.ocultar();
                     if (fuera) { quitada = true; quitar(); android.widget.Toast.makeText(v, "Quité el círculo. Alexia sigue activa.", android.widget.Toast.LENGTH_SHORT).show(); }
                     else if (movio) p.edit().putFloat("bola_x", l.x / (float) Math.max(1, d.widthPixels - lado)).putFloat("bola_y", l.y / (float) Math.max(1, d.heightPixels - lado)).apply();
-                    else if (!largo && a == MotionEvent.ACTION_UP) v.lanzar(new Intent(v, Pantalla.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), "Alexia");
+                    else if (!largo && a == MotionEvent.ACTION_UP) { if (v.ocupada()) v.cancelar(); else v.lanzar(new Intent(v, Pantalla.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), "Alexia"); } // si está escuchando, el toque la cancela (se activó sola); si no, abre la pantalla
                 }
                 return true;
             }

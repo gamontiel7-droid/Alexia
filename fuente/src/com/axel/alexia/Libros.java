@@ -24,7 +24,43 @@ import java.util.List;
 public final class Libros extends Piezas {
     private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout lista;
+    private LinearLayout hallados;
     private TextView estado;
+
+    /** Busca los audiolibros gratis de un autor y los muestra para elegir. */
+    private void buscarAutor(final String autor) {
+        hallados.removeAllViews();
+        hallados.addView(texto("Buscando los audiolibros de " + autor + "…", 16, AMBAR));
+        final String llave = Datos.p(this).getString("gemini", "");
+        new Thread(new Runnable() { @Override public void run() {
+            List<Libro> r; String mal = "";
+            try { r = new Biblioteca(Biblioteca.dir(Libros.this), llave).porAutor(autor); }
+            catch (Exception e) { r = null; mal = e.getMessage() == null ? "No pude buscar ahorita." : e.getMessage(); }
+            final List<Libro> res = r; final String m = mal;
+            h.post(new Runnable() { @Override public void run() {
+                hallados.removeAllViews();
+                if (res == null) { hallados.addView(texto(m, 16, AMBAR)); return; }
+                if (res.isEmpty()) { hallados.addView(texto("No encontré audiolibros gratis de ese autor. Puede estar con derechos; pruébalo en Spotify.", 16, SUAVE)); return; }
+                hallados.addView(texto("Audiolibros gratis de " + autor + " (toca uno para oírlo):", 16, TEXTO));
+                for (final Libro x : res) hallados.addView(boton(x.titulo, new Runnable() { @Override public void run() { leerHallado(x); } }), alto());
+            } });
+        } }).start();
+    }
+    /** Baja los capítulos del libro elegido y lo pone a leer. */
+    private void leerHallado(final Libro l) {
+        aviso("Va, preparo “" + l.titulo + "”…");
+        final String llave = Datos.p(this).getString("gemini", "");
+        new Thread(new Runnable() { @Override public void run() {
+            String mal = "";
+            try { new Biblioteca(Biblioteca.dir(Libros.this), llave).capitulos(l); }
+            catch (Exception e) { mal = e.getMessage() == null ? "No pude preparar ese libro." : e.getMessage(); }
+            final String m = mal;
+            h.post(new Runnable() { @Override public void run() {
+                if (!m.isEmpty()) { aviso(m); return; }
+                if (Voz.actual != null) Voz.actual.oirLibroId(l.id); else Lector.abrir(Libros.this, l.id);
+            } });
+        } }).start();
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ScrollView s = new ScrollView(this);
@@ -35,14 +71,30 @@ public final class Libros extends Piezas {
         s.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, i.getSystemWindowInsetTop(), 0, i.getSystemWindowInsetBottom()); return i; } });
         setContentView(s);
         l.addView(texto("Audiolibros gratis", 26, TEXTO));
-        l.addView(texto("Dime: “Alexa, dame un audiolibro de ventas y finanzas”. Lo investigo, lo escribo y te lo leo. Si es un clásico sin dueño, te pongo el original.", 16, SUAVE));
-        final EditText e = campo("Tema o título");
-        l.addView(e);
-        l.addView(boton("Buscar o crear", new Runnable() { @Override public void run() {
-            String t = e.getText().toString().trim();
+        l.addView(texto("Busco el audiolibro gratis (de dominio público) y te lo leo de verdad. También por voz: “Alexa, dame un audiolibro de ventas”.", 16, SUAVE));
+
+        l.addView(texto("📖 Por título", 18, TEXTO));
+        final EditText et = campo("Nombre del libro o tema");
+        l.addView(et);
+        l.addView(boton("Buscar y leer", new Runnable() { @Override public void run() {
+            String t = et.getText().toString().trim();
             if (t.isEmpty()) return;
             if (Voz.actual == null) { aviso("Primero enciende a Alexia"); return; }
-            Voz.actual.pedirLibro(t, false); e.setText(""); aviso("Va. Lo empiezo en cuanto esté listo.");
+            Voz.actual.pedirLibro(t, false); et.setText(""); aviso("Va. Lo busco y te lo pongo en cuanto esté.");
+        } }), alto());
+
+        l.addView(texto("✍ Por autor", 18, TEXTO));
+        final EditText ea = campo("Nombre del autor");
+        l.addView(ea);
+        l.addView(boton("Ver sus audiolibros", new Runnable() { @Override public void run() {
+            String a = ea.getText().toString().trim();
+            if (!a.isEmpty()) buscarAutor(a);
+        } }), alto());
+        hallados = columna(); l.addView(hallados);
+
+        l.addView(boton("🎧 Audiolibros en Spotify", new Runnable() { @Override public void run() {
+            Intent i = getPackageManager().getLaunchIntentForPackage("com.spotify.music");
+            if (i == null) aviso("No tienes Spotify instalado"); else startActivity(i);
         } }), alto());
         l.addView(boton("Abrir uno que ya tengo", new Runnable() { @Override public void run() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "text/plain", "application/epub+zip"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 3); } }), alto());
         l.addView(texto("Acepta audio (MP3, M4B), y libros de texto EPUB o TXT sin candado.", 14, SUAVE));

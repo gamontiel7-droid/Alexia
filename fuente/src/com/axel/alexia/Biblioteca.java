@@ -74,7 +74,16 @@ class Biblioteca {
     List<Libro> clasicos(String que) throws IOException {
         StringBuilder w = new StringBuilder();
         for (String x : Comandos.limpiar(que).split(" ")) if (x.length() > 2 && !x.matches("(audiolibros?|libros?|del?|las?|los|para|sobre|que|con|una?|clasicos?|gratis)")) w.append(w.length() == 0 ? "" : " AND ").append(x.replaceAll("[^a-z0-9ñ]", ""));
-        String q = "collection:librivoxaudio AND language:(Spanish OR spa)" + (w.length() == 0 ? "" : " AND (title:(" + w + ") OR creator:(" + w + ") OR subject:(" + w + "))");
+        return buscarLista("collection:librivoxaudio AND language:(Spanish OR spa)" + (w.length() == 0 ? "" : " AND (title:(" + w + ") OR creator:(" + w + ") OR subject:(" + w + "))"));
+    }
+    /** Los audiolibros gratis de un autor, para que el usuario elija cuál oír. */
+    List<Libro> porAutor(String autor) throws IOException {
+        StringBuilder w = new StringBuilder();
+        for (String x : Comandos.limpiar(autor).split(" ")) if (x.length() > 2 && !x.matches("(audiolibros?|libros?|del?|las?|los|para|sobre|que|con|una?|autor|escritor|de)")) w.append(w.length() == 0 ? "" : " AND ").append(x.replaceAll("[^a-z0-9ñ]", ""));
+        if (w.length() == 0) return new ArrayList<Libro>();
+        return buscarLista("collection:librivoxaudio AND language:(Spanish OR spa) AND creator:(" + w + ")");
+    }
+    private List<Libro> buscarLista(String q) throws IOException {
         List<Libro> r = new ArrayList<Libro>();
         try {
             JSONArray d = new JSONObject(bajar(archivo + "/advancedsearch.php?q=" + URLEncoder.encode(q, "UTF-8") + "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&sort%5B%5D=downloads+desc&rows=25&output=json", 2 << 20)).getJSONObject("response").getJSONArray("docs");

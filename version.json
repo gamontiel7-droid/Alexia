@@ -1,10 +1,15 @@
 {
- "codigo": 93,
- "nombre": "2.82",
- "archivo": "Alexia-2.82.apk",
- "sha256": "406d3a79c4e5ad9f6650479fff065b4b32cc16ef068550b05b92d83b4547f643",
- "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)",
+ "codigo": 94,
+ "nombre": "2.83",
+ "archivo": "Alexia-2.83.apk",
+ "sha256": "26ec4a15b998b7610e266c0fc9e8080794e45c2828b71be1694a445f8f5e5325",
+ "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify",
  "historia": [
+  {
+   "codigo": 94,
+   "nombre": "2.83",
+   "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify"
+  },
   {
    "codigo": 93,
    "nombre": "2.82",
@@ -59,11 +64,6 @@
    "codigo": 83,
    "nombre": "2.72",
    "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño."
-  },
-  {
-   "codigo": 82,
-   "nombre": "2.71",
-   "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google"
   }
  ]
 }

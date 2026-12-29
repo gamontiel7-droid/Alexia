@@ -3,12 +3,12 @@
  "nombre": "3.39",
  "archivo": "Estereo-3.39.apk",
  "sha256": "f4deae49792d89ff839056f532260f10b051b46811a18b20ad12d12c00786564",
- "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)",
+ "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify",
  "historia": [
   {
    "codigo": 52,
    "nombre": "3.39",
-   "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)"
+   "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify"
   },
   {
    "codigo": 51,

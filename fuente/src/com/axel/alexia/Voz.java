@@ -2184,6 +2184,8 @@ public final class Voz extends Service implements Control.Dueno {
             h.post(new Runnable() { @Override public void run() { preparando = ""; if (!cerrado) estrenar(z, m, SystemClock.elapsedRealtime()); } });
         } }).start();
     }
+    /** Para abrir desde la pantalla de Audiolibros un libro ya elegido (p. ej. de la lista de un autor). */
+    public void oirLibroId(String id) { oirLibro(id); }
     private void oirLibro(String id) {
         if (musicaEstereo() && (suenaAlla || pausadaAlla) && (web.conectado() || porWifi())) { suenaAlla = false; pausadaAlla = false; if (porWifi()) hazEnEstereo("m:parar"); else musica.execute(new Runnable() { @Override public void run() { try { web.boton("pause"); } catch (Exception e) { /* ya estaba en pausa */ } } }); }
         Lector.abrir(this, id);

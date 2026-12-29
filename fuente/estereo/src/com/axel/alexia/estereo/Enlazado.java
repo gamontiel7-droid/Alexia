@@ -496,6 +496,14 @@ public final class Enlazado extends Service {
         if (i == null) { aviso = nombre + " no está instalado en el estéreo"; return; }
         try { lanzar(i); } catch (RuntimeException e) { aviso = "No pude abrir " + nombre; }
     }
+    /** Abre la primera app de radio que haya en el estéreo. Si no hay ninguna conocida, avisa. */
+    void abrirRadio() {
+        for (String p : new String[]{"tunein.player", "radiotime.player", "com.clearchannel.iheartradio.controller", "com.radio.fmradio", "com.appmind.radios.mx", "com.streema.simpleradio", "com.audioaddict.app", "com.jrtstudio.AnotherMusicPlayer"}) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(p);
+            if (i != null) { try { lanzar(i); return; } catch (RuntimeException e) { /* se prueba la siguiente */ } }
+        }
+        aviso = "No encontré una app de radio en el estéreo. Dime cuál usas y la agrego.";
+    }
 
     void menu() { try { lanzar(new Intent(this, Principal.class)); } catch (RuntimeException e) { /* sigue la otra app */ } }
 

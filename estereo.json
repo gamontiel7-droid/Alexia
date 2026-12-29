@@ -1,10 +1,15 @@
 {
- "codigo": 52,
- "nombre": "3.39",
- "archivo": "Estereo-3.39.apk",
- "sha256": "f4deae49792d89ff839056f532260f10b051b46811a18b20ad12d12c00786564",
- "cambios": "Play/pausa/siguiente van a la app de musica elegida (no fijo a Spotify); indicador: azul estereo, verde internet, rojo sin internet",
+ "codigo": 53,
+ "nombre": "3.40",
+ "archivo": "Estereo-3.40.apk",
+ "sha256": "6c3c53c8d71ae88c9803f0866c3c45c063cab719020023bc34acebb1ded9ac25",
+ "cambios": "Panel de apps en el menu del estereo: Musica, Waze, Productividad, Radio",
  "historia": [
+  {
+   "codigo": 53,
+   "nombre": "3.40",
+   "cambios": "Panel de apps en el menu del estereo: Musica, Waze, Productividad, Radio"
+  },
   {
    "codigo": 52,
    "nombre": "3.39",
@@ -59,11 +64,6 @@
    "codigo": 42,
    "nombre": "3.29",
    "cambios": "Ruta automática en el carro: te abre la ruta al lugar más cercano sin tocar el teléfono. WiFi gratis: ahora sigue aunque Alexia esté apagada y avisa si la red pide registro. Nuevo personaje tortuga, marina o de tierra. En lugares con ruido ya no se queda escuchando. Cada familiar con su propio nombre, y puedes oír por voz los mensajes de la familia"
-  },
-  {
-   "codigo": 41,
-   "nombre": "3.28",
-   "cambios": "Versión familiar: comparte Alexia con tu familia, con panel de permisos, chat, calendario y alarmas internas. Agua y caminar: metas de vasos y pasos con recordatorios. El dibujo del personaje ya cobra vida sin pies ni manos, y se soba al tocarlo mientras busca"
   }
  ]
 }

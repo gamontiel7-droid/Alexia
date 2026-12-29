@@ -285,6 +285,12 @@ public final class Principal extends Activity {
             boolean ya = !solo && t.id.equals(siempre);
             a.addView(boton((ya ? "✔ " : "") + t.nombre, ya ? AZUL : NORMAL, ya ? OSCURO : TEXTO, 24, new Runnable() { @Override public void run() { e.aviso = ""; e.elegir(t); } }), fila());
         }
+        // Panel de apps del estéreo: abrir/controlar lo de siempre desde un solo lugar.
+        b.addView(texto("Abrir en el estéreo:", 18, SUAVE), fila());
+        b.addView(boton("🎵 Música", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrir(Mapas.SPOTIFY, "música"); } }), fila());
+        b.addView(boton("🗺 Waze", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrir(Mapas.WAZE, "Waze"); } }), fila());
+        b.addView(boton("📊 Productividad", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.productividad(); } }), fila());
+        b.addView(boton("📻 Radio", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.abrirRadio(); } }), fila());
         b.addView(boton("Buscar otra vez", NORMAL, TEXTO, 22, new Runnable() { @Override public void run() { e.menuTelefonos(); } }), fila());
         b.addView(nuevoActualizar(), fila());
         final Button[] lz = {null};

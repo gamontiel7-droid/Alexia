@@ -54,7 +54,41 @@ public final class Pantalla extends Piezas {
     private TextView vozTexto, nombreTexto;
     private LinearLayout pendientes;
     private Button actualizar;
-    private TextView version, spotify;
+    private TextView version, spotify, appMusTxt;
+
+    // ---------- App de música (elegir cuál) ----------
+    private void pintarAppMus() {
+        if (appMusTxt == null) return;
+        String p = Datos.p(this).getString("app_musica", "");
+        String n = "Spotify";
+        if (!p.isEmpty()) try { n = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(p, 0))); } catch (Exception e) { n = p; }
+        appMusTxt.setText("Ahorita uso: " + n);
+    }
+    private java.util.List<String[]> appsDeMusica() { // [paquete, nombre]
+        java.util.List<String[]> r = new java.util.ArrayList<String[]>();
+        java.util.Set<String> ya = new java.util.HashSet<String>();
+        android.content.pm.PackageManager pm = getPackageManager();
+        try { if (pm.getLaunchIntentForPackage("com.spotify.music") != null && ya.add("com.spotify.music")) r.add(new String[]{"com.spotify.music", "Spotify"}); } catch (RuntimeException e) { }
+        try { for (android.content.pm.ResolveInfo x : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0)) { String p = x.activityInfo.packageName; if (ya.add(p)) r.add(new String[]{p, String.valueOf(x.loadLabel(pm))}); } } catch (RuntimeException e) { }
+        for (String p : new String[]{"com.google.android.apps.youtube.music", "com.amazon.mp3", "deezer.android.app", "com.soundcloud.android", "com.audiomack", "com.apple.android.music", "com.aspiro.tidal", "com.clearchannel.iheartradio.controller"})
+            try { if (pm.getLaunchIntentForPackage(p) != null && ya.add(p)) r.add(new String[]{p, String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)))}); } catch (Exception e) { }
+        return r;
+    }
+    private void elegirAppMusica() {
+        final java.util.List<String[]> apps = appsDeMusica();
+        if (apps.isEmpty()) { aviso("No encontré apps de música instaladas"); return; }
+        final String[] nombres = new String[apps.size()];
+        for (int i = 0; i < apps.size(); i++) nombres[i] = apps.get(i)[1];
+        new AlertDialog.Builder(this).setTitle("¿Con cuál app de música?").setItems(nombres, new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int k) {
+                String paq = apps.get(k)[0];
+                boolean spoti = paq.equals("com.spotify.music");
+                Datos.p(Pantalla.this).edit().putString("app_musica", spoti ? "" : paq).apply();
+                pintarAppMus();
+                aviso(spoti ? "Listo: Spotify, con todas las funciones." : "Listo: " + nombres[k] + ". La abro y busco ahí; el DJ y “ponme tal canción” automático son de Spotify.");
+            }
+        }).setNegativeButton("Cancelar", null).show();
+    }
     private Button mandarA, central;
     private String pendientesAntes = null;
     private boolean encenderAlVolver;
@@ -241,7 +275,14 @@ public final class Pantalla extends Piezas {
         vo.addView(boton("Pegar enlace de una voz", new Runnable() { @Override public void run() { pegarVoz(""); } }), alto());
         vo.addView(boton("Conectar con Dalevoz", new Runnable() { @Override public void run() { conectarDalevoz(""); } }), alto());
 
-        LinearLayout sp = tarjeta(l, "Conectar Spotify");
+        LinearLayout am = tarjeta(l, "App de música");
+        appMusTxt = texto("", 17, SUAVE);
+        am.addView(appMusTxt);
+        am.addView(boton("Elegir app de música", new Runnable() { @Override public void run() { elegirAppMusica(); } }), alto());
+        am.addView(texto("Con Spotify funcionan TODAS las funciones (poner una canción por voz, DJ, sonar en el estéreo). Con otras apps: las abre y busca la canción, y los controles ◀ ⏸ ▶.", 16, SUAVE));
+        pintarAppMus();
+
+        LinearLayout sp = tarjeta(l, "Spotify (todas las funciones)");
         spotify = texto("", 17, SUAVE);
         sp.addView(spotify);
         sp.addView(boton("Conectar Spotify", new Runnable() { @Override public void run() { conectarSpotify(); } }), alto());

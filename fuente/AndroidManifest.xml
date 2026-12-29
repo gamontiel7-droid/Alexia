@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="94" android:versionName="2.83">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.axel.alexia" android:versionCode="95" android:versionName="2.84">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -48,6 +48,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="true"/>
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.APP_MUSIC"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="productividad-axelrod.pages.dev"/></intent>
@@ -56,7 +57,7 @@
         <package android:name="com.whatsapp"/>
         <package android:name="com.whatsapp.w4b"/>
         <package android:name="com.axel.alexia.mensajes"/>
-        <package android:name="com.google.android.apps.maps"/><package android:name="com.google.android.apps.youtube.music"/><package android:name="com.amazon.mp3"/><package android:name="deezer.android.app"/><package android:name="com.soundcloud.android"/><package android:name="com.audiomack"/>
+        <package android:name="com.google.android.apps.maps"/><package android:name="com.google.android.apps.youtube.music"/><package android:name="com.amazon.mp3"/><package android:name="deezer.android.app"/><package android:name="com.soundcloud.android"/><package android:name="com.audiomack"/><package android:name="com.apple.android.music"/><package android:name="com.aspiro.tidal"/><package android:name="com.google.android.youtube"/><package android:name="com.clearchannel.iheartradio.controller"/>
         <package android:name="com.android.chrome"/>
         <package android:name="com.google.android.googlequicksearchbox"/>
         <package android:name="com.google.android.apps.photos"/>

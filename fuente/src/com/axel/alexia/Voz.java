@@ -2459,9 +2459,26 @@ public final class Voz extends Service implements Control.Dueno {
 
     private Runnable poner(String que) { return poner(que, false); }
 
+    /** La app de música elegida por el usuario. Vacío = Spotify (lo de siempre, con todas las funciones). */
+    String appMusica() { String p = Datos.p(this).getString("app_musica", ""); return p.isEmpty() ? SPOTIFY : p; }
+    boolean esSpotify() { return appMusica().equals(SPOTIFY); }
+    /** Si eligió otra app de música (no Spotify): la abre buscando la canción, lo más cerca de ponerla que se pueda. Las funciones finas (DJ, "ponme tal canción" automático) son de Spotify. */
+    void abrirMusicaBuscando(String que) {
+        String paq = appMusica();
+        if (!que.trim().isEmpty()) try {
+            Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(paq);
+            i.putExtra(android.app.SearchManager.QUERY, que);
+            i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
+            if (lanzar(i, "música")) { decir("Va, la busco en tu app de música.", null, false); return; }
+        } catch (RuntimeException e) { /* esa app no acepta buscar: solo la abro */ }
+        if (lanzar(getPackageManager().getLaunchIntentForPackage(paq), "música"))
+            decir(que.trim().isEmpty() ? "Abrí tu app de música." : "Abrí tu app de música. Ahí dila, o cámbiala a Spotify para que yo te la ponga.", null, false);
+        else decir("No encontré tu app de música. Vuelve a elegirla en los ajustes.", null, false);
+    }
     private Runnable poner(final String que, final boolean varias) {
         return new Runnable() { @Override public void run() {
             ultimaDelBloque = "";
+            if (!esSpotify()) { abrirMusicaBuscando(que); return; } // app de música que no es Spotify: abrir y buscar ahí (Spotify queda intacto)
             if (!web.conectado() && musicaWifi()) { ponerAlla(que); return; }
             if (!web.conectado()) { buscarEnApp(que).run(); aviso = "Para que Spotify le dé play solo, ábreme y toca Conectar Spotify."; return; }
             tocar(null, que, varias);
@@ -3868,7 +3885,7 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.equals("pausa")) { if (modoLibro()) { if (Lector.actual.reproduciendo()) Lector.actual.pausar(); else Lector.actual.seguir(); } else pausaOpon(); }
             else if (o.equals("dj")) procesar(dj && !remix ? "quita el modo dj" : "modo dj");
             else if (o.equals("remix")) procesar(dj ? "quita el modo dj" : "modo dj"); // estereos sin actualizar
-            else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(SPOTIFY), "Spotify");
+            else if (o.equals("spotify")) lanzar(getPackageManager().getLaunchIntentForPackage(appMusica()), esSpotify() ? "Spotify" : "música");
             else if (o.equals("waze") || o.equals("maps")) mapa("", o.equals("maps")).run();
             else productividad().run();
         } });

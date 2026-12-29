@@ -1,10 +1,15 @@
 {
- "codigo": 94,
- "nombre": "2.83",
- "archivo": "Alexia-2.83.apk",
- "sha256": "26ec4a15b998b7610e266c0fc9e8080794e45c2828b71be1694a445f8f5e5325",
- "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify",
+ "codigo": 95,
+ "nombre": "2.84",
+ "archivo": "Alexia-2.84.apk",
+ "sha256": "6ad7e6af6075fe520ea4d47ac015ef97f35e22835135de14f039fa442666b760",
+ "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones",
  "historia": [
+  {
+   "codigo": 95,
+   "nombre": "2.84",
+   "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones"
+  },
   {
    "codigo": 94,
    "nombre": "2.83",
@@ -59,11 +64,6 @@
    "codigo": 84,
    "nombre": "2.73",
    "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
-  },
-  {
-   "codigo": 83,
-   "nombre": "2.72",
-   "cambios": "Estéreo: WiFi/CPU siempre activos para que no se corte el sonido. Familia: registro con aprobación del dueño."
   }
  ]
 }

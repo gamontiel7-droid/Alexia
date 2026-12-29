@@ -3900,6 +3900,7 @@ public final class Voz extends Service implements Control.Dueno {
             else if (o.startsWith("fondo")) fondo(Integer.parseInt(o.substring(5)));
             else if (o.equals("platicar")) { if (platica == 2) cancelar(); else { if (pausada()) usarAqui(); mudo = false; if (rec != null) rec.cancel(); callar(); procesar("vamos a platicar"); } }
             else if (o.equals("musica")) { if (pausada()) usarAqui(); if (rec != null) rec.cancel(); callar(); mudo = false; procesar("pon música de mis gustos"); }
+            else if (o.startsWith("poner:")) { if (pausada()) usarAqui(); if (rec != null) rec.cancel(); callar(); mudo = false; procesar("pon " + o.substring(6)); } // botones de música del estéreo (éxitos, géneros, lo nuevo)
             else if (o.equals("sube")) volumen(1);
             else if (o.equals("baja")) volumen(-1);
             else if (o.equals("anterior")) { if (modoLibro()) Lector.actual.capitulo(-1); else tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS).run(); }

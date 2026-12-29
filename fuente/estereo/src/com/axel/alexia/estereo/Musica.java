@@ -43,11 +43,14 @@ final class Musica {
         Button b = boton("Poner", 21, u, new Runnable() { @Override public void run() { buscar(); } });
         b.setBackground(p.fondo(0xFF19B6D9)); b.setTextColor(0xFF06121F);
         poner(f, b, w - 120, 70, 110, 60, u);
-        int col = alta ? 2 : 4, fil = (GENEROS.length + 2 + col - 1) / col;
+        // Accesos rápidos primero: éxitos, lo nuevo y aleatorio (solo canciones sonadas, se actualiza con lo más nuevo). Luego seguir/descargadas y los géneros.
+        final String[][] extra = {{"🔥 Éxitos", "poner:éxitos de hoy"}, {"🆕 Lo nuevo", "poner:lo más nuevo actual"}, {"🔀 Aleatorio", "poner:éxitos variados actuales"}, {"Seguir lo último", "seguir"}, {"Mis descargadas", "descargadas"}};
+        int total = extra.length + GENEROS.length;
+        int col = alta ? 2 : 4, fil = (total + col - 1) / col;
         float g = 10, an = (w - g * (col + 1)) / col, al = (a - 140 - g * fil) / fil;
-        for (int i = 0; i < GENEROS.length + 2; i++) {
-            final String t = i == 0 ? "Seguir lo último" : i == 1 ? "Mis descargadas" : GENEROS[i - 2];
-            final String o = i == 0 ? "seguir" : i == 1 ? "descargadas" : "poner:" + t;
+        for (int i = 0; i < total; i++) {
+            final String t = i < extra.length ? extra[i][0] : GENEROS[i - extra.length];
+            final String o = i < extra.length ? extra[i][1] : "poner:" + GENEROS[i - extra.length];
             poner(f, boton(t, 20, u, new Runnable() { @Override public void run() { salir(o); } }), g + i % col * (an + g), 140 + i / col * (al + g), an, al, u);
         }
         if (teclado) { campo.requestFocus(); campo.postDelayed(new Runnable() { @Override public void run() { InputMethodManager m = (InputMethodManager) p.getSystemService(Context.INPUT_METHOD_SERVICE); if (m != null) m.showSoftInput(campo, 0); } }, 300); }
@@ -60,7 +63,8 @@ final class Musica {
         if (m != null) m.hideSoftInputFromWindow(campo.getWindowToken(), 0);
         Principal.panel = "";
         e.aviso = "";
-        if (orden != null) e.aqui(orden);
+        // "poner:" va por orden() para que, conectado, lo reproduzca el teléfono (y suene donde elegiste); solo lo manda al Spotify del estéreo. "seguir"/"descargadas" son del estéreo.
+        if (orden != null) { if (orden.startsWith("poner:")) e.orden(orden); else e.aqui(orden); }
     }
     void vuelta() {
         Senal.medir(Solo.hayRed(p), android.os.SystemClock.elapsedRealtime());

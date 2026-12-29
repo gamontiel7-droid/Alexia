@@ -1,10 +1,15 @@
 {
- "codigo": 99,
- "nombre": "2.88",
- "archivo": "Alexia-2.88.apk",
- "sha256": "ddf5da66cf247608c62366a1667b119a87732c5bf98abdd216b14d0792753102",
- "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela",
+ "codigo": 100,
+ "nombre": "2.89",
+ "archivo": "Alexia-2.89.apk",
+ "sha256": "d072b27f7db913c44d876503223582707f9aa6db318c4fd8ccd49c4c2e6bd919",
+ "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo",
  "historia": [
+  {
+   "codigo": 100,
+   "nombre": "2.89",
+   "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo"
+  },
   {
    "codigo": 99,
    "nombre": "2.88",
@@ -59,11 +64,6 @@
    "codigo": 89,
    "nombre": "2.78",
    "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida."
-  },
-  {
-   "codigo": 88,
-   "nombre": "2.77",
-   "cambios": "Nueva función Recetas y ayudas: pide una receta o un consejo (quitar el sarro, etc.), te da el paso a paso, te lo lee y abre los mejores videos de YouTube, TikTok y Facebook."
   }
  ]
 }

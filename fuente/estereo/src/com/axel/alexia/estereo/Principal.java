@@ -395,7 +395,8 @@ public final class Principal extends Activity {
         anima = boton("", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { if (Orbe.traje().isEmpty()) { e.aviso = "El círculo no baila. Elige un personaje en tu teléfono, en Diseñar"; return; } e.animar(!Orbe.animar); e.aviso = Orbe.animar ? "Animación activada" : "Sin animación: solo toma nota y busca"; } });
         animaAntes = -1;
         Button radio = boton("Radio", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; e.abrirRadio(); } });
-        java.util.List<Button> lb = new java.util.ArrayList<Button>(java.util.Arrays.asList(lla, remix, dj, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), radio, prod, anima, tra));
+        Button generos = boton("Géneros", VIDRIO, TEXTO, 0, new Runnable() { @Override public void run() { e.aviso = ""; panel = "musica"; } }); // abre el menú de música: éxitos, lo nuevo, aleatorio y géneros
+        java.util.List<Button> lb = new java.util.ArrayList<Button>(java.util.Arrays.asList(lla, remix, dj, generos, aqui(e, "Maps", "maps"), aqui(e, "Waze", "waze"), aqui(e, "Spotify", "spotify"), radio, prod, anima, tra));
         lb.removeAll(java.util.Collections.singleton(null)); // se reparten todo el alto los que haya
         Button[] c = lb.toArray(new Button[0]);
         float a = (H - 16 * u - (c.length - 1) * 5 * u) / c.length;

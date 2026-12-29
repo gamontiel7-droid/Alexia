@@ -1,10 +1,15 @@
 {
- "codigo": 54,
- "nombre": "3.41",
- "archivo": "Estereo-3.41.apk",
- "sha256": "d1742ca376e141c6f4aa43d6af0f18a6e2d55adfb100bf549188f888dfc10614",
- "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela",
+ "codigo": 55,
+ "nombre": "3.42",
+ "archivo": "Estereo-3.42.apk",
+ "sha256": "96c7d6bb9f557178a2b9fc9e9b07ba115d2edcd0532145f49f474cf4d8e2c872",
+ "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo",
  "historia": [
+  {
+   "codigo": 55,
+   "nombre": "3.42",
+   "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo"
+  },
   {
    "codigo": 54,
    "nombre": "3.41",
@@ -59,11 +64,6 @@
    "codigo": 44,
    "nombre": "3.31",
    "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
-  },
-  {
-   "codigo": 43,
-   "nombre": "3.30",
-   "cambios": "Buscador de canciones: si recuerdas un pedazo de la letra, di qué canción dice eso y Alexia la encuentra; para buscarla cantando o tarareando, te abre el identificador de Google"
   }
  ]
 }

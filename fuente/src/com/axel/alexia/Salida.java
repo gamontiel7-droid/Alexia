@@ -43,8 +43,9 @@ final class Salida {
     /** Tipos de salida de Android por los que se oye musica fuera del telefono. El 7 es el Bluetooth de puras llamadas: por ahi no sale musica. */
     static boolean esPropia(int tipo) { return tipo == 3 || tipo == 4 || tipo == 5 || tipo == 8 || tipo == 11 || tipo == 12 || tipo == 19 || tipo == 22 || tipo == 23 || tipo == 26 || tipo == 27 || tipo == 30; }
     /** Los mismos colores que en el estereo: verde todo, amarillo sin internet, morado sin el estereo, rojo nada. */
-    static int foco(boolean enlace, boolean internet) { return internet ? enlace ? 0xFF2ED573 : 0xFFA24BFF : enlace ? 0xFFFFD21F : 0xFFFF3B3B; }
-    static String dice(boolean enlace, boolean internet) { return internet ? enlace ? "todo conectado" : "con internet, sin estéreo" : enlace ? "sin internet, conectado al estéreo" : "sin conexión"; }
+    // Azul: conectado al estéreo y todo ok. Verde: con internet y en línea (sin estéreo). Rojo: sin internet (algo falla).
+    static int foco(boolean enlace, boolean internet) { return !internet ? 0xFFFF3B3B : enlace ? 0xFF2D7FF9 : 0xFF2ED573; }
+    static String dice(boolean enlace, boolean internet) { return !internet ? "sin internet" : enlace ? "conectado al estéreo" : "con internet, en línea"; }
     /** Enlace que se copia de Spotify a la forma que entiende su app; vacio si no es una lista, un disco o un artista. */
     static String uri(String liga) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:open\\.spotify\\.com/(?:intl-[a-z]{2,5}/)?|spotify:)(playlist|album|artist)[/:]([A-Za-z0-9]{22})").matcher(liga == null ? "" : liga);

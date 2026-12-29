@@ -123,7 +123,7 @@ final class Inicio extends FrameLayout {
         TextView ve = letra(11, 0xFFB6C5DE); ve.setText("v" + Actualizador.version(p)); ve.setSingleLine(true); ve.setIncludeFontPadding(false);
         en(this, ve, 0, bajo - 15 * u, W, 14 * u);
         version = ve;
-        // El foco: verde todo, amarillo sin internet, morado sin el estereo, rojo nada.
+        // El foco: azul conectado al estéreo (todo ok), verde con internet y en línea, rojo sin internet.
         punto = new View(p); GradientDrawable pg = new GradientDrawable(); pg.setShape(GradientDrawable.OVAL); pg.setColor(0xFF7C8AA5); pg.setStroke(Math.max(1, Math.round(2 * u)), 0x99FFFFFF); punto.setBackground(pg); puntoAntes = 0;
         punto.setOnClickListener(toque(new Runnable() { @Override public void run() { Voz v = Voz.actual; p.aviso(v == null ? "Alexia está apagada" : "Conexión: " + v.focoDice()); } }));
         en(this, punto, 4 * u, y0 + 2 * u, 22 * u, 22 * u);

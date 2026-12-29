@@ -2425,6 +2425,7 @@ public final class Voz extends Service implements Control.Dueno {
     private Runnable tecla(final int k) {
         return new Runnable() { @Override public void run() {
             if (Lector.manda() && Lector.actual.tecla(k)) return;
+            if (!esSpotify()) { teclaApp(k, appMusica()); return; } // app de música elegida (no Spotify): controlar ESA app, no la sesión que ande activa ni el Spotify del estéreo
             pausadaAlla = false;
             if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) suenaAlla = !suenaAlla; else suenaAlla = k != KeyEvent.KEYCODE_MEDIA_PAUSE;
             if (k == KeyEvent.KEYCODE_MEDIA_PAUSE || k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) allaDesde = 0;
@@ -2438,6 +2439,20 @@ public final class Voz extends Service implements Control.Dueno {
             audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
             audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, k, 0));
         } };
+    }
+    /** Manda una tecla de música (play/pausa/siguiente/anterior) DIRECTO a la app elegida, para que no la acapare Spotify. Si esa app no tiene receptor de botones, cae a la sesión activa. */
+    private void teclaApp(int k, String paq) {
+        try {
+            for (ResolveInfo x : getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(paq), 0)) {
+                android.content.ComponentName c = new android.content.ComponentName(paq, x.activityInfo.name);
+                sendOrderedBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(c).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, k)), null);
+                sendOrderedBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(c).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_UP, k)), null);
+                return;
+            }
+        } catch (RuntimeException e) { /* sin receptor: cae al genérico */ }
+        long t = SystemClock.uptimeMillis();
+        audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, k, 0));
+        audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, k, 0));
     }
 
     /** Quita la musica sin que Spotify la regrese sola al terminar de hablar. */

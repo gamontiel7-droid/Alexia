@@ -1,10 +1,15 @@
 {
- "codigo": 96,
- "nombre": "2.85",
- "archivo": "Alexia-2.85.apk",
- "sha256": "137bff4de76ded74b69129e9d4037d3cfff3a22caaae009222c060441e5105c5",
- "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda",
+ "codigo": 97,
+ "nombre": "2.86",
+ "archivo": "Alexia-2.86.apk",
+ "sha256": "6fc99651d9af4f0a02854ffd4c0041ac5016cedc2e79e61250188d28eefdf42b",
+ "cambios": "Play/pausa/siguiente van a la app de musica elegida (no fijo a Spotify); indicador: azul estereo, verde internet, rojo sin internet",
  "historia": [
+  {
+   "codigo": 97,
+   "nombre": "2.86",
+   "cambios": "Play/pausa/siguiente van a la app de musica elegida (no fijo a Spotify); indicador: azul estereo, verde internet, rojo sin internet"
+  },
   {
    "codigo": 96,
    "nombre": "2.85",
@@ -59,11 +64,6 @@
    "codigo": 86,
    "nombre": "2.75",
    "cambios": "Audiolibros en el menú del teléfono; el personaje lee con café en modo audiolibro, usa lentes al manejar y pone cara de susto a más de 80 km/h."
-  },
-  {
-   "codigo": 85,
-   "nombre": "2.74",
-   "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz."
   }
  ]
 }

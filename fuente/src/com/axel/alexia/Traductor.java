@@ -52,6 +52,14 @@ public final class Traductor extends Piezas {
             new android.app.AlertDialog.Builder(Traductor.this).setTitle("Español y…").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) { m.elegir(k == 0 ? "" : Interprete.IDIOMAS[k - 1][0]); pintar(); } }).show();
         } });
         l.addView(idioma, alto());
+        LinearLayout bar = new LinearLayout(this);
+        Button bg = boton("📁 Guardadas", new Runnable() { @Override public void run() { verGuardadas(); } }); bg.setTextSize(16);
+        Button bn = boton("✎ Nueva plática", new Runnable() { @Override public void run() { nuevaPlatica(); } }); bn.setTextSize(16);
+        LinearLayout.LayoutParams bgp = new LinearLayout.LayoutParams(0, -2, 1); bgp.rightMargin = dp(6);
+        bar.addView(bg, bgp);
+        bar.addView(bn, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams barp = alto(); barp.topMargin = dp(8);
+        l.addView(bar, barp);
         orbe = new Orbe(this, true); orbe.muestra = Orbe.traje(); orbe.bailaMuestra = "traduce"; orbe.setContentDescription("Tu asistente, escuchando");
         l.addView(orbe, new LinearLayout.LayoutParams(-1, dp(150)));
         rollo = new ScrollView(this);
@@ -102,6 +110,28 @@ public final class Traductor extends Piezas {
         grande.setText(m.activo() ? "Detener" : "Empezar a traducir");
         grande.setBackground(caja(m.activo() ? 0xFFB3261E : 0xFF1B8A4B));
         estado.setText(e);
+    }
+    // Termina la plática actual: pregunta si guardarla o borrarla, y deja limpio para una nueva.
+    private void nuevaPlatica() {
+        if (!m.hay()) { aviso("No hay plática que guardar todavía"); return; }
+        new android.app.AlertDialog.Builder(this).setTitle("¿Guardar esta plática?")
+            .setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (m.guardar(Traductor.this)) { m.borrar(); ultima = -1; antes = ""; pintar(); aviso("Guardada. Ya puedes empezar otra."); } else aviso("No pude guardarla"); } })
+            .setNegativeButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { m.borrar(); ultima = -1; antes = ""; pintar(); } })
+            .setNeutralButton("Seguir aquí", null).show();
+    }
+    // Menú de pláticas guardadas (recuadros): tocar una para verla o borrarla.
+    private void verGuardadas() {
+        final List<String[]> g = m.guardadas(this);
+        if (g.isEmpty()) { aviso("Aún no tienes pláticas guardadas"); return; }
+        String[] n = new String[g.size()];
+        for (int i = 0; i < g.size(); i++) n[i] = g.get(i)[1] + "\n" + g.get(i)[2];
+        new android.app.AlertDialog.Builder(this).setTitle("Pláticas guardadas").setItems(n, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) { opcionGuardada(g.get(k)); } }).setNegativeButton("Cerrar", null).show();
+    }
+    private void opcionGuardada(final String[] g) {
+        new android.app.AlertDialog.Builder(this).setTitle(g[1]).setMessage(g[2])
+            .setPositiveButton("Ver", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { if (m.activo()) m.parar(); if (m.abrir(Traductor.this, g[0])) { ultima = -1; antes = ""; pintar(); } } })
+            .setNegativeButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { m.borrarGuardada(Traductor.this, g[0]); aviso("Borrada"); } })
+            .setNeutralButton("Cancelar", null).show();
     }
     private android.graphics.drawable.GradientDrawable caja(int c) { android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(c); g.setCornerRadius(dp(16)); return g; }
     private void hoja(final Interprete.Dicho d) {

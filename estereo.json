@@ -3,12 +3,12 @@
  "nombre": "3.42",
  "archivo": "Estereo-3.42.apk",
  "sha256": "96c7d6bb9f557178a2b9fc9e9b07ba115d2edcd0532145f49f474cf4d8e2c872",
- "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo",
+ "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma",
  "historia": [
   {
    "codigo": 55,
    "nombre": "3.42",
-   "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo"
+   "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma"
   },
   {
    "codigo": 54,

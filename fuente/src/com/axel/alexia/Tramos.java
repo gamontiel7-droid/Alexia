@@ -26,7 +26,7 @@ final class Tramos {
         if (si) { voz++; callado = 0; } else { callado++; if (!habla && callado > 5) voz = 0; }
         if (!habla && voz >= 4) habla = true;
         if (!habla) return null;
-        if (callado < 45 && n + b.length <= junta.length) return null;
+        if (callado < 30 && n + b.length <= junta.length) return null; // ~0.6s de pausa: corta pronto para que conteste casi enseguida
         short[] r = voz >= 15 ? java.util.Arrays.copyOf(junta, n) : null; // menos de 0.3 segundos es un ruido
         vaciar();
         return r;

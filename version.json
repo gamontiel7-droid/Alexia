@@ -1,10 +1,15 @@
 {
- "codigo": 100,
- "nombre": "2.89",
- "archivo": "Alexia-2.89.apk",
- "sha256": "d072b27f7db913c44d876503223582707f9aa6db318c4fd8ccd49c4c2e6bd919",
- "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo",
+ "codigo": 101,
+ "nombre": "2.90",
+ "archivo": "Alexia-2.90.apk",
+ "sha256": "78df045aeb3a2128136d8d11344b538ad7de21c5d672ece6fcd1417b584233f2",
+ "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma",
  "historia": [
+  {
+   "codigo": 101,
+   "nombre": "2.90",
+   "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma"
+  },
   {
    "codigo": 100,
    "nombre": "2.89",
@@ -59,11 +64,6 @@
    "codigo": 90,
    "nombre": "2.79",
    "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página."
-  },
-  {
-   "codigo": 89,
-   "nombre": "2.78",
-   "cambios": "Estéreo: a más de 80 el personaje se agarra del volante echado para atrás por el aire; indicador en 3 colores (verde todo bien, rojo algo falla o sin internet, negro apagado); pestaña Prod en la pantalla dividida."
   }
  ]
 }

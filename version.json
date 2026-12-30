@@ -1,10 +1,15 @@
 {
- "codigo": 101,
- "nombre": "2.90",
- "archivo": "Alexia-2.90.apk",
- "sha256": "78df045aeb3a2128136d8d11344b538ad7de21c5d672ece6fcd1417b584233f2",
- "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma",
+ "codigo": 102,
+ "nombre": "2.91",
+ "archivo": "Alexia-2.91.apk",
+ "sha256": "8d8920aa66fa31d350bdc8e19193426e3df88496a6963be3612152162d7729b2",
+ "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar",
  "historia": [
+  {
+   "codigo": 102,
+   "nombre": "2.91",
+   "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar"
+  },
   {
    "codigo": 101,
    "nombre": "2.90",
@@ -59,11 +64,6 @@
    "codigo": 91,
    "nombre": "2.80",
    "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo"
-  },
-  {
-   "codigo": 90,
-   "nombre": "2.79",
-   "cambios": "Productividad: al tocarla, ahora busca y abre la app instalada (en el estéreo y en el teléfono); solo si no la encuentra, abre la página."
   }
  ]
 }

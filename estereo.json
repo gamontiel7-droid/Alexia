@@ -3,12 +3,12 @@
  "nombre": "3.42",
  "archivo": "Estereo-3.42.apk",
  "sha256": "96c7d6bb9f557178a2b9fc9e9b07ba115d2edcd0532145f49f474cf4d8e2c872",
- "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma",
+ "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar",
  "historia": [
   {
    "codigo": 55,
    "nombre": "3.42",
-   "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma"
+   "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar"
   },
   {
    "codigo": 54,

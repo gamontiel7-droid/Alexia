@@ -1369,6 +1369,7 @@ public final class Voz extends Service implements Control.Dueno {
         // Con el diseñador a la vista, lo que diga es para el personaje.
         if (!ajena && Disenar.actual != null && Traje.paraDiseno(texto, o.tipo, Disenar.actual.espera())) { Disenar.actual.oir(texto, true); return; }
         if (deTraje(texto)) return;
+        if (!ajena && deTarareo(texto)) return;
         if (!ajena && deCancionPista(texto)) return;
         if (deCercano(texto)) return;
         if (deBienestar(texto)) return;
@@ -1873,6 +1874,63 @@ public final class Voz extends Service implements Control.Dueno {
             } });
         } });
         return true;
+    }
+
+    // ---------- "Adivina esta canción" (la reconoce por el tono: tarareo, silbido o canto) ----------
+    private volatile boolean tarareando;
+    private boolean deTarareo(String texto) {
+        String t = Comandos.limpiar(texto);
+        boolean pide = t.matches(".*\\b(adivina|adivinas|identifica|reconoce)\\b.*\\b(cancion|rola|tonada|melodia|tema)\\b.*")
+                || t.matches(".*\\b(te (voy a |)(tarareo|tarareas|canto|cantas|silbo)|adivina lo que (voy a |)(tarare|cant|silb)\\w*|que cancion (estoy|voy a) (tarare|cant|silb)\\w*)\\b.*")
+                || t.matches(".*(adivina|reconoce|identifica)( esta| la| una)? (que (voy a |)(tarare|cant|silb)\\w*|melodia|tonada)\\b.*");
+        if (!pide) return false;
+        if (!conGemini() || !internet()) { decir("Para adivinar por el tono necesito internet y tu llave de Gemini.", null, false); return true; }
+        decir("Va. Tararéala, sílbala o canta el pedacito y la busco.", new Runnable() { @Override public void run() { adivinarTono(); } }, false);
+        return true;
+    }
+    private void adivinarTono() {
+        if (!Telefono.tiene(this, Manifest.permission.RECORD_AUDIO)) { decir("Me falta el permiso de micrófono para oír el tarareo.", null, false); return; }
+        final String llave = Datos.p(this).getString("gemini", "");
+        pararOido();
+        tarareando = true;
+        estado = OYENDO; aviso = "Tararéala, te escucho…"; final int mio = ++turno;
+        new Thread(new Runnable() { @Override public void run() {
+            AudioRecord r = null; short[] frase = null;
+            try {
+                int min = AudioRecord.getMinBufferSize(Tramos.HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, Tramos.HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 32000));
+                if (r.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException();
+                r.startRecording();
+                Tramos tr = new Tramos();
+                short[] b = new short[Tramos.PASO];
+                long inicio = SystemClock.elapsedRealtime();
+                while (mio == turno && tarareando && SystemClock.elapsedRealtime() - inicio < 10000) {
+                    int k = 0; while (k < b.length) { int q = r.read(b, k, b.length - k); if (q <= 0) throw new java.io.IOException(); k += q; }
+                    short[] f = tr.oir(b);
+                    if (f != null) { frase = f; break; }
+                }
+            } catch (Exception e) { /* micrófono ocupado */ }
+            finally { if (r != null) { try { r.stop(); } catch (RuntimeException e) { /* no empezó */ } r.release(); } }
+            final short[] ff = frase;
+            h.post(new Runnable() { @Override public void run() {
+                tarareando = false;
+                if (mio != turno || cerrado) return;
+                if (ff == null || ff.length < 12000) { decir("No alcancé a oír bien el tarareo. Vuelve a decir: adivina esta canción, y tararéala un poquito más.", null, false); return; }
+                estado = PENSANDO; aviso = "Buscando la canción…";
+                buscador.execute(new Runnable() { @Override public void run() {
+                    String res = "";
+                    try { res = Gemini.suelto(llave, "Esta persona esta tarareando, silbando o cantando una cancion (puede venir sin letra o muy desafinada). Identifica la cancion mas probable. Responde SOLO en el formato: Titulo - Artista. Sin comillas ni explicaciones. Si de plano no se puede saber, responde: nada", "audio/wav", Tramos.wav(ff), false, 13000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
+                    final String rr = res;
+                    h.post(new Runnable() { @Override public void run() {
+                        if (cerrado || mio != turno) return;
+                        if (rr.isEmpty() || Comandos.limpiar(rr).startsWith("nada")) { decir("No reconocí la canción del tarareo. Si te acuerdas de un pedacito de la letra, dime: pon la que dice…", null, true); return; }
+                        String titulo = rr.replaceAll("^[0-9.\\-\\s\"]+", "").replaceAll("\"$", "").trim();
+                        gustos.anotar(titulo, 1); pedidoMusica = titulo; ritmoDe = "";
+                        decir("Creo que es " + titulo + ". Ya la pongo.", poner(titulo, false), false);
+                    } });
+                } });
+            } });
+        } }, "tarareo").start();
     }
 
     // ---------- "Vamos al BBVA mas cercano" ----------

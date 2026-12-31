@@ -22,7 +22,11 @@ final class Traje {
         "{\"nombre\":\"Radiola\",\"forma\":\"radio\",\"c1\":\"#D8452E\",\"c2\":\"#F7D9A8\",\"c3\":\"#FFC93C\"}",
         "{\"nombre\":\"Lucero\",\"forma\":\"estrella\",\"c1\":\"#FFC93C\",\"c2\":\"#FF8A3D\",\"c3\":\"#E63E6D\",\"ojos\":\"felices\",\"cabeza\":\"corona\"}",
         "{\"nombre\":\"Saturnina\",\"forma\":\"planeta\",\"c1\":\"#4B7BE8\",\"c2\":\"#38C6A1\",\"c3\":\"#FFB86B\",\"lentes\":\"redondos\"}",
-        "{\"nombre\":\"Cafecito\",\"forma\":\"taza\",\"c1\":\"#F26B5B\",\"c2\":\"#FFF1D6\",\"c3\":\"#38C6A1\",\"ojos\":\"pestanas\"}"};
+        "{\"nombre\":\"Cafecito\",\"forma\":\"taza\",\"c1\":\"#F26B5B\",\"c2\":\"#FFF1D6\",\"c3\":\"#38C6A1\",\"ojos\":\"pestanas\"}",
+        "{\"nombre\":\"Núcleo\",\"forma\":\"bola\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#C7D0D9\",\"ojos\":\"redondos\",\"boca\":\"linea\"}",
+        "{\"nombre\":\"Vera\",\"forma\":\"persona\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#B9975B\",\"cabello\":\"coleta\",\"cara\":\"ovalada\",\"cejas\":\"finas\",\"ropa\":\"traje\",\"piel\":\"#D8A98A\",\"cpelo\":\"#2B2320\"}",
+        "{\"nombre\":\"Dante\",\"forma\":\"persona\",\"c1\":\"#22303F\",\"c2\":\"#4A6075\",\"c3\":\"#9FB2C2\",\"cabello\":\"corto\",\"cara\":\"cuadrada\",\"barba\":\"sombra\",\"cejas\":\"normales\",\"ropa\":\"traje\",\"piel\":\"#C98E6B\",\"cpelo\":\"#1E1915\"}",
+        "{\"nombre\":\"Axis\",\"forma\":\"robot\",\"c1\":\"#2B2F36\",\"c2\":\"#6B7A89\",\"c3\":\"#2BA6A4\",\"ojos\":\"redondos\",\"lentes\":\"redondos\"}"};
 
     static final String CABELLO = "calvo|rapado|corto|lado|copete|puntas|rizado|afro|fleco|largo|ondulado|coleta|chongo|trenzas", CARA = "redonda|ovalada|alargada|cuadrada", BARBA = "sombra|corta|larga|candado", VESTIDO = "playera|camisa|sudadera|vestido|traje";
     /** Solo deja lo que el dibujo conoce; vacio si no sirve. */

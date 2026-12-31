@@ -13,20 +13,29 @@ final class Traje {
     static final String GOMI = "{\"nombre\":\"Gomi\",\"forma\":\"gomi\",\"c1\":\"#FF4FA3\",\"c2\":\"#38E1D6\",\"c3\":\"#FFE45C\"}";
     /** De donde se parte para crear uno: una bolita sin nada puesto. */
     static final String BASE = "{\"nombre\":\"Mi personaje\",\"forma\":\"bola\",\"c1\":\"#5B8DEF\",\"c2\":\"#FFC2D1\",\"c3\":\"#FFC93C\"}";
-    static final String[] CAJON = {GOMI,
+    /** Base seria: de aqui parte un personaje empresarial cuando se crea en la pestaña Serio. */
+    static final String BASE_SERIO = "{\"nombre\":\"Mi personaje\",\"forma\":\"bola\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#C7D0D9\",\"ojos\":\"redondos\",\"boca\":\"linea\"}";
+    /** Personajes empresariales, serios y sobrios. */
+    static final String[] SERIOS = {
+        "{\"nombre\":\"Núcleo\",\"forma\":\"bola\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#C7D0D9\",\"ojos\":\"redondos\",\"boca\":\"linea\"}",
+        "{\"nombre\":\"Vera\",\"forma\":\"persona\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#B9975B\",\"cabello\":\"coleta\",\"cara\":\"ovalada\",\"cejas\":\"finas\",\"ropa\":\"traje\",\"piel\":\"#D8A98A\",\"cpelo\":\"#2B2320\"}",
+        "{\"nombre\":\"Dante\",\"forma\":\"persona\",\"c1\":\"#22303F\",\"c2\":\"#4A6075\",\"c3\":\"#9FB2C2\",\"cabello\":\"corto\",\"cara\":\"cuadrada\",\"barba\":\"sombra\",\"cejas\":\"normales\",\"ropa\":\"traje\",\"piel\":\"#C98E6B\",\"cpelo\":\"#1E1915\"}",
+        "{\"nombre\":\"Axis\",\"forma\":\"robot\",\"c1\":\"#2B2F36\",\"c2\":\"#6B7A89\",\"c3\":\"#2BA6A4\",\"ojos\":\"redondos\",\"lentes\":\"redondos\"}"};
+    /** Personajes tipo caricatura: Gomi y compañía, más mascotas. */
+    static final String[] CARICATURAS = {GOMI,
         "{\"nombre\":\"Tuercas\",\"forma\":\"robot\",\"c1\":\"#5B8DEF\",\"c2\":\"#5CFFE0\",\"c3\":\"#FFB703\",\"cabeza\":\"audifonos\"}",
         "{\"nombre\":\"Michi\",\"forma\":\"gato\",\"c1\":\"#F59E5B\",\"c2\":\"#FFC2D1\",\"c3\":\"#E63E6D\",\"lentes\":\"sol\"}",
+        "{\"nombre\":\"Firu\",\"forma\":\"perro\",\"c1\":\"#C8884B\",\"c2\":\"#7A4B2B\",\"c3\":\"#FFE0B2\",\"ojos\":\"felices\"}",
+        "{\"nombre\":\"Pelusa\",\"forma\":\"gato\",\"c1\":\"#9AA3AD\",\"c2\":\"#E7ECF0\",\"c3\":\"#FF9EC4\",\"ojos\":\"grandes\"}",
         "{\"nombre\":\"Nopalito\",\"forma\":\"cactus\",\"c1\":\"#2FA866\",\"c2\":\"#FF5C8A\",\"c3\":\"#E8B04B\",\"cabeza\":\"sombrero\",\"mano\":\"maracas\"}",
         "{\"nombre\":\"Ajolín\",\"forma\":\"ajolote\",\"c1\":\"#FF9EC4\",\"c2\":\"#E0457B\",\"c3\":\"#6C4BD8\",\"cuello\":\"bufanda\",\"cabeza\":\"audifonos\"}",
         "{\"nombre\":\"Casi\",\"forma\":\"casete\",\"c1\":\"#7B4BD8\",\"c2\":\"#FF5C8A\",\"c3\":\"#38C6E1\"}",
         "{\"nombre\":\"Radiola\",\"forma\":\"radio\",\"c1\":\"#D8452E\",\"c2\":\"#F7D9A8\",\"c3\":\"#FFC93C\"}",
         "{\"nombre\":\"Lucero\",\"forma\":\"estrella\",\"c1\":\"#FFC93C\",\"c2\":\"#FF8A3D\",\"c3\":\"#E63E6D\",\"ojos\":\"felices\",\"cabeza\":\"corona\"}",
         "{\"nombre\":\"Saturnina\",\"forma\":\"planeta\",\"c1\":\"#4B7BE8\",\"c2\":\"#38C6A1\",\"c3\":\"#FFB86B\",\"lentes\":\"redondos\"}",
-        "{\"nombre\":\"Cafecito\",\"forma\":\"taza\",\"c1\":\"#F26B5B\",\"c2\":\"#FFF1D6\",\"c3\":\"#38C6A1\",\"ojos\":\"pestanas\"}",
-        "{\"nombre\":\"Núcleo\",\"forma\":\"bola\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#C7D0D9\",\"ojos\":\"redondos\",\"boca\":\"linea\"}",
-        "{\"nombre\":\"Vera\",\"forma\":\"persona\",\"c1\":\"#1C2B3A\",\"c2\":\"#46637F\",\"c3\":\"#B9975B\",\"cabello\":\"coleta\",\"cara\":\"ovalada\",\"cejas\":\"finas\",\"ropa\":\"traje\",\"piel\":\"#D8A98A\",\"cpelo\":\"#2B2320\"}",
-        "{\"nombre\":\"Dante\",\"forma\":\"persona\",\"c1\":\"#22303F\",\"c2\":\"#4A6075\",\"c3\":\"#9FB2C2\",\"cabello\":\"corto\",\"cara\":\"cuadrada\",\"barba\":\"sombra\",\"cejas\":\"normales\",\"ropa\":\"traje\",\"piel\":\"#C98E6B\",\"cpelo\":\"#1E1915\"}",
-        "{\"nombre\":\"Axis\",\"forma\":\"robot\",\"c1\":\"#2B2F36\",\"c2\":\"#6B7A89\",\"c3\":\"#2BA6A4\",\"ojos\":\"redondos\",\"lentes\":\"redondos\"}"};
+        "{\"nombre\":\"Cafecito\",\"forma\":\"taza\",\"c1\":\"#F26B5B\",\"c2\":\"#FFF1D6\",\"c3\":\"#38C6A1\",\"ojos\":\"pestanas\"}"};
+    static final String[] CAJON = juntar(SERIOS, CARICATURAS);
+    private static String[] juntar(String[] a, String[] b) { String[] r = new String[a.length + b.length]; System.arraycopy(a, 0, r, 0, a.length); System.arraycopy(b, 0, r, a.length, b.length); return r; }
 
     static final String CABELLO = "calvo|rapado|corto|lado|copete|puntas|rizado|afro|fleco|largo|ondulado|coleta|chongo|trenzas", CARA = "redonda|ovalada|alargada|cuadrada", BARBA = "sombra|corta|larga|candado", VESTIDO = "playera|camisa|sudadera|vestido|traje";
     /** Solo deja lo que el dibujo conoce; vacio si no sirve. */

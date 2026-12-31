@@ -1,10 +1,15 @@
 {
- "codigo": 105,
- "nombre": "2.94",
- "archivo": "Alexia-2.94.apk",
- "sha256": "7d8e9d9f21603aa71402cff47de73b137bab8518615e3ca40888dcc9833f6e40",
- "cambios": "Diseno: 3 avatares empresariales (Nucleo orbe, Vera y Dante persona de traje, Axis robot) en colores sobrios",
+ "codigo": 106,
+ "nombre": "2.95",
+ "archivo": "Alexia-2.95.apk",
+ "sha256": "23d8bffca0c5f025eae9aa579d4ad3ce027f2c5a01b980903e451ba79633df35",
+ "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura",
  "historia": [
+  {
+   "codigo": 106,
+   "nombre": "2.95",
+   "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura"
+  },
   {
    "codigo": 105,
    "nombre": "2.94",
@@ -59,11 +64,6 @@
    "codigo": 95,
    "nombre": "2.84",
    "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones"
-  },
-  {
-   "codigo": 94,
-   "nombre": "2.83",
-   "cambios": "Botón cancelar escucha (segundo toque); audiolibros por titulo y por autor (lista), boton audiolibros de Spotify"
   }
  ]
 }

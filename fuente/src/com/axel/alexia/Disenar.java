@@ -45,8 +45,8 @@ public final class Disenar extends Piezas {
         orbe.setContentDescription("Así se ve tu asistente");
         android.widget.FrameLayout marco = new android.widget.FrameLayout(this);
         marco.addView(orbe, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        Button im = boton("+ Imagen", new Runnable() { @Override public void run() { elegirImagen(); } });
-        im.setTextSize(16); im.setMinWidth(0); im.setMinimumWidth(0); im.setPadding(dp(14), 0, dp(14), 0); im.setContentDescription("Crear desde una foto o un dibujo");
+        Button im = boton("Crea uno", new Runnable() { @Override public void run() { elegirImagen(); } });
+        im.setTextSize(16); im.setMinWidth(0); im.setMinimumWidth(0); im.setPadding(dp(14), 0, dp(14), 0); im.setContentDescription("Crear desde una foto, un dibujo o por voz");
         marco.addView(im, new android.widget.FrameLayout.LayoutParams(-2, dp(50), Gravity.TOP | Gravity.RIGHT));
         l.addView(marco, new LinearLayout.LayoutParams(-1, 0, 1.15f));
         ScrollView s = new ScrollView(this);
@@ -54,9 +54,10 @@ public final class Disenar extends Piezas {
         s.addView(c);
         l.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout tres = new LinearLayout(this);
-        tres.addView(boton("Círculo", new Runnable() { @Override public void run() { cambiar("", true); platica = ""; dice.setText("El círculo que respira. Si te gusta, toca Ponerlo."); } }), peso());
-        tres.addView(boton("Gomi", new Runnable() { @Override public void run() { cambiar(Traje.GOMI, true); platica = ""; dice.setText("Gomi. Si te gusta, toca Ponerlo."); } }), peso());
-        tres.addView(boton("Crear uno", new Runnable() { @Override public void run() { cambiar(Traje.BASE, true); platica = ""; contesta("Vamos a crearlo. ¿Cómo te lo imaginas?", Voz.actual != null && !Voz.actual.fingida, true); } }), peso());
+        tabSerio = boton("Serio", new Runnable() { @Override public void run() { categoria("serio"); } });
+        tabCari = boton("Caricatura", new Runnable() { @Override public void run() { categoria("caricatura"); } });
+        tres.addView(tabSerio, peso());
+        tres.addView(tabCari, peso());
         c.addView(tres, alto());
         dice = texto("Elige uno, o crea el tuyo diciendo cómo lo quieres. Lo voy cambiando con cada indicación. Cuando te guste, di: “ese”.", 18, TEXTO);
         dice.setGravity(Gravity.CENTER);
@@ -85,16 +86,34 @@ public final class Disenar extends Piezas {
         l.addView(e, alto());
         String t = de(this);
         cambiar(t, false);
+        boolean ser = t.isEmpty();
+        for (String x : Traje.SERIOS) if (x.equals(t)) ser = true;
+        categoria(ser ? "serio" : "caricatura");
+    }
+    private Button comic, tabSerio, tabCari;
+    private String categoria = "caricatura"; // "serio" o "caricatura"
+    private void categoria(String cat) {
+        categoria = cat;
+        boolean serio = cat.equals("serio");
+        if (tabSerio != null) tabSerio.setAlpha(serio ? 1f : 0.45f);
+        if (tabCari != null) tabCari.setAlpha(serio ? 0.45f : 1f);
+        if (dice != null) dice.setText(serio ? "Personajes serios y de oficina. Elige uno, o toca “Crea uno”." : "Personajes tipo caricatura. Elige uno, o toca “Crea uno”.");
         pintarMios();
     }
-    private Button comic;
+    private void crearPorVoz() {
+        boolean serio = categoria.equals("serio");
+        cambiar(serio ? Traje.BASE_SERIO : Traje.BASE, true);
+        platica = "";
+        contesta(serio ? "Vamos a crear tu avatar serio. ¿Cómo te lo imaginas? Dime la forma, los colores, si lleva traje o lentes." : "Vamos a crearlo. ¿Cómo te lo imaginas?", Voz.actual != null && !Voz.actual.fingida, true);
+    }
 
     // ---------- Desde una foto o un dibujo ----------
     /** Lo que deja la pantalla de dibujar: una imagen para convertir, o el personaje ya hecho. */
     static byte[] imagen; static boolean esDibujo; static String hecho = "";
     private void elegirImagen() {
         if (pensando) { aviso("Espera a que termine este"); return; }
-        new android.app.AlertDialog.Builder(this).setTitle("Crear a partir de…").setItems(new String[]{"Elegir de la galería", "Tomar una foto", "Dibujarlo"}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) {
+        new android.app.AlertDialog.Builder(this).setTitle("Crea uno").setItems(new String[]{"Elegir de la galería", "Tomar una foto", "Dibujarlo", "Crea tu avatar por voz"}, new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int k) {
+            if (k == 3) { crearPorVoz(); return; }
             if (k == 2) { startActivity(new android.content.Intent(Disenar.this, Dibujar.class)); return; }
             if (k == 0) try { startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), 51); } catch (RuntimeException e) { aviso("Tu teléfono no abrió las imágenes"); }
             else if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 52);
@@ -169,10 +188,12 @@ public final class Disenar extends Piezas {
     private void guardar(List<String> l) { JSONArray a = new JSONArray(); for (String x : l) a.put(x); Datos.p(this).edit().putString("trajes", a.toString()).apply(); }
     private void pintarMios() {
         filaMios.removeAllViews();
+        boolean serio = categoria.equals("serio");
+        if (serio) filaMios.addView(chico("Círculo", new Runnable() { @Override public void run() { cambiar("", true); dice.setText("El círculo que respira. Si te gusta, toca Ponerlo."); } }));
         final List<String> l = mios();
         for (final String x : l) { Button b = chico("★ " + Traje.nombreDe(x), new Runnable() { @Override public void run() { cambiar(x, true); } });
             b.setOnLongClickListener(new View.OnLongClickListener() { @Override public boolean onLongClick(View v) { new android.app.AlertDialog.Builder(Disenar.this).setTitle("¿Borrar a " + Traje.nombreDe(x) + "?").setPositiveButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { List<String> k = mios(); k.remove(x); guardar(k); pintarMios(); } }).setNegativeButton("No", null).show(); return true; } }); filaMios.addView(b); }
-        for (final String x : Traje.CAJON) filaMios.addView(chico(Traje.nombreDe(x), new Runnable() { @Override public void run() { cambiar(x, true); } }));
+        for (final String x : (serio ? Traje.SERIOS : Traje.CARICATURAS)) filaMios.addView(chico(Traje.nombreDe(x), new Runnable() { @Override public void run() { cambiar(x, true); } }));
     }
     private void nombrar() {
         if (traje.isEmpty()) { aviso("El círculo no lleva nombre. Elige o crea un personaje."); return; }

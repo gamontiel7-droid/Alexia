@@ -1,10 +1,15 @@
 {
- "codigo": 106,
- "nombre": "2.95",
- "archivo": "Alexia-2.95.apk",
- "sha256": "23d8bffca0c5f025eae9aa579d4ad3ce027f2c5a01b980903e451ba79633df35",
- "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura",
+ "codigo": 107,
+ "nombre": "2.96",
+ "archivo": "Alexia-2.96.apk",
+ "sha256": "5a273802e1ca65ddfd32dff6a14040a90be9aeb46361cec3da1df9452b4bb5a8",
+ "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales",
  "historia": [
+  {
+   "codigo": 107,
+   "nombre": "2.96",
+   "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales"
+  },
   {
    "codigo": 106,
    "nombre": "2.95",
@@ -59,11 +64,6 @@
    "codigo": 96,
    "nombre": "2.85",
    "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda"
-  },
-  {
-   "codigo": 95,
-   "nombre": "2.84",
-   "cambios": "App de musica: elegir entre las apps instaladas (no solo Spotify); Spotify conserva todas las funciones"
   }
  ]
 }

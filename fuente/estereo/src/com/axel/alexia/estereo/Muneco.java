@@ -46,7 +46,7 @@ final class Muneco {
             for (int i = 0; i < n; i++) { JSONObject o = tz.optJSONObject(i); JSONArray q = o == null ? null : o.optJSONArray("p"); int m = q == null ? 0 : q.length() / 2 * 2; float[] v = new float[Math.max(4, m)]; for (int k = 0; k < m; k++) v[k] = (float) q.optDouble(k, 0); if (m == 2) { v[2] = v[0] + .1f; v[3] = v[1]; } trazos[i] = v; tzColor[i] = o == null ? 0 : tinta(o.optString("c"), 0xFF14101F); tzGrueso[i] = o == null ? 1 : (float) o.optDouble("g", 3); tzLleno[i] = o != null && o.optInt("r") == 1; }
         }
         entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho|persona|tortuga");
-        w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : entero ? 48 : 30;
+        w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : forma.equals("clip") ? 26 : forma.equals("gel") ? 46 : entero ? 48 : 30;
         hombroY = gomi ? 24 : entero ? 12 : 14; caderaY = gomi ? 66 : entero ? 56 : 58;
         caraY = gomi ? 8 : entero ? -8 : -48; caraR = entero ? 40 : 46;
         quieto(p, 0);
@@ -636,6 +636,22 @@ final class Muneco {
         else if (forma.equals("cactus")) { g.color(c1); g.linea(new float[]{0, -30, 0, 46}, 74); g.color(o); for (int i = -1; i <= 1; i++) g.linea(new float[]{i * 20, -44 + Math.abs(i) * 8, i * 20, 58}, 2); g.color(claro(c1)); for (int i = 0; i < 10; i++) { float ax = i % 2 == 0 ? -37 : 37, ay = -30 + i / 2 * 20; g.linea(new float[]{ax, ay, ax * 1.17f, ay - 3}, 2.4f); } g.color(c2); for (int i = 0; i < 5; i++) g.ovalo(16 + 7 * cos(i * 1.257), -68 + 7 * sen(i * 1.257), 5.5f, 5.5f, 0); g.color(c3); g.ovalo(16, -68, 4.5f, 4.5f, 0); }
         else if (forma.equals("taza")) { for (int i = -1; i <= 1; i++) { g.color(0x77FFFFFF); float y = 5 * sen(t * 2 + i); g.linea(new float[]{i * 17, -46, i * 17 + y, -58, i * 17 - y, -70}, 4); } g.color(c1); g.arco(54, 8, 17, 20, -90, 180, 9); g.tono(-14, -10, 100, claro(c1), c1); g.figura(new float[]{-52, -38, 52, -38, 47, 40, 32, 60, -32, 60, -47, 40}, false, 0); g.color(c2); g.ovalo(0, -38, 52, 10, 0); g.color(0xFF5A3424); g.ovalo(0, -38, 44, 7, 0); }
         else if (forma.equals("foco")) { g.color(0xFF9AA8C4); g.caja(-20, 40, 20, 62, 6, 0); g.color(0xFF6D7A97); for (int i = 0; i < 2; i++) g.linea(new float[]{-20, 47 + i * 8, 20, 47 + i * 8}, 2.5f); g.color(alfa(c3, .25f + .15f * sen(t * 3))); g.ovalo(0, -8, 66, 66, 0); g.tono(-8, -20, 80, 0xFFFFFFF0, c1); g.ovalo(0, -8, 50, 50, 0); }
+        else if (forma.equals("clip")) {
+            // Clip de oficina ORIGINAL (no es Clippy): alambre metálico en dos vueltas, con un brillo.
+            float w1 = baile.isEmpty() ? 0 : 2 * sen(t * 4); // se mece suave
+            g.color(oscuro(c1)); g.caja(-22, -52, 22, 58, 22, 10);
+            g.color(c1); g.caja(-22, -52, 22, 58, 22, 6.5f);
+            g.color(c1); g.caja(-10 + w1, -34, 12 + w1, 30, 11, 6.5f);
+            g.color(alfa(0xFFFFFFFF, .55f)); g.linea(new float[]{-15, -38, -15, 36}, 2.5f);
+            g.color(c3); g.ovalo(0, 56, 5, 5, 0);
+        }
+        else if (forma.equals("gel")) {
+            // Gelatina que ondula y cambia de forma (ORIGINAL, no es el Flubber de la película).
+            int n = 16; float[] q = new float[n * 2];
+            for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n; float rr = 44 + 8 * sen(t * 2.2f + i * 1.3f) + 5 * sen(t * 3.3f + i * 0.7f); q[i * 2] = rr * cos(a); q[i * 2 + 1] = 10 + rr * 0.9f * sen(a); }
+            g.tono(-14, -16, 92, claro(c1), c1); g.figura(q, true, 0);
+            g.color(alfa(0xFFFFFFFF, .4f)); g.ovalo(-16, -10, 15, 10, 0);
+        }
         else { g.tono(-14, -14, 90, claro(c1), c1); g.ovalo(0, 6, 52, 52, 0); }
     }
 

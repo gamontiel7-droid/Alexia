@@ -1,10 +1,15 @@
 {
- "codigo": 57,
- "nombre": "3.44",
- "archivo": "Estereo-3.44.apk",
- "sha256": "e7a5780b21bd83a3c349e7ffeb47459a2582831bd4fb46c446adcc3b0a261cdc",
- "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura",
+ "codigo": 58,
+ "nombre": "3.45",
+ "archivo": "Estereo-3.45.apk",
+ "sha256": "c39f6c1bc3ae21a02dbc2e13fb6597bad78f89ab855b033063aaf85d94b4b8c3",
+ "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales",
  "historia": [
+  {
+   "codigo": 58,
+   "nombre": "3.45",
+   "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales"
+  },
   {
    "codigo": 57,
    "nombre": "3.44",
@@ -59,11 +64,6 @@
    "codigo": 47,
    "nombre": "3.34",
    "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché."
-  },
-  {
-   "codigo": 46,
-   "nombre": "3.33",
-   "cambios": "Nueva función Recetas y ayudas: pide una receta o un consejo (quitar el sarro, etc.), te da el paso a paso, te lo lee y abre los mejores videos de YouTube, TikTok y Facebook."
   }
  ]
 }

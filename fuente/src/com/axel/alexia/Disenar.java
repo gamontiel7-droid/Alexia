@@ -156,11 +156,12 @@ public final class Disenar extends Piezas {
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o); return o.toByteArray();
     }
     private void convertir(final byte[] j, boolean dibujo) {
-        final String llave = Datos.p(this).getString("gemini", ""), pide = Traje.pideImagen(dibujo), de = traje;
+        final boolean serio = categoria.equals("serio");
+        final String llave = Datos.p(this).getString("gemini", ""), pide = Traje.pideImagen(dibujo, serio), de = traje;
         if (llave.length() < 11) { dice.setText("Para leer la imagen, guarda tu llave de Gemini en los ajustes." + (dibujo ? " Mientras, puedes usar tu dibujo tal cual." : "")); return; }
         if (!Voz.conRed(this)) { dice.setText("Para leer la imagen necesito internet." + (dibujo ? " Mientras, puedes usar tu dibujo tal cual." : "")); return; }
         pensando = true; platica = "";
-        dice.setText("Estoy haciendo la caricatura. Tarda unos segundos…");
+        dice.setText(serio ? "Estoy creando tu personaje serio. Tarda unos segundos…" : "Estoy haciendo la caricatura. Tarda unos segundos…");
         orbe.modo(2);
         new Thread(new Runnable() { @Override public void run() {
             final String[] r = Gemini.suelto(llave, pide, "image/jpeg", j, true, 45000), x = Traje.respuesta(r[0]);
@@ -168,7 +169,7 @@ public final class Disenar extends Piezas {
                 pensando = false; orbe.modo(0);
                 if (isDestroyed()) return;
                 if (x[1].isEmpty() || !traje.equals(de)) { dice.setText(x[1].isEmpty() ? r[1].isEmpty() ? "No pude sacar un personaje de esa imagen. Prueba con otra donde se vea bien la cara." : r[1] : "Listo, pero ya habías cambiado de personaje. Vuelve a elegir la imagen."); return; }
-                cambiar(Traje.estilo(x[1], true), true);
+                cambiar(serio ? x[1] : Traje.estilo(x[1], true), true);
                 platica = " Salió de una imagen. Tú: " + x[0];
                 contesta(x[0].isEmpty() ? "¿Nos quedamos con ese, o qué le cambio?" : Trato.decente(x[0]), false, true);
             } });

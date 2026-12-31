@@ -3,12 +3,12 @@
  "nombre": "2.92",
  "archivo": "Alexia-2.92.apk",
  "sha256": "f6d0ffc41b8fa33c4bcd045bfcb2661d3c412f65bf2ce9e653478c9a852bab33",
- "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo",
+ "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento",
  "historia": [
   {
    "codigo": 103,
    "nombre": "2.92",
-   "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo"
+   "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento"
   },
   {
    "codigo": 102,

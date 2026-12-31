@@ -163,11 +163,14 @@ final class Solo {
         else try { e.lanzar(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(Mapas.SPOTIFY)); } catch (RuntimeException x) { e.abrir(Mapas.SPOTIFY, "Spotify"); }
         insistir(yo, 5, "", u == null ? "" : u);
     }
-    /** Primero le insiste por el control, SIN reabrir Spotify (reabrir traba el estéreo). Pero ahora se guía por si SUENA de verdad, no solo por si el control responde: si el control contesta pero no arrancó el sonido, al final abre su pantalla una vez para forzarlo (como al inicio, pero solo cuando hace falta). */
+    /** SIN reabrir Spotify (reabrir es lo lento y traba el estéreo). Mientras la app esté abierta (el control responde), SOLO se le manda la orden por el control, nunca se reabre. Solo si de plano NO hay control (app cerrada del todo) se abre su pantalla, una sola vez. */
     private void insistirMando(final int yo, final int faltan, final String que, final String u) {
         siNo(yo, 3000, new Runnable() { @Override public void run() {
-            if (mando.suena() == 1) { e.aviso = ""; regresa(); return; } // ya está sonando de verdad: listo, no se reabre
-            if (faltan == 0) { conPantalla(yo, que, false); return; } // el control respondió pero no arrancó el sonido: se abre su pantalla una sola vez para forzarlo
+            if (mando.suena() == 1) { e.aviso = ""; regresa(); return; } // ya está sonando de verdad: listo
+            if (faltan == 0) {
+                if (mando.listo()) { e.aviso = ""; regresa(); return; } // la app está abierta y el control responde: NO se reabre; con el control basta
+                conPantalla(yo, que, false); return; // de plano no hay control (app cerrada): se abre su pantalla una sola vez
+            }
             if (!que.isEmpty()) mando.haz("buscar", que);
             else if (!u.isEmpty()) mando.haz("uri", u);
             else mando.haz("play", "");
@@ -196,8 +199,8 @@ final class Solo {
             if (yo != intento) return;
             boolean directo = mando.haz("buscar", que);
             if (directo && ya) { h.postDelayed(new Runnable() { @Override public void run() { if (yo == intento) e.aviso = ""; } }, 4000); return; }
-            // Si Spotify ya responde al control, NO se reabre (reabrir traba el estéreo): se le insiste solo por el mando. Su pantalla se abre únicamente si de plano no hay control.
-            if (directo) insistirMando(yo, 3, que, ""); else conPantalla(yo, que, ya);
+            // Si la app está abierta (el control responde), NO se reabre: se controla por el mando. Su pantalla se abre únicamente si de plano NO hay control (app cerrada).
+            if (directo || mando.listo()) insistirMando(yo, 3, que, ""); else conPantalla(yo, que, ya);
         } }, mando.listo() ? 100 : 2500);
     }
     private void conPantalla(final int yo, final String que, final boolean ya) {

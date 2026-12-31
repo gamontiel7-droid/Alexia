@@ -1,10 +1,15 @@
 {
- "codigo": 103,
- "nombre": "2.92",
- "archivo": "Alexia-2.92.apk",
- "sha256": "f6d0ffc41b8fa33c4bcd045bfcb2661d3c412f65bf2ce9e653478c9a852bab33",
- "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento",
+ "codigo": 104,
+ "nombre": "2.93",
+ "archivo": "Alexia-2.93.apk",
+ "sha256": "ca2483cf85ee0bfce8c006c2afb7e31782e683eb83bdd603c2368abfa980f0f4",
+ "cambios": "Arreglo: un fallo de lectura ya no borra tu nombre (se te desconfiguraba a media platica)",
  "historia": [
+  {
+   "codigo": 104,
+   "nombre": "2.93",
+   "cambios": "Arreglo: un fallo de lectura ya no borra tu nombre (se te desconfiguraba a media platica)"
+  },
   {
    "codigo": 103,
    "nombre": "2.92",
@@ -59,11 +64,6 @@
    "codigo": 93,
    "nombre": "2.82",
    "cambios": "Arreglo: la busqueda de cancion por letra ya no deja atorada a Alexia (volvia el no te escuche)"
-  },
-  {
-   "codigo": 92,
-   "nombre": "2.81",
-   "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)"
   }
  ]
 }

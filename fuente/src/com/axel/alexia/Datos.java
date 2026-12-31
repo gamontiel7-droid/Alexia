@@ -90,7 +90,7 @@ final class Datos {
             java.io.DataInputStream d = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(archivoNombre(c, n))));
             try { for (int i = 0; i < m.length; i++) m[i] = d.readFloat(); } finally { d.close(); }
             return m;
-        } catch (java.io.IOException e) { p(c).edit().remove("llamado").apply(); return null; }
+        } catch (java.io.IOException e) { return null; } // un fallo de lectura NO debe borrar tu nombre: se usa el modelo de fábrica esta vez y se conserva el nombre
     }
     static String nombre(Context c) {
         String n = android.provider.Settings.Global.getString(c.getContentResolver(), "device_name");

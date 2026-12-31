@@ -3,12 +3,12 @@
  "nombre": "3.44",
  "archivo": "Estereo-3.44.apk",
  "sha256": "e7a5780b21bd83a3c349e7ffeb47459a2582831bd4fb46c446adcc3b0a261cdc",
- "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento",
+ "cambios": "Arreglo: un fallo de lectura ya no borra tu nombre (se te desconfiguraba a media platica)",
  "historia": [
   {
    "codigo": 57,
    "nombre": "3.44",
-   "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento"
+   "cambios": "Arreglo: un fallo de lectura ya no borra tu nombre (se te desconfiguraba a media platica)"
   },
   {
    "codigo": 56,

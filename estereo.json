@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)",
+ "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)"
+   "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones"
   },
   {
    "codigo": 58,

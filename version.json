@@ -1,10 +1,15 @@
 {
- "codigo": 108,
- "nombre": "2.97",
- "archivo": "Alexia-2.97.apk",
- "sha256": "aed39df9e60452c3332206294f82550981338d1eeab40b124c5135a80a236d30",
- "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)",
+ "codigo": 109,
+ "nombre": "2.98",
+ "archivo": "Alexia-2.98.apk",
+ "sha256": "c7986ed8d900f26e58bcaa28907820407010836a11ef45a0caf52c77b8ee7177",
+ "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones",
  "historia": [
+  {
+   "codigo": 109,
+   "nombre": "2.98",
+   "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones"
+  },
   {
    "codigo": 108,
    "nombre": "2.97",
@@ -59,11 +64,6 @@
    "codigo": 98,
    "nombre": "2.87",
    "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)"
-  },
-  {
-   "codigo": 97,
-   "nombre": "2.86",
-   "cambios": "Panel de apps en el menu del estereo: Musica, Waze, Productividad, Radio"
   }
  ]
 }

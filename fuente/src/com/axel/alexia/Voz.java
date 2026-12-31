@@ -1934,7 +1934,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
 
     // ---------- "Vamos al BBVA mas cercano" ----------
-    private List<Lugar> cercaLista; private int cercaIdx; private String cercaQue = ""; private long cercaHora = 0;
+    private List<Lugar> cercaLista; private int cercaIdx; private String cercaQue = ""; private long cercaHora = 0; private String cercaUrl = "";
     private boolean deCercano(String texto) {
         final String q = Cercano.de(texto);
         if (q.isEmpty()) return false;
@@ -1958,26 +1958,32 @@ public final class Voz extends Service implements Control.Dueno {
     private void vamosAlCercano() {
         Lugar l = cercaLista.get(cercaIdx);
         String[] a = l.punto.split(",");
-        final String u = Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])});
+        cercaUrl = Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])});
         cercaHora = SystemClock.elapsedRealtime();
-        decir("El más cercano es " + l.nombre + (l.calle.isEmpty() ? "" : ", en " + l.calle) + (l.km > 0 ? ", a " + Cercano.distancia(l.km) : "") + ". Abro la ruta. Si no es ese, di: otro.", new Runnable() { @Override public void run() { irA(u); } }, true);
+        // NO se abre sola: se anuncia y se espera. "Vamos" abre la ruta; "otro" abre las opciones.
+        decir("El más cercano es " + l.nombre + (l.calle.isEmpty() ? "" : ", en " + l.calle) + (l.km > 0 ? ", a " + Cercano.distancia(l.km) : "") + ". ¿Vamos? Si no es ese, di: otro.", null, true);
     }
-    /** "otro", "ese no", "la segunda": cambia de lugar de los que encontró. */
+    private void abrirRuta(final String u) { if (u.isEmpty()) return; decir("Va, abro la ruta.", new Runnable() { @Override public void run() { irA(u); } }, false); }
+    /** La respuesta a "¿vamos?": "vamos/sí" abre la ruta; "otro" abre las pestañas de opciones; "no" lo deja. */
     private boolean contestaLugar(String texto) {
         if (cercaLista == null || SystemClock.elapsedRealtime() - cercaHora > 60000) { cercaLista = null; return false; }
         int c = Sitios.cual(texto, cercaLista.size());
         if (c == -1) {
-            // La ruta al mas cercano ya se esta abriendo. Si contesta "si/ese/dale", es que si; si dice "otro", cambia; si dice "no", lo deja. Asi su respuesta no se pierde ni la manda al buscador.
             String s = Comandos.limpiar(texto);
             int pal = s.trim().isEmpty() ? 0 : s.trim().split("\\s+").length;
-            if (s.matches(".*\\b(?:otr[oa]|siguiente|cambia(?:lo)?|es[ea] no|no es[ea]|otra opcion|otra sucursal|otro lugar)\\b.*")) c = -2;
-            else if (pal <= 2 && s.matches("(?:si|sip|claro|dale|va|vale|sale|ese|esa|ese si|esta bien|asi|perfecto|ok|okay|andale|aja|exacto|gracias|de acuerdo|hazlo|vamos|vamonos|ese es|ese mero)")) { cercaLista = null; return true; }
-            else if (pal <= 3 && s.matches("(?:no|no gracias|ya no|dejalo|cancela(?:lo)?|olvidalo|mejor no|ninguno|asi no)(?: .{0,8})?")) { cercaLista = null; decir("Va, lo dejo.", null, false); return true; }
-            else return false;
+            if (s.matches(".*\\b(?:otr[oa]|siguiente|cambia(?:lo)?|es[ea] no|no es[ea]|otra opcion|otras opciones|opciones|ver opciones|lista|otra sucursal|otro lugar|dame opciones)\\b.*")) {
+                final String q = cercaQue; cercaLista = null; // "otro": abre la lista de opciones para que elija
+                decir("Va, te abro las opciones de " + q + ".", new Runnable() { @Override public void run() { lanzar(new Intent(Voz.this, Buscador.class).putExtra("lugares", q), "el buscador"); } }, false);
+                return true;
+            }
+            if (pal <= 2 && s.matches("(?:si|sip|claro|dale|va|vale|sale|ese|esa|ese si|esta bien|asi|perfecto|ok|okay|andale|aja|exacto|de acuerdo|hazlo|vamos|vamonos|ese es|ese mero)")) { final String u = cercaUrl; cercaLista = null; abrirRuta(u); return true; }
+            if (pal <= 3 && s.matches("(?:no|no gracias|ya no|dejalo|cancela(?:lo)?|olvidalo|mejor no|ninguno|asi no)(?: .{0,8})?")) { cercaLista = null; decir("Va, lo dejo.", null, false); return true; }
+            return false;
         }
-        if (c == -2) { if (++cercaIdx >= cercaLista.size()) { cercaLista = null; decir("Ya no tengo más " + cercaQue + " cerca.", null, false); return true; } }
-        else cercaIdx = c;
-        vamosAlCercano();
+        // dijo un número ("la segunda"): abre la ruta a ese directamente
+        cercaIdx = c; Lugar l = cercaLista.get(cercaIdx); String[] a = l.punto.split(",");
+        final String u = Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])}); cercaLista = null;
+        decir("Va, " + l.nombre + ". Abro la ruta.", new Runnable() { @Override public void run() { irA(u); } }, false);
         return true;
     }
     /** La última ubicación conocida del teléfono. null si no hay permiso o no hay. */

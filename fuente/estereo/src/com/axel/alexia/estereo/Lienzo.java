@@ -16,4 +16,6 @@ abstract class Lienzo {
     abstract void linea(float[] p, float grosor);
     abstract void figura(float[] p, boolean suave, float grosor);
     abstract void arco(float x, float y, float rx, float ry, float desde, float cuanto, float grosor);
+    /** Dibuja una foto (bmp) recortada en un círculo de radio r centrado en x,y. bmp puede ser null. */
+    void imagen(Object bmp, float x, float y, float r) {}
 }

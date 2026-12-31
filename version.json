@@ -1,10 +1,15 @@
 {
- "codigo": 107,
- "nombre": "2.96",
- "archivo": "Alexia-2.96.apk",
- "sha256": "5a273802e1ca65ddfd32dff6a14040a90be9aeb46361cec3da1df9452b4bb5a8",
- "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales",
+ "codigo": 108,
+ "nombre": "2.97",
+ "archivo": "Alexia-2.97.apk",
+ "sha256": "aed39df9e60452c3332206294f82550981338d1eeab40b124c5135a80a236d30",
+ "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)",
  "historia": [
+  {
+   "codigo": 108,
+   "nombre": "2.97",
+   "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)"
+  },
   {
    "codigo": 107,
    "nombre": "2.96",
@@ -59,11 +64,6 @@
    "codigo": 97,
    "nombre": "2.86",
    "cambios": "Panel de apps en el menu del estereo: Musica, Waze, Productividad, Radio"
-  },
-  {
-   "codigo": 96,
-   "nombre": "2.85",
-   "cambios": "Detecta mas apps de musica (Voxtrona y similares); audiolibros: titulo y autor juntos en una sola busqueda"
   }
  ]
 }

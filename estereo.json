@@ -1,10 +1,15 @@
 {
- "codigo": 58,
- "nombre": "3.45",
- "archivo": "Estereo-3.45.apk",
- "sha256": "c39f6c1bc3ae21a02dbc2e13fb6597bad78f89ab855b033063aaf85d94b4b8c3",
- "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales",
+ "codigo": 59,
+ "nombre": "3.46",
+ "archivo": "Estereo-3.46.apk",
+ "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
+ "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)",
  "historia": [
+  {
+   "codigo": 59,
+   "nombre": "3.46",
+   "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)"
+  },
   {
    "codigo": 58,
    "nombre": "3.45",
@@ -59,11 +64,6 @@
    "codigo": 48,
    "nombre": "3.35",
    "cambios": "Estéreo: cuando el DJ o Alexia hablan, si tu estéreo pausa Spotify, ahora lo reanuda solo al terminar (sin reabrir la app), para que la música no se quede detenida."
-  },
-  {
-   "codigo": 47,
-   "nombre": "3.34",
-   "cambios": "Lentes negros al conducir y el personaje maneja (prioridad) pasando los 40 km/h. Aviso grande cuando falta el permiso de mostrar sobre otras apps (Waze y reversa). Actualizador siempre baja la versión fresca, sin caché."
   }
  ]
 }

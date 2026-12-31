@@ -13,6 +13,7 @@ final class Tinta extends Lienzo {
     private void vuelve() { g.color(color); }
     @Override void guarda() { g.guarda(); }
     @Override void regresa() { g.regresa(); }
+    @Override void imagen(Object bmp, float x, float y, float r) { g.imagen(bmp, x, y, r); }
     @Override void mueve(float x, float y) { g.mueve(x, y); }
     @Override void gira(float a) { g.gira(a); }
     @Override void escala(float x, float y) { g.escala(x, y); }

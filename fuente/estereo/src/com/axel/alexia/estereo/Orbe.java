@@ -1,6 +1,7 @@
 package com.axel.alexia.estereo;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -46,7 +47,11 @@ public final class Orbe extends View {
     private boolean roto;
     private Muneco muneco() {
         String x = muestra != null ? muestra : traje;
-        if (!x.equals(deTraje)) { deTraje = x; muneco = null; if (!x.isEmpty()) try { muneco = new Muneco(new org.json.JSONObject(x)); } catch (Exception e) { /* se queda el circulo */ } }
+        if (!x.equals(deTraje)) {
+            deTraje = x; muneco = null; if (!x.isEmpty()) try { muneco = new Muneco(new org.json.JSONObject(x)); } catch (Exception e) { /* se queda el circulo */ }
+            if (x.contains("\"forma\":\"retrato\"")) { try { Muneco.retratoImg = android.graphics.BitmapFactory.decodeFile(new java.io.File(getContext().getFilesDir(), "retrato.jpg").getPath()); } catch (Throwable e) { Muneco.retratoImg = null; } }
+            else Muneco.retratoImg = null;
+        }
         return muneco;
     }
     /** Lo tocaron: el personaje recibe el golpecito. El circulo no hace nada extra. */
@@ -90,6 +95,16 @@ public final class Orbe extends View {
             c.close(); g.drawPath(c, de(k));
         }
         @Override void arco(float x, float y, float a, float b, float d, float cu, float k) { if (a <= 0 || b <= 0) return; o.set(x - a, y - b, x + a, y + b); g.drawArc(o, d, cu, false, de(k)); }
+        @Override void imagen(Object bmp, float x, float y, float r) {
+            if (!(bmp instanceof Bitmap) || r <= 0) return;
+            Bitmap b = (Bitmap) bmp; if (b.isRecycled()) return;
+            int bw = b.getWidth(), bh = b.getHeight(), s = Math.min(bw, bh);
+            android.graphics.Rect src = new android.graphics.Rect((bw - s) / 2, (bh - s) / 2, (bw + s) / 2, (bh + s) / 2);
+            g.save(); c.rewind(); c.addCircle(x, y, r, Path.Direction.CW); g.clipPath(c);
+            o.set(x - r, y - r, x + r, y + r); p.setShader(null); p.setStyle(Paint.Style.FILL); g.drawBitmap(b, src, o, p);
+            g.restore();
+            p.setShader(null); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(0x33101428); g.drawCircle(x, y, r, p);
+        }
     }
 
     /** Donde va el circulo dentro de la pantalla completa. */

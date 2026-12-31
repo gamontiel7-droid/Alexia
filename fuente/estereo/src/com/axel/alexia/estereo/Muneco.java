@@ -17,7 +17,9 @@ final class Muneco {
     private float cambio = -9, golpe = -9;
     private final int c1, c2, c3;
     private final JSONArray extras;
-    private final boolean entero, gomi, persona, dibujo, comic, tortuga, marina;
+    private final boolean entero, gomi, persona, dibujo, comic, tortuga, marina, retrato;
+    /** La foto del modo retrato (un android.graphics.Bitmap, como Object para no atar este archivo a Android). null = sin foto, dibuja un círculo. */
+    static Object retratoImg;
     // La persona: sus rasgos salen de la foto o de como la describan.
     private final String cabello, cara, cejas, nariz, barba, vestido; private final int tez, cpelo; private final boolean bigote, aretes, pecas, suCara;
     /** El dibujo hecho a mano: {color, grosor, relleno} y sus puntos. */
@@ -37,7 +39,7 @@ final class Muneco {
         c2 = tortuga ? (marina ? 0xFF8FE0C0 : 0xFFBFD98A) : tinta(j.optString("c2"), 0xFF38E1D6);
         c3 = tortuga ? 0xFFF2CE6B : tinta(j.optString("c3"), 0xFFFFE45C);
         extras = j.optJSONArray("extras");
-        gomi = forma.equals("gomi"); persona = forma.equals("persona"); dibujo = forma.equals("dibujo"); comic = j.optString("estilo").equals("caricatura");
+        gomi = forma.equals("gomi"); persona = forma.equals("persona"); dibujo = forma.equals("dibujo"); retrato = forma.equals("retrato"); comic = j.optString("estilo").equals("caricatura");
         cabello = j.optString("cabello", "corto"); cara = j.optString("cara", "ovalada"); cejas = j.optString("cejas"); nariz = j.optString("nariz", "chica"); barba = j.optString("barba"); vestido = j.optString("ropa", "playera");
         tez = tinta(j.optString("piel"), 0xFFE3AE86); cpelo = tinta(j.optString("cpelo"), 0xFF2B1D17); bigote = j.optBoolean("bigote"); aretes = j.optBoolean("aretes"); pecas = j.optBoolean("pecas"); suCara = j.optBoolean("con_cara");
         JSONArray tz = dibujo ? j.optJSONArray("trazos") : null;
@@ -46,7 +48,7 @@ final class Muneco {
             for (int i = 0; i < n; i++) { JSONObject o = tz.optJSONObject(i); JSONArray q = o == null ? null : o.optJSONArray("p"); int m = q == null ? 0 : q.length() / 2 * 2; float[] v = new float[Math.max(4, m)]; for (int k = 0; k < m; k++) v[k] = (float) q.optDouble(k, 0); if (m == 2) { v[2] = v[0] + .1f; v[3] = v[1]; } trazos[i] = v; tzColor[i] = o == null ? 0 : tinta(o.optString("c"), 0xFF14101F); tzGrueso[i] = o == null ? 1 : (float) o.optDouble("g", 3); tzLleno[i] = o != null && o.optInt("r") == 1; }
         }
         entero = !forma.matches("robot|gato|perro|conejo|oso|ajolote|buho|persona|tortuga");
-        w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : forma.equals("clip") ? 26 : forma.equals("gel") ? 46 : entero ? 48 : 30;
+        w = gomi ? 50 : persona ? 27 : dibujo ? 46 : forma.equals("radio") || forma.equals("casete") ? 62 : forma.equals("cactus") || forma.equals("gota") || forma.equals("fantasma") ? 38 : forma.equals("clip") ? 26 : forma.equals("gel") ? 46 : forma.equals("retrato") ? 54 : entero ? 48 : 30;
         hombroY = gomi ? 24 : entero ? 12 : 14; caderaY = gomi ? 66 : entero ? 56 : 58;
         caraY = gomi ? 8 : entero ? -8 : -48; caraR = entero ? 40 : 46;
         quieto(p, 0);
@@ -139,7 +141,7 @@ final class Muneco {
         if (esc && baile.equals("traduce")) { g.color(0xFF7A4A26); g.linea(new float[]{-17, 74, -24, 96 - p[Y]}, 6); g.linea(new float[]{17, 74, 24, 96 - p[Y]}, 6); g.color(0xFFB9793F); g.caja(-36, 64, 36, 76, 6, 0); }
         if (!dibujo) piernas(); // un dibujo cobra vida tal cual, sin piernas ni brazos añadidos
         if (entero) { g.guarda(); cuerpoEntero(); g.regresa(); } else { torso(); g.guarda(); g.mueve(0, p[CY] - 6); g.gira(p[CG]); g.mueve(0, 6); testa(); cara(); sombrero(); extras("cabeza"); g.regresa(); }
-        if (entero && !dibujo) { g.guarda(); g.mueve(0, p[CY]); cara(); sombrero(); extras("cabeza"); g.regresa(); }
+        if (entero && !dibujo && !retrato) { g.guarda(); g.mueve(0, p[CY]); cara(); sombrero(); extras("cabeza"); g.regresa(); }
         extras("cuerpo");
         if (!dibujo) ropa();
         pescuezo();
@@ -651,6 +653,11 @@ final class Muneco {
             for (int i = 0; i < n; i++) { double a = i * 2 * Math.PI / n; float rr = 44 + 8 * sen(t * 2.2f + i * 1.3f) + 5 * sen(t * 3.3f + i * 0.7f); q[i * 2] = rr * cos(a); q[i * 2 + 1] = 10 + rr * 0.9f * sen(a); }
             g.tono(-14, -16, 92, claro(c1), c1); g.figura(q, true, 0);
             g.color(alfa(0xFFFFFFFF, .4f)); g.ovalo(-16, -10, 15, 10, 0);
+        }
+        else if (retrato) {
+            // Modo retrato: muestra la foto recortada en círculo. Si no hay foto, un círculo sobrio para reservar el lugar.
+            if (retratoImg != null) { g.imagen(retratoImg, 0, 6, 54); g.color(alfa(0xFFFFFFFF, .14f)); g.ovalo(0, 6, 54, 54, 2.5f); }
+            else { g.tono(-14, -14, 95, claro(c1), c1); g.ovalo(0, 6, 52, 52, 0); g.color(alfa(0xFFFFFFFF, .7f)); g.ovalo(0, -4, 12, 12, 0); g.arco(0, 30, 22, 22, 200, 140, 4); }
         }
         else { g.tono(-14, -14, 90, claro(c1), c1); g.ovalo(0, 6, 52, 52, 0); }
     }

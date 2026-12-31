@@ -100,6 +100,10 @@ public final class Disenar extends Piezas {
         if (dice != null) dice.setText(serio ? "Personajes serios y de oficina. Elige uno, o toca “Crea uno”." : "Personajes tipo caricatura. Elige uno, o toca “Crea uno”.");
         pintarMios();
     }
+    private void retrato() {
+        try { startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(android.content.Intent.CATEGORY_OPENABLE), 61); }
+        catch (RuntimeException e) { aviso("Tu teléfono no abrió las imágenes"); }
+    }
     private void crearPorVoz() {
         boolean serio = categoria.equals("serio");
         cambiar(serio ? Traje.BASE_SERIO : Traje.BASE, true);
@@ -128,6 +132,18 @@ public final class Disenar extends Piezas {
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { super.onRequestPermissionsResult(c, p, r); if (c == 52) { if (r.length > 0 && r[0] == 0) tomarFoto(); else aviso("Sin ese permiso no puedo tomar la foto. Puedes elegirla de la galería."); } }
     @Override protected void onActivityResult(int c, int r, android.content.Intent d) {
         super.onActivityResult(c, r, d);
+        if (r == RESULT_OK && c == 61) { // retrato: la imagen se usa tal cual, no se vectoriza
+            final android.net.Uri ur = d == null ? null : d.getData();
+            if (ur == null) return;
+            dice.setText("Guardando el retrato…");
+            new Thread(new Runnable() { @Override public void run() {
+                boolean ok = false;
+                try { byte[] j = leer(ur); java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getFilesDir(), "retrato.jpg")); try { o.write(j); } finally { o.close(); } ok = true; } catch (Throwable e) { /* se avisa */ }
+                final boolean k = ok;
+                h.post(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (!k) { dice.setText("No pude usar esa imagen. Prueba con otra."); return; } Muneco.retratoImg = null; cambiar(Traje.RETRATO, true); dice.setText("Listo, ese retrato. Si te gusta, toca Ponerlo."); } });
+            } }, "retrato").start();
+            return;
+        }
         if (r != RESULT_OK || c != 51 && c != 53) return;
         final android.net.Uri u = c == 53 ? Paquete.FOTO : d == null ? null : d.getData();
         if (u == null) return;
@@ -190,7 +206,10 @@ public final class Disenar extends Piezas {
     private void pintarMios() {
         filaMios.removeAllViews();
         boolean serio = categoria.equals("serio");
-        if (serio) filaMios.addView(chico("Círculo", new Runnable() { @Override public void run() { cambiar("", true); dice.setText("El círculo que respira. Si te gusta, toca Ponerlo."); } }));
+        if (serio) {
+            filaMios.addView(chico("Círculo", new Runnable() { @Override public void run() { cambiar("", true); dice.setText("El círculo que respira. Si te gusta, toca Ponerlo."); } }));
+            filaMios.addView(chico("📷 Retrato", new Runnable() { @Override public void run() { retrato(); } }));
+        }
         final List<String> l = mios();
         for (final String x : l) { Button b = chico("★ " + Traje.nombreDe(x), new Runnable() { @Override public void run() { cambiar(x, true); } });
             b.setOnLongClickListener(new View.OnLongClickListener() { @Override public boolean onLongClick(View v) { new android.app.AlertDialog.Builder(Disenar.this).setTitle("¿Borrar a " + Traje.nombreDe(x) + "?").setPositiveButton("Borrar", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface d, int w) { List<String> k = mios(); k.remove(x); guardar(k); pintarMios(); } }).setNegativeButton("No", null).show(); return true; } }); filaMios.addView(b); }

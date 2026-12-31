@@ -1,10 +1,15 @@
 {
- "codigo": 102,
- "nombre": "2.91",
- "archivo": "Alexia-2.91.apk",
- "sha256": "8d8920aa66fa31d350bdc8e19193426e3df88496a6963be3612152162d7729b2",
- "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar",
+ "codigo": 103,
+ "nombre": "2.92",
+ "archivo": "Alexia-2.92.apk",
+ "sha256": "f6d0ffc41b8fa33c4bcd045bfcb2661d3c412f65bf2ce9e653478c9a852bab33",
+ "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo",
  "historia": [
+  {
+   "codigo": 103,
+   "nombre": "2.92",
+   "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo"
+  },
   {
    "codigo": 102,
    "nombre": "2.91",
@@ -59,11 +64,6 @@
    "codigo": 92,
    "nombre": "2.81",
    "cambios": "Pon cancion por un pedazo de la letra; responde si/otro al mas cercano; estereo ya no reabre Spotify (no se traba)"
-  },
-  {
-   "codigo": 91,
-   "nombre": "2.80",
-   "cambios": "Musica variada: exitos/decadas van a lista variada; entiende mejor sin verbo"
   }
  ]
 }

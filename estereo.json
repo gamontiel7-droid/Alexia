@@ -1,10 +1,15 @@
 {
- "codigo": 55,
- "nombre": "3.42",
- "archivo": "Estereo-3.42.apk",
- "sha256": "96c7d6bb9f557178a2b9fc9e9b07ba115d2edcd0532145f49f474cf4d8e2c872",
- "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar",
+ "codigo": 56,
+ "nombre": "3.43",
+ "archivo": "Estereo-3.43.apk",
+ "sha256": "4139a3539b932b6a1e7e33ae86eeacb814c8ffa89422aad7c207ed7743ad89bb",
+ "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo",
  "historia": [
+  {
+   "codigo": 56,
+   "nombre": "3.43",
+   "cambios": "Estereo WiFi: se guia por si suena de verdad; si el control no arranca el sonido, abre Spotify una vez para forzarlo"
+  },
   {
    "codigo": 55,
    "nombre": "3.42",
@@ -59,11 +64,6 @@
    "codigo": 45,
    "nombre": "3.32",
    "cambios": "Modo audiolibro: interruptor para que los controles ◀⏸▶ manejen el libro (pantalla, dividida y estéreo), botones de pausa y velocidad, y Probar en cada voz."
-  },
-  {
-   "codigo": 44,
-   "nombre": "3.31",
-   "cambios": "Audiolibro con su propia voz: escoge la más natural del teléfono y botón para elegir/probar voz."
   }
  ]
 }

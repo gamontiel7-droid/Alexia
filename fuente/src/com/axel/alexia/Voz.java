@@ -241,7 +241,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (estereoSono) { allaDesde = 0; return; }
         if (estado != ESPERA) return;
         if (allaPaso == 1 && t - allaDesde > 9000) { if (allaQue.isEmpty()) { esperoAlla("", 2); hazEnEstereo("m:seguir"); } else ponerAlla(allaQue); return; }
-        if (allaPaso != 2 || !(estereoFallo && t - allaDesde > 6000) && t - allaDesde < 20000) return;
+        if (allaPaso != 2 || !(estereoFallo && t - allaDesde > 6000) && t - allaDesde < 30000) return;
         allaDesde = 0;
         aquiHasta = t + 10 * 60000L;
         final String q = allaQue;

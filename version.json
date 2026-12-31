@@ -1,10 +1,15 @@
 {
- "codigo": 109,
- "nombre": "2.98",
- "archivo": "Alexia-2.98.apk",
- "sha256": "c7986ed8d900f26e58bcaa28907820407010836a11ef45a0caf52c77b8ee7177",
- "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones",
+ "codigo": 110,
+ "nombre": "2.99",
+ "archivo": "Alexia-2.99.apk",
+ "sha256": "c2ca462b3d710cbd50059e52761f5df01d3d9de0019ef4b3924d26cf09f25b2e",
+ "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono",
  "historia": [
+  {
+   "codigo": 110,
+   "nombre": "2.99",
+   "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono"
+  },
   {
    "codigo": 109,
    "nombre": "2.98",
@@ -59,11 +64,6 @@
    "codigo": 99,
    "nombre": "2.88",
    "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela"
-  },
-  {
-   "codigo": 98,
-   "nombre": "2.87",
-   "cambios": "Boton reproducir aqui / en el estereo (aparece solo con estereo prendido)"
   }
  ]
 }

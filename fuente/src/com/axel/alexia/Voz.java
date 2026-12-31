@@ -242,10 +242,10 @@ public final class Voz extends Service implements Control.Dueno {
         if (estado != ESPERA) return;
         if (allaPaso == 1 && t - allaDesde > 9000) { if (allaQue.isEmpty()) { esperoAlla("", 2); hazEnEstereo("m:seguir"); } else ponerAlla(allaQue); return; }
         if (allaPaso != 2 || !(estereoFallo && t - allaDesde > 6000) && t - allaDesde < 30000) return;
-        allaDesde = 0;
-        aquiHasta = t + 10 * 60000L;
         final String q = allaQue;
-        decir("El Spotify del estéreo no arrancó. La pongo en el teléfono.", !internet() ? musicaSinRed() : q.isEmpty() ? tecla(KeyEvent.KEYCODE_MEDIA_PLAY) : poner(q), false);
+        if (!internet()) { allaDesde = 0; aquiHasta = t + 10 * 60000L; decir("No hay internet. Pongo tu música descargada.", musicaSinRed(), false); return; }
+        // El estéreo está conectado: NUNCA pasar la música al teléfono aunque Spotify tarde. Se le vuelve a insistir al estéreo.
+        if (q.isEmpty()) { esperoAlla("", 2); hazEnEstereo("m:seguir"); } else ponerAlla(q);
     }
     /** Sin internet: lo descargado, en el estereo o en este telefono. */
     private Runnable musicaSinRed() {
@@ -287,8 +287,7 @@ public final class Voz extends Service implements Control.Dueno {
         boolean app = hayApp() && t - estereoSuena < 15000 && estereoSuena > 0 && !pausada(), propia = salidaPropia();
         if (propia && audio.isMusicActive() && estado == ESPERA) sonabaAqui = t;
         boolean seCayo = salida.huboPropia;
-        // Lo de "no se oye" vale por este viaje: despues el telefono vuelve a ir primero.
-        if (!app && t - estereoSuena > 600000 && Datos.p(Voz.this).getBoolean("sonido_rato", false)) Datos.p(Voz.this).edit().remove("sonido_rato").putInt("sonido", 0).apply();
+        // "Sonido: siempre en el estéreo" se queda fijo y NO se borra solo (antes se reseteaba al teléfono tras un rato).
         boolean cambio = salida.vuelta(Datos.p(Voz.this).getInt("sonido", 0), app, propia, t);
         porWifi = salida.porWifi;
         hayInternet = internet();
@@ -3634,7 +3633,7 @@ public final class Voz extends Service implements Control.Dueno {
         for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(n)) { tts.setVoice(v); vozPuesta = n; return; }
     }
 
-    private void delTelefono(String t, int f) { if (!vozAlla(t, f)) vozAqui(t, f); }
+    private void delTelefono(String t, int f) { vozAqui(t, f); } // la voz sale por el teléfono, no se manda al estéreo
     private void vozAqui(String t, int f) {
         if (ttsListo) {
             vozPropia();

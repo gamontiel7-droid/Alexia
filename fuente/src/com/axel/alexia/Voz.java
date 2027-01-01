@@ -1417,7 +1417,7 @@ public final class Voz extends Service implements Control.Dueno {
             if (dj && busca.length() > 0) djTema = busca;
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             boolean varias = texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*");
-            String di = !larga ? Trato.pongo(v) : nuc.isEmpty() ? Trato.una("Va, ya va.", "Va, enseguida.", "Listo, ya la pongo.") : "Va, pongo música " + nuc + ".";
+            String di = Trato.una("Entendido.", "Va.", "Listo."); // breve, sin repetir lo que pidió
             decir(di, poner(busca, varias), false);
         }
         else if (t.equals(Comandos.GUSTA) || t.equals(Comandos.NO_GUSTA)) {
@@ -3938,7 +3938,7 @@ public final class Voz extends Service implements Control.Dueno {
     void hazEnEstereo(String z) { hazHora = SystemClock.elapsedRealtime(); hazn = System.currentTimeMillis(); haz = z; }
     void actualizarEstereo() { hazEnEstereo("actualiza"); }
     // Suena en el estéreo si: es modo WiFi, O el usuario eligió un aparato del estéreo en Connect ("La música suena en…"), aunque el enlace WiFi de Alexia no esté. Antes exigía el enlace (hayApp) y por eso jalaba la música al teléfono.
-    boolean musicaEstereo() { return SystemClock.elapsedRealtime() > aquiHasta && (porWifi() || (Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty())); }
+    boolean musicaEstereo() { return SystemClock.elapsedRealtime() > aquiHasta && (porWifi() || (hayEstereo() && Datos.p(this).getInt("sonido", 0) != Salida.TELEFONO && !Datos.p(this).getString("musica_en", "").isEmpty())); }
     /** Botón "reproducir aquí": la música suena en el teléfono por un buen rato. */
     void sonarAqui() { aquiHasta = SystemClock.elapsedRealtime() + 8L * 3600000L; }
     /** Botón "reproducir en el estéreo": la música vuelve a mandarse al estéreo. */

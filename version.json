@@ -1,10 +1,15 @@
 {
- "codigo": 112,
- "nombre": "2.101",
- "archivo": "Alexia-2.101.apk",
- "sha256": "cb9b0e7bff207b76cf90ede52512df7fada01e9d3a720a3f3fcf1ae241710111",
- "cambios": "Identificar cancion tambien con cual es esta cancion / busca esta cancion (si no suena nada); luego la manda al estereo o al telefono",
+ "codigo": 113,
+ "nombre": "2.102",
+ "archivo": "Alexia-2.102.apk",
+ "sha256": "7310ee8ecef07fdb827c2f81d1d3ea58ccc6ef0c604a8efba020057311fce8a9",
+ "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono",
  "historia": [
+  {
+   "codigo": 113,
+   "nombre": "2.102",
+   "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono"
+  },
   {
    "codigo": 112,
    "nombre": "2.101",
@@ -59,11 +64,6 @@
    "codigo": 102,
    "nombre": "2.91",
    "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar"
-  },
-  {
-   "codigo": 101,
-   "nombre": "2.90",
-   "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma"
   }
  ]
 }

@@ -2608,6 +2608,11 @@ public final class Voz extends Service implements Control.Dueno {
     private void tocar(final List<String> cs, final String que, final boolean varias) { tocar(cs, que, varias, null, null); }
     /** hecha: ya se sabe que canciones son. guardar: lista donde se van juntando. */
     private void tocar(final List<String> cs, final String que, final boolean varias, final SpotifyWeb.Eleccion hecha, final String guardar) {
+        if (musicaWifi()) { // estéreo conectado por WiFi (Auto Estéreo): SOLO se manda la orden, nunca se despierta/abre/cierra Spotify ni su pantalla
+            final String b = que != null && !que.isEmpty() ? que : cs != null && !cs.isEmpty() ? cs.get(0) : "";
+            h.post(new Runnable() { @Override public void run() { if (b.isEmpty()) { esperoAlla("", 2); hazEnEstereo("m:seguir"); } else ponerAlla(b); } });
+            return;
+        }
         musica.execute(new Runnable() { @Override public void run() {
             String mal = null;
             boolean suya = false;

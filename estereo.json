@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono",
+ "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono"
+   "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)"
   },
   {
    "codigo": 58,

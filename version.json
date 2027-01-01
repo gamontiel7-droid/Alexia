@@ -1,10 +1,15 @@
 {
- "codigo": 116,
- "nombre": "2.105",
- "archivo": "Alexia-2.105.apk",
- "sha256": "47f8760a6d897622fe0dd0b929cdceba2672994779ff8f9ad882dd6a1f54c39d",
- "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono",
+ "codigo": 117,
+ "nombre": "2.106",
+ "archivo": "Alexia-2.106.apk",
+ "sha256": "1b259fa4f3e2a3edc21a7603cf177d381b74b82ecf9202d3c83a47276f553060",
+ "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)",
  "historia": [
+  {
+   "codigo": 117,
+   "nombre": "2.106",
+   "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)"
+  },
   {
    "codigo": 116,
    "nombre": "2.105",
@@ -59,11 +64,6 @@
    "codigo": 106,
    "nombre": "2.95",
    "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura"
-  },
-  {
-   "codigo": 105,
-   "nombre": "2.94",
-   "cambios": "Diseno: 3 avatares empresariales (Nucleo orbe, Vera y Dante persona de traje, Axis robot) en colores sobrios"
   }
  ]
 }

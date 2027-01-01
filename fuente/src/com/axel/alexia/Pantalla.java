@@ -429,6 +429,36 @@ public final class Pantalla extends Piezas {
         cm.addView(boton("Revisar la copia en Google Fotos", new Runnable() { @Override public void run() { abrirApp("com.google.android.apps.photos", "Google Fotos"); } }), alto());
         cm.addView(texto("En Google Fotos toca tu foto, y ahí “Copia de seguridad”.", 16, SUAVE));
 
+        LinearLayout co = tarjeta(l, "Conecta otro dispositivo");
+        co.addView(texto("Enlaza otro aparato (otro teléfono o una tablet) para controlarlo desde aquí por voz y volumen. Instala Alexia ahí (entra como invitado, sin tu cuenta) y, en la misma red WiFi, se conecta solo. Toca el QR para verlo.", 16, SUAVE));
+        co.addView(boton("WiFi aquí (misma red)", new Runnable() { @Override public void run() {
+            aviso("Toca tu red y “Compartir” para pasarle tu WiFi al otro aparato, así quedan los dos en la misma red.");
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 29) ir(new Intent(android.provider.Settings.Panel.ACTION_WIFI));
+                else ir(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+            } catch (Exception e) { try { ir(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); } catch (Exception e2) { } }
+        } }), alto());
+        final android.widget.ImageView qr = new android.widget.ImageView(this);
+        qr.setVisibility(View.GONE); qr.setAdjustViewBounds(true);
+        LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(dp(220), dp(220)); qp.topMargin = dp(8); qp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        co.addView(qr, qp);
+        co.addView(boton("Mostrar código QR", new Runnable() { @Override public void run() {
+            qr.setVisibility(View.VISIBLE);
+            final String enlace = "https://github.com/gamontiel7-droid/Alexia/raw/main/Alexia.apk";
+            new Thread(new Runnable() { @Override public void run() {
+                android.graphics.Bitmap b = null;
+                try {
+                    String u = "https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&data=" + java.net.URLEncoder.encode(enlace, "UTF-8");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                    java.io.InputStream in = c.getInputStream(); try { b = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); }
+                } catch (Exception e) { /* sin internet o falló el servicio */ }
+                final android.graphics.Bitmap bb = b;
+                runOnUiThread(new Runnable() { @Override public void run() { if (bb != null) qr.setImageBitmap(bb); else aviso("No pude generar el QR ahorita. Revisa tu internet o usa Compartir liga."); } });
+            } }, "qr").start();
+        } }), alto());
+        co.addView(boton("Compartir liga de instalación", new Runnable() { @Override public void run() { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Instala Alexia para controlarla desde mi teléfono: https://github.com/gamontiel7-droid/Alexia/raw/main/Alexia.apk"), "Compartir Alexia")); } }), alto());
+
         LinearLayout aj = tarjeta(l, "Otros ajustes");
         aj.addView(boton("Regresar los botones a su lugar", new Runnable() { @Override public void run() {
             android.content.SharedPreferences.Editor e = Datos.p(Pantalla.this).edit();

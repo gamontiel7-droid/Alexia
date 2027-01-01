@@ -1,10 +1,15 @@
 {
- "codigo": 119,
- "nombre": "2.108",
- "archivo": "Alexia-2.108.apk",
- "sha256": "0f473dc13c8a7d8a0b27bbad8aa04c149350d07f8cc4b9c40540ad2718a6319b",
- "cambios": "Identificar: graba ventana completa (capta la cancion que suena). Estrellitas al tocar el circulo",
+ "codigo": 120,
+ "nombre": "2.109",
+ "archivo": "Alexia-2.109.apk",
+ "sha256": "a89eae86e76a35c157fd4978c3f4b08fdb4a3a92428fbe8854e9b220e944c3d1",
+ "cambios": "Pestaña Conecta otro dispositivo: QR de instalacion + WiFi misma red + compartir liga",
  "historia": [
+  {
+   "codigo": 120,
+   "nombre": "2.109",
+   "cambios": "Pestaña Conecta otro dispositivo: QR de instalacion + WiFi misma red + compartir liga"
+  },
   {
    "codigo": 119,
    "nombre": "2.108",
@@ -59,11 +64,6 @@
    "codigo": 109,
    "nombre": "2.98",
    "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones"
-  },
-  {
-   "codigo": 108,
-   "nombre": "2.97",
-   "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)"
   }
  ]
 }

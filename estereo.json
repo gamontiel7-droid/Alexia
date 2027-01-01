@@ -3,12 +3,12 @@
  "nombre": "3.47",
  "archivo": "Estereo-3.47.apk",
  "sha256": "2800a53ca3ab4018dc3aa5e73649598479a74b992e00b6057cdbf71c3f603d6e",
- "cambios": "Identificar: graba ventana completa (capta la cancion que suena). Estrellitas al tocar el circulo",
+ "cambios": "Pestaña Conecta otro dispositivo: QR de instalacion + WiFi misma red + compartir liga",
  "historia": [
   {
    "codigo": 60,
    "nombre": "3.47",
-   "cambios": "Identificar: graba ventana completa (capta la cancion que suena). Estrellitas al tocar el circulo"
+   "cambios": "Pestaña Conecta otro dispositivo: QR de instalacion + WiFi misma red + compartir liga"
   },
   {
    "codigo": 59,

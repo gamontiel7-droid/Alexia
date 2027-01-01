@@ -1912,19 +1912,22 @@ public final class Voz extends Service implements Control.Dueno {
                 r.startRecording();
                 Tramos tr = new Tramos();
                 short[] b = new short[Tramos.PASO];
+                short[] todo = new short[Tramos.HZ * 10]; int n = 0; // acumula hasta ~10s de audio crudo
                 long inicio = SystemClock.elapsedRealtime();
-                while (mio == turno && tarareando && SystemClock.elapsedRealtime() - inicio < 10000) {
+                while (mio == turno && tarareando && SystemClock.elapsedRealtime() - inicio < 9000) {
                     int k = 0; while (k < b.length) { int q = r.read(b, k, b.length - k); if (q <= 0) throw new java.io.IOException(); k += q; }
+                    if (n + b.length <= todo.length) { System.arraycopy(b, 0, todo, n, b.length); n += b.length; }
                     short[] f = tr.oir(b);
-                    if (f != null) { frase = f; break; }
+                    if (f != null && f.length >= Tramos.HZ) { frase = f; break; } // tarareo/silbido con pausa clara
                 }
+                if (frase == null && n >= Tramos.HZ * 2) { frase = new short[n]; System.arraycopy(todo, 0, frase, 0, n); } // canción sonando (sin pausas): manda toda la ventana grabada
             } catch (Exception e) { /* micrófono ocupado */ }
             finally { if (r != null) { try { r.stop(); } catch (RuntimeException e) { /* no empezó */ } r.release(); } }
             final short[] ff = frase;
             h.post(new Runnable() { @Override public void run() {
                 tarareando = false;
                 if (mio != turno || cerrado) return;
-                if (ff == null || ff.length < 12000) { decir("No alcancé a oír bien el tarareo. Vuelve a decir: adivina esta canción, y tararéala un poquito más.", null, false); return; }
+                if (ff == null || ff.length < 12000) { decir("No alcancé a oír bien. Acerca la canción que suena, o tararéala un poquito más.", null, false); return; }
                 estado = PENSANDO; aviso = "Buscando la canción…";
                 buscador.execute(new Runnable() { @Override public void run() {
                     String res = "";

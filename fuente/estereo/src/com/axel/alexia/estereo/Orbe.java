@@ -16,8 +16,9 @@ public final class Orbe extends View {
     static final int ESPERA = 0, OYENDO = 1, PENSANDO = 2, HABLANDO = 3, SIN_SENAL = 4;
     private static final float[] A = {.05f, .13f, .07f, .105f, .02f}, V = {1f, 2.2f, 3.6f, 2.6f, .35f}, L = {.88f, 1f, .92f, 1f, .35f};
     private static final int[] ORILLA = {0xF2A5F0FF, 0xBF6EC8FF, 0x99A0A0FF};
-    private final Paint relleno = new Paint(Paint.ANTI_ALIAS_FLAG), linea = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path camino = new Path();
+    private final Paint relleno = new Paint(Paint.ANTI_ALIAS_FLAG), linea = new Paint(Paint.ANTI_ALIAS_FLAG), chispa = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path camino = new Path(), estrella = new Path();
+    private long golpeMs = 0; // cuándo tocaron el círculo (para las estrellitas)
     private final RectF caja = new RectF();
     private Shader halo, esfera, pecho;
     private float base = 0, fase = 0, amp = .05f, vel = 1, bri = .88f;
@@ -54,8 +55,18 @@ public final class Orbe extends View {
         }
         return muneco;
     }
-    /** Lo tocaron: el personaje recibe el golpecito. El circulo no hace nada extra. */
-    void golpe() { Muneco m = muneco(); if (m != null && (animar || siempre)) { m.golpe((SystemClock.uptimeMillis() % 86400000L) / 1000f); invalidate(); } }
+    /** Lo tocaron: el personaje recibe el golpecito; el círculo suelta estrellitas. */
+    void golpe() { Muneco m = muneco(); if (m != null && (animar || siempre)) { m.golpe((SystemClock.uptimeMillis() % 86400000L) / 1000f); invalidate(); } else { golpeMs = SystemClock.uptimeMillis(); invalidate(); } }
+    private void estrellasCirculo(Canvas g, float x, float y, float r, float a) {
+        float k = 1 - a / .8f; if (k <= 0) return; // de 1 a 0 en 0.8s
+        float d = r * (.55f + 1.15f * a);
+        for (int i = 0; i < 6; i++) { double z = i * Math.PI / 3 + a * 2.2; chispaEn(g, x + d * (float) Math.cos(z), y + d * (float) Math.sin(z), r * (.12f + .03f * (float) Math.sin(a * 12 + i)), i % 2 == 0 ? 0xFFFFE45C : 0xFFFFFFFF, k); }
+    }
+    private void chispaEn(Canvas g, float x, float y, float s, int color, float al) {
+        estrella.rewind();
+        estrella.moveTo(x, y - s); estrella.quadTo(x + s * .26f, y - s * .26f, x + s, y); estrella.quadTo(x + s * .26f, y + s * .26f, x, y + s); estrella.quadTo(x - s * .26f, y + s * .26f, x - s, y); estrella.quadTo(x - s * .26f, y - s * .26f, x, y - s); estrella.close();
+        chispa.setShader(null); chispa.setStyle(Paint.Style.FILL); chispa.setColor((Math.round(Math.max(0, Math.min(1, al)) * 255) << 24) | (color & 0xFFFFFF)); g.drawPath(estrella, chispa);
+    }
     private void personaje(Canvas g, Muneco m, float x, float y, float r) {
         float t = vivo ? (SystemClock.uptimeMillis() % 86400000L) / 1000f : 5;
         if (base != r || halo == null) { base = 0; halo = new RadialGradient(0, 0, r * 1.25f, new int[]{0x553CAAFF, 0x22288CFF, 0x001450DC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP); base = r; esfera = null; }
@@ -137,8 +148,9 @@ public final class Orbe extends View {
         // El personaje es solo la fachada: si fallara al dibujarse, regresa el circulo y todo sigue funcionando.
         if (mu != null) try { if (cr > 0) personaje(g, mu, cx, cy, cr * 1.12f); else personaje(g, mu, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .43f); return; } catch (RuntimeException e) { roto = true; g.restoreToCount(capas); }
         if (esfera == null) base = 0;
-        if (cr > 0) dibujar(g, cx, cy, cr, fase, amp, bri);
-        else dibujar(g, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * .4f, fase, amp, bri);
+        float ccx = cr > 0 ? cx : getWidth() / 2f, ccy = cr > 0 ? cy : getHeight() / 2f, ccr = cr > 0 ? cr : Math.min(getWidth(), getHeight()) * .4f;
+        dibujar(g, ccx, ccy, ccr, fase, amp, bri);
+        if (golpeMs > 0) { float dg = (SystemClock.uptimeMillis() - golpeMs) / 1000f; if (dg < .8f) { estrellasCirculo(g, ccx, ccy, ccr, dg); postInvalidateDelayed(40); } else golpeMs = 0; }
     }
 
     void dibujar(Canvas g, float x, float y, float r0, float f, float a, float b) {

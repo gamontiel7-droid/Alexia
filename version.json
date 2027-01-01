@@ -1,10 +1,15 @@
 {
- "codigo": 118,
- "nombre": "2.107",
- "archivo": "Alexia-2.107.apk",
- "sha256": "36c9bfab24e9a2d7b509981d2ba1157b6af56321ca09b09d28b96352d4fa9774",
- "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene",
+ "codigo": 119,
+ "nombre": "2.108",
+ "archivo": "Alexia-2.108.apk",
+ "sha256": "0f473dc13c8a7d8a0b27bbad8aa04c149350d07f8cc4b9c40540ad2718a6319b",
+ "cambios": "Identificar: graba ventana completa (capta la cancion que suena). Estrellitas al tocar el circulo",
  "historia": [
+  {
+   "codigo": 119,
+   "nombre": "2.108",
+   "cambios": "Identificar: graba ventana completa (capta la cancion que suena). Estrellitas al tocar el circulo"
+  },
   {
    "codigo": 118,
    "nombre": "2.107",
@@ -59,11 +64,6 @@
    "codigo": 108,
    "nombre": "2.97",
    "cambios": "Modo retrato: usa una foto o arte como cara del asistente en Serio (el lienzo ya dibuja imagenes)"
-  },
-  {
-   "codigo": 107,
-   "nombre": "2.96",
-   "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales"
   }
  ]
 }

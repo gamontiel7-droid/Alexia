@@ -226,7 +226,8 @@ class SpotifyWeb {
         }
         if (mejor == null) for (int i = 0; i < pistas.length() && mejor == null; i++) mejor = pistas.optJSONObject(i);
         if (mejor == null) return null;
-        e.duda = puntos == 0 && parecido < .55;
+        // Duda (y reconfirma con Gemini) si no hubo coincidencia exacta de título, o si fue una adivinada floja. Las exactas (5/6) y el título exacto (3) no dudan, para no tardar.
+        e.duda = !genero && !puroEstilo && (puntos == 0 || (puntos == 4 && parecido < .9));
         // La cancion pedida primero y despues mas del mismo artista, para que no se quede en silencio.
         JSONArray us = new JSONArray();
         Set<String> ya = new HashSet<String>();

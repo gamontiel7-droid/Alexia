@@ -1423,7 +1423,7 @@ public final class Voz extends Service implements Control.Dueno {
             pedidoMusica = busca; ritmoDe = "";
             if (dj && busca.length() > 0) djTema = busca;
             boolean varias = texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*");
-            if ((enfilaModo() || reunion()) && !varias && web.conectado() && (sonando() || suenaAlla)) { ponerEnFila(busca); return; } // modo en fila y modo reunión (también en DJ): si ya suena algo, la encola en vez de cortar la canción
+            if (enfilaModo() && !varias && web.conectado() && (sonando() || suenaAlla)) { ponerEnFila(busca); return; } // SOLO modo en fila encola. Reunión no encola (solo no corta al hablar): así al pedir otra canción sí cambia
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             String di = Trato.una("Entendido.", "Va.", "Listo."); // breve, sin repetir lo que pidió
             // Con el estéreo conectado por WiFi: manda la orden YA (por voz o por teclado), sin esperar a terminar de hablar, porque al hablar se cae el modo estéreo.
@@ -2685,7 +2685,7 @@ public final class Voz extends Service implements Control.Dueno {
                 else {
                     boolean duda = e.duda;
                     if (duda && conGemini()) { // no hay una que se parezca: quiza la oyo mal
-                        String r = Gemini.suelto(Datos.p(Voz.this).getString("gemini", ""), "Alguien pidió por voz esta canción y pudo escucharse mal: \"" + busca.replace('"', '\'') + "\". Contesta SOLO: Título - Artista. Si no sabes cuál es, contesta: no.", "", null, false, 7000)[0].trim();
+                        String r = Gemini.suelto(Datos.p(Voz.this).getString("gemini", ""), "Alguien en México pidió por voz esta canción y pudo escucharse o dictarse mal: \"" + busca.replace('"', '\'') + "\". Considera con fuerza música en español y latina. Di la versión ORIGINAL más conocida (el artista que la hizo famosa), no covers. Contesta SOLO: Título - Artista. Si no sabes cuál es, contesta: no.", "", null, false, 7000)[0].trim();
                         if (r.contains(" - ") && r.length() < 90) { SpotifyWeb.Eleccion x = web.elegir(r.replaceAll("[\"*\\n]", "").replaceFirst(" - ", " de "), false); if (x != null && !x.duda) { e = x; duda = false; } }
                     }
                     String ap = aparatoEstereo();

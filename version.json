@@ -1,10 +1,15 @@
 {
- "codigo": 125,
- "nombre": "2.114",
- "archivo": "Alexia-2.114.apk",
- "sha256": "d9188a2a6cbc6ed7a82baee22fc2e52aeebe4614cc527c9c9a7f0bf85ae06a76",
- "cambios": "En fila confirma con Ok",
+ "codigo": 126,
+ "nombre": "2.115",
+ "archivo": "Alexia-2.115.apk",
+ "sha256": "5a8fcf1d420059c6962827b80b4a96ba115033d4fe78e9f8ecb693255e56d11e",
+ "cambios": "Arregla cancion equivocada (verifica dudosas con Gemini) y que al pedir otra si cambie: reunion ya no encola, solo no corta al hablar",
  "historia": [
+  {
+   "codigo": 126,
+   "nombre": "2.115",
+   "cambios": "Arregla cancion equivocada (verifica dudosas con Gemini) y que al pedir otra si cambie: reunion ya no encola, solo no corta al hablar"
+  },
   {
    "codigo": 125,
    "nombre": "2.114",
@@ -59,11 +64,6 @@
    "codigo": 115,
    "nombre": "2.104",
    "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)"
-  },
-  {
-   "codigo": 114,
-   "nombre": "2.103",
-   "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede"
   }
  ]
 }

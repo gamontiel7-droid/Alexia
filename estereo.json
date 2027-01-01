@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)",
+ "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)"
+   "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono"
   },
   {
    "codigo": 58,

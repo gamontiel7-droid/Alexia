@@ -3666,7 +3666,7 @@ public final class Voz extends Service implements Control.Dueno {
         for (android.speech.tts.Voice v : vocesPropias()) if (v.getName().equals(n)) { tts.setVoice(v); vozPuesta = n; return; }
     }
 
-    private void delTelefono(String t, int f) { vozAqui(t, f); } // la voz sale por el teléfono, no se manda al estéreo
+    private void delTelefono(String t, int f) { if (!vozAlla(t, f)) vozAqui(t, f); } // conectado al estéreo: la voz (DJ, bienvenida, rolas) sale por el estéreo; si no, por el teléfono
     private void vozAqui(String t, int f) {
         if (ttsListo) {
             vozPropia();

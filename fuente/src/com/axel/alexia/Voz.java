@@ -1604,14 +1604,14 @@ public final class Voz extends Service implements Control.Dueno {
         final String q = Anotar.original(p[0], texto);
         gustos.anotar(p[0], 1);
         pedidoMusica = p[0]; ritmoDe = ""; momento = "";
-        if (p[1].equals("ya") || !web.conectado() || !sonando()) { decir(Locutor.va(), poner(q, false), false); return true; }
+        if (p[1].equals("ya") || !web.conectado() || !sonando() || !enfilaModo()) { decir(Locutor.va(), poner(q, false), false); return true; } // sin modo en fila, la pone de una vez (igual que sin DJ); solo encola si el modo en fila está activo
         final int mio = turno;
         musica.execute(new Runnable() { @Override public void run() {
             String di;
             try {
                 SpotifyWeb.Eleccion e = web.elegir(q, false);
                 org.json.JSONArray us = e == null ? null : e.cuerpo.optJSONArray("uris");
-                String ap = us == null ? null : musicaEstereo() ? aparatoEstereo() : miAparato(false);
+                String ap = us == null ? null : musicaEstereo() ? aparatoEstereo() : miAparato(true);
                 if (us == null) di = e == null ? "Esa no la encontré." : "De " + e.nombre + ", ¿cuál canción te formo?";
                 else if (ap == null) di = "No pude formarla. Dime: pon " + q + ", y la pongo de una vez.";
                 else { e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0))); web.formar(e, ap); di = "¡Anotada! Después de esta va " + e.nombre + "."; }

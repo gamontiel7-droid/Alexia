@@ -1,10 +1,15 @@
 {
- "codigo": 126,
- "nombre": "2.115",
- "archivo": "Alexia-2.115.apk",
- "sha256": "5a8fcf1d420059c6962827b80b4a96ba115033d4fe78e9f8ecb693255e56d11e",
- "cambios": "Arregla cancion equivocada (verifica dudosas con Gemini) y que al pedir otra si cambie: reunion ya no encola, solo no corta al hablar",
+ "codigo": 127,
+ "nombre": "2.116",
+ "archivo": "Alexia-2.116.apk",
+ "sha256": "869fa852da988dda04dbca3398dec900202a6a6413a5a298ae337f0ad6b84e2b",
+ "cambios": "Pedir cancion funciona igual con DJ y sin DJ: cambia de una vez; solo encola si el modo en fila esta activo",
  "historia": [
+  {
+   "codigo": 127,
+   "nombre": "2.116",
+   "cambios": "Pedir cancion funciona igual con DJ y sin DJ: cambia de una vez; solo encola si el modo en fila esta activo"
+  },
   {
    "codigo": 126,
    "nombre": "2.115",
@@ -59,11 +64,6 @@
    "codigo": 116,
    "nombre": "2.105",
    "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono"
-  },
-  {
-   "codigo": 115,
-   "nombre": "2.104",
-   "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)"
   }
  ]
 }

@@ -1,10 +1,15 @@
 {
- "codigo": 113,
- "nombre": "2.102",
- "archivo": "Alexia-2.102.apk",
- "sha256": "7310ee8ecef07fdb827c2f81d1d3ea58ccc6ef0c604a8efba020057311fce8a9",
- "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono",
+ "codigo": 114,
+ "nombre": "2.103",
+ "archivo": "Alexia-2.103.apk",
+ "sha256": "279aabfdd2b82ddeeddaa10aeaa212c8144cbdc1b64e92b39930957f6d45c158",
+ "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede",
  "historia": [
+  {
+   "codigo": 114,
+   "nombre": "2.103",
+   "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede"
+  },
   {
    "codigo": 113,
    "nombre": "2.102",
@@ -59,11 +64,6 @@
    "codigo": 103,
    "nombre": "2.92",
    "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento"
-  },
-  {
-   "codigo": 102,
-   "nombre": "2.91",
-   "cambios": "Adivina la cancion por tarareo: manda el audio a Gemini a identificar"
   }
  ]
 }

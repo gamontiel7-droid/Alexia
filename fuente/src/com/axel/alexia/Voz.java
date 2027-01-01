@@ -1334,6 +1334,7 @@ public final class Voz extends Service implements Control.Dueno {
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
         if (!ajena && contestaAgua(texto)) return;
+        if (!ajena && contigoNoSePuede(texto)) return;
         if (!ajena && contestaPerreo(texto)) return;
         if (!ajena && contestaLugar(texto)) return;
         if (!ajena && familiarBloqueado(texto, o)) return;
@@ -1992,6 +1993,13 @@ public final class Voz extends Service implements Control.Dueno {
         decir("Va, " + l.nombre + ". Abro la ruta.", new Runnable() { @Override public void run() { irA(u); } }, false);
         return true;
     }
+    /** Broma: "contigo no se puede". */
+    private boolean contigoNoSePuede(String texto) {
+        String s = Comandos.limpiar(texto);
+        if (!s.matches(".*(contigo no se puede|no se puede contigo|no puedo contigo|eres imposible|no sirves)\\b.*")) return false;
+        decir("¿Qué quieres, Axel? Soy mujer, tenme paciencia. Pero cálmate, relájate, que ahorita se resuelve.", null, false);
+        return true;
+    }
     // ---------- Broma: "pon perreo intenso" ----------
     private boolean perreoEspera; private long perreoHora;
     private boolean perreoIntenso(String v) { return Comandos.limpiar(v).matches(".*perreo intenso.*"); }
@@ -2579,7 +2587,7 @@ public final class Voz extends Service implements Control.Dueno {
         return new Runnable() { @Override public void run() {
             ultimaDelBloque = "";
             if (!esSpotify()) { abrirMusicaBuscando(que); return; } // app de música que no es Spotify: abrir y buscar ahí (Spotify queda intacto)
-            if (!web.conectado() && musicaWifi()) { ponerAlla(que); return; }
+            if (musicaWifi()) { ponerAlla(que); return; } // estéreo por WiFi conectado: SOLO se le manda la orden; no se abre Spotify ni Connect en el teléfono
             if (!web.conectado()) { buscarEnApp(que).run(); aviso = "Para que Spotify le dé play solo, ábreme y toca Conectar Spotify."; return; }
             tocar(null, que, varias);
         } };
@@ -2588,6 +2596,7 @@ public final class Voz extends Service implements Control.Dueno {
     private Runnable ponerBloque(final List<String> cs, final String que) {
         return new Runnable() { @Override public void run() {
             ultimaDelBloque = "";
+            if (musicaWifi()) { ponerAlla(que); return; } // estéreo por WiFi: solo la orden
             if (!web.conectado()) { poner(que, true).run(); return; }
             tocar(cs, que, true);
         } };

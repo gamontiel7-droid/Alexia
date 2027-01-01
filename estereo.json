@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono",
+ "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono"
+   "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede"
   },
   {
    "codigo": 58,

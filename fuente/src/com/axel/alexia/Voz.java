@@ -1884,7 +1884,12 @@ public final class Voz extends Service implements Control.Dueno {
         boolean pide = t.matches(".*\\b(adivina|adivinas|identifica|reconoce)\\b.*\\b(cancion|rola|tonada|melodia|tema)\\b.*")
                 || t.matches(".*\\b(te (voy a |)(tarareo|tarareas|canto|cantas|silbo)|adivina lo que (voy a |)(tarare|cant|silb)\\w*|que cancion (estoy|voy a) (tarare|cant|silb)\\w*)\\b.*")
                 || t.matches(".*(adivina|reconoce|identifica)( esta| la| una)? (que (voy a |)(tarare|cant|silb)\\w*|melodia|tonada)\\b.*");
-        if (!pide) return false;
+        // "¿cuál es esta canción? / busca esta canción": solo cuando NO está sonando nada (si suena, "qué es esta" = lo que ya suena).
+        boolean pregunta = !sonando() && (
+                t.matches(".*\\b(cual es|como se llama)\\b.*\\b(esta|esa)\\s+(cancion|rola|tonada|melodia)\\b.*")
+                || t.matches(".*\\bque\\s+(cancion|rola)\\s+es\\s+(esta|esa)\\b.*")
+                || t.matches(".*\\bbusca\\b.*\\b(esta|esa)\\s+(cancion|rola)\\b.*"));
+        if (!pide && !pregunta) return false;
         if (!conGemini() || !internet()) { decir("Para adivinar por el tono necesito internet y tu llave de Gemini.", null, false); return true; }
         decir("Va. Tararéala, sílbala o canta el pedacito y la busco.", new Runnable() { @Override public void run() { adivinarTono(); } }, false);
         return true;

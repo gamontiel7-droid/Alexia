@@ -1,10 +1,15 @@
 {
- "codigo": 111,
- "nombre": "2.100",
- "archivo": "Alexia-2.100.apk",
- "sha256": "fe7dbb4c2c1d0eed2a3352df095d617fcc6640facc5a6a0e6bab0413d249508e",
- "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo",
+ "codigo": 112,
+ "nombre": "2.101",
+ "archivo": "Alexia-2.101.apk",
+ "sha256": "cb9b0e7bff207b76cf90ede52512df7fada01e9d3a720a3f3fcf1ae241710111",
+ "cambios": "Identificar cancion tambien con cual es esta cancion / busca esta cancion (si no suena nada); luego la manda al estereo o al telefono",
  "historia": [
+  {
+   "codigo": 112,
+   "nombre": "2.101",
+   "cambios": "Identificar cancion tambien con cual es esta cancion / busca esta cancion (si no suena nada); luego la manda al estereo o al telefono"
+  },
   {
    "codigo": 111,
    "nombre": "2.100",
@@ -59,11 +64,6 @@
    "codigo": 101,
    "nombre": "2.90",
    "cambios": "Traductor: guardar y listar platicas, mas fluido, mejor deteccion de idioma"
-  },
-  {
-   "codigo": 100,
-   "nombre": "2.89",
-   "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo"
   }
  ]
 }

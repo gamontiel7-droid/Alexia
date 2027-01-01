@@ -1,10 +1,15 @@
 {
- "codigo": 121,
- "nombre": "2.110",
- "archivo": "Alexia-2.110.apk",
- "sha256": "d3296e4207c0f3a76ca9b2dcf8fb812c25a58b8cf8a66a21f90ab644077b2c73",
- "cambios": "Lista de dispositivos enlazados con Quitar por aparato (guarda nombre con la llave)",
+ "codigo": 122,
+ "nombre": "2.111",
+ "archivo": "Alexia-2.111.apk",
+ "sha256": "bc3c479c0a29dee807714d2aeb2b02933a522cfe9ec6b657fd7a038a2668b9d5",
+ "cambios": "Tarareo y DJ afinados, modo reunion (no corta musica, habla a todos), modo en fila + poner en fila, toggles en el menu del reloj",
  "historia": [
+  {
+   "codigo": 122,
+   "nombre": "2.111",
+   "cambios": "Tarareo y DJ afinados, modo reunion (no corta musica, habla a todos), modo en fila + poner en fila, toggles en el menu del reloj"
+  },
   {
    "codigo": 121,
    "nombre": "2.110",
@@ -59,11 +64,6 @@
    "codigo": 111,
    "nombre": "2.100",
    "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo"
-  },
-  {
-   "codigo": 110,
-   "nombre": "2.99",
-   "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono"
   }
  ]
 }

@@ -140,7 +140,7 @@ final class Inicio extends FrameLayout {
         cajon.setClickable(true);
         GradientDrawable g = new GradientDrawable(); g.setColor(0xF20B1730); g.setCornerRadius(20 * u); g.setStroke(1, 0x33A0CDFF); cajon.setBackground(g);
         float cw = 372 * u, b = (cw - 32 * u) / 2;
-        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 454 * u);
+        en(this, cajon, W - 12 * u - cw, y0 + 66 * u, cw, 516 * u);
         vivo = boton("Platicar en vivo", 19, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.orden("platicar"); } });
         en(cajon, vivo, 12 * u, 12 * u, cw - 24 * u, 54 * u);
         dj = de("DJ", "dj");
@@ -154,6 +154,8 @@ final class Inicio extends FrameLayout {
         } });
         en(cajon, suena, 12 * u, 74 * u + 4 * 62 * u, cw - 24 * u, 54 * u);
         en(cajon, boton("Diseñar mi asistente", 18, new Runnable() { @Override public void run() { cajon.setVisibility(GONE); p.ir(new Intent(p, Disenar.class)); } }), 12 * u, 74 * u + 5 * 62 * u, cw - 24 * u, 54 * u);
+        en(cajon, toggle("reunion", "Reunión"), 12 * u, 74 * u + 6 * 62 * u, b, 54 * u);
+        en(cajon, toggle("enfila", "En fila"), 12 * u + b + 8 * u, 74 * u + 6 * 62 * u, b, 54 * u);
         cajon.setVisibility(GONE);
         velo = new View(p); velo.setBackgroundColor(0xFF000000); velo.setAlpha(noche); en(this, velo, 0, 0, W, H);
         salir();
@@ -282,6 +284,17 @@ final class Inicio extends FrameLayout {
         cancion.setText(s);
     }
     private Button de(String t, final String o) { return boton(t, 18, new Runnable() { @Override public void run() { p.orden(o); } }); }
+    /** Botón que prende/apaga un modo guardado (reunión, en fila) y muestra su estado. */
+    private Button toggle(final String clave, final String nom) {
+        final Button[] b = new Button[1];
+        b[0] = boton(nom + (Datos.p(p).getBoolean(clave, false) ? ": sí" : ": no"), 18, new Runnable() { @Override public void run() {
+            boolean nv = !Datos.p(p).getBoolean(clave, false);
+            Datos.p(p).edit().putBoolean(clave, nv).apply();
+            b[0].setText(nom + (nv ? ": sí" : ": no"));
+            p.aviso(nv ? nom + " activado" : nom + " apagado");
+        } });
+        return b[0];
+    }
     private OnClickListener toque(final Runnable r) { return new OnClickListener() { @Override public void onClick(View v) { r.run(); } }; }
     private static void poner(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
     private Drawable fondo(int c) { GradientDrawable g = new GradientDrawable(); g.setColor(c); g.setCornerRadius(16 * u); g.setStroke(1, 0x33A0CDFF); return new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null); }

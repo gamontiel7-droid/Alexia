@@ -978,6 +978,8 @@ public final class Voz extends Service implements Control.Dueno {
         } });
     }
     // ---------- Barrita: que tan fuerte suena la musica detras de la platica ----------
+    boolean reunion() { return Datos.p(this).getBoolean("reunion", false); }
+    boolean enfilaModo() { return Datos.p(this).getBoolean("enfila", false); }
     int fondo() { return Datos.p(this).getInt("fondo", 20); }
     void fondo(int n) { Datos.p(this).edit().putInt("fondo", Math.max(0, Math.min(100, n))).apply(); aplicarFondo(); }
     private int sesionVoz = 0;
@@ -1115,7 +1117,7 @@ public final class Voz extends Service implements Control.Dueno {
         estado = OYENDO;
         intentos = 0;
         final int mio = ++turno;
-        encima = natural = false;
+        natural = false; encima = reunion(); // en modo reunión no corta la música: le baja y habla encima
         final Corrido co = corrido;
         if (co != null) co.turno = mio;
         segunda = false;
@@ -1124,7 +1126,7 @@ public final class Voz extends Service implements Control.Dueno {
         callar();
         pararOido();
         pedirFoco();
-        pausarAlla();
+        if (!reunion()) pausarAlla();
         if (platica == 0) tono(ToneGenerator.TONE_PROP_BEEP); // en la platica no hay tono: contesta y te toca
         if (co != null) sigueCorrido(mio, co);
         else h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, platica == 0 ? 200 : 120);
@@ -1335,6 +1337,7 @@ public final class Voz extends Service implements Control.Dueno {
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
         if (!ajena && contestaAgua(texto)) return;
+        if (!ajena && modoReunion(texto)) return;
         if (!ajena && contigoNoSePuede(texto)) return;
         if (!ajena && contestaPerreo(texto)) return;
         if (!ajena && contestaLugar(texto)) return;
@@ -1372,6 +1375,7 @@ public final class Voz extends Service implements Control.Dueno {
         if (!ajena && Disenar.actual != null && Traje.paraDiseno(texto, o.tipo, Disenar.actual.espera())) { Disenar.actual.oir(texto, true); return; }
         if (deTraje(texto)) return;
         if (!ajena && deTarareo(texto)) return;
+        if (!ajena && enFila(texto)) return;
         if (!ajena && deCancionPista(texto)) return;
         if (deCercano(texto)) return;
         if (deBienestar(texto)) return;
@@ -1417,8 +1421,9 @@ public final class Voz extends Service implements Control.Dueno {
             gustos.anotar(busca, 1); // aprendo lo importante, no el relleno
             pedidoMusica = busca; ritmoDe = "";
             if (dj && busca.length() > 0) djTema = busca;
-            if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             boolean varias = texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*");
+            if (enfilaModo() && !varias && web.conectado() && (sonando() || suenaAlla)) { ponerEnFila(busca); return; } // modo en fila (también en DJ): si ya suena algo, la encola en vez de interrumpir
+            if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             String di = Trato.una("Entendido.", "Va.", "Listo."); // breve, sin repetir lo que pidió
             // Con el estéreo conectado por WiFi: manda la orden YA (por voz o por teclado), sin esperar a terminar de hablar, porque al hablar se cae el modo estéreo.
             if (musicaWifi()) { final String b = busca; ponerAlla(b); decir(di, null, false); }
@@ -1555,6 +1560,37 @@ public final class Voz extends Service implements Control.Dueno {
         decir(tema.isEmpty() ? "¡Arranca la mezcla! A tu gusto." : "¡Arranca la mezcla! Va de " + tema + ".", armarRemix(tema), false);
     }
 
+    /** "Pon en la fila / en la cola / que siga X": encola la canción. Estéreo si está conectado; si no, al teléfono. */
+    private boolean enFila(String texto) {
+        String t = Comandos.limpiar(texto);
+        if (!t.matches(".*\\b(en (la )?fila|a (la )?fila|en (la )?cola|a (la )?cola|encola\\w*|forma(la| esta| la)|que siga|para despues|luego pon)\\b.*")) return false;
+        String q = t.replaceAll("\\b(ponme|pon|poner|agregame|agrega|agregue|anademe|anade|metele|meteme|mete|formala|forma|encolame|encola|apunta|luego pon|luego|despues|que siga|en la fila|a la fila|en fila|la fila|a fila|en la cola|a la cola|en cola|la cola|para despues|la cancion|cancion)\\b", " ").replaceAll("\\s+", " ").trim();
+        final String busca = Anotar.original(q, texto);
+        if (busca.isEmpty()) { decir("¿Qué canción formo en la fila?", null, true); return true; }
+        ponerEnFila(busca);
+        return true;
+    }
+
+    /** Encola una canción: en el estéreo si está conectado, si no en el teléfono. Si no hay Spotify, la pone de una vez. */
+    void ponerEnFila(final String busca) {
+        if (!web.conectado()) { decir("Para la fila necesito Spotify conectado. Te la pongo de una vez.", poner(busca, false), false); return; }
+        gustos.anotar(busca, 1);
+        final int mio = turno;
+        musica.execute(new Runnable() { @Override public void run() {
+            String di;
+            try {
+                SpotifyWeb.Eleccion e = web.elegir(busca, false);
+                org.json.JSONArray us = e == null ? null : e.cuerpo.optJSONArray("uris");
+                String ap = us == null ? null : musicaEstereo() ? aparatoEstereo() : miAparato(false);
+                if (us == null) di = e == null ? "Esa no la encontré." : "De " + e.nombre + ", ¿cuál canción formo?";
+                else if (ap == null) di = "No pude formarla. Dime: pon " + busca + ", y la pongo de una vez.";
+                else { e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0))); web.formar(e, ap); di = "Va. La formé, suena cuando acabe esta."; }
+            } catch (InterruptedException e) { return; } catch (Exception e) { di = "No pude formarla ahorita. Intenta otra vez."; }
+            final String z = di;
+            h.post(new Runnable() { @Override public void run() { if (!cerrado && mio == turno) decir(z, null, false); } });
+        } });
+    }
+
     /** Le piden una cancion al DJ: se pone esa, no una parecida, y luego sigue mezclando. */
     private boolean peticionDj(String texto) {
         if (!dj || ajena) return false;
@@ -1639,7 +1675,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
     private static List<String> nuevas(String llave, String pide, String ctx) {
         List<String> l = new ArrayList<String>();
-        String[] r = Gemini.suelto(llave, "Eres un DJ mexicano que conoce muy bien la música. Contexto de " + Yo.nombre + ": " + ctx + "\n" + pide + "\nContesta SOLO un JSON {\"canciones\":[\"Titulo - Artista\", ...]} con canciones reales que existan en Spotify, variadas en artistas.", "", null, true);
+        String[] r = Gemini.suelto(llave, "Eres un DJ mexicano que conoce muy bien la música y sabe leer el ambiente. Contexto de " + Yo.nombre + ": " + ctx + "\n" + pide + "\nDa lo que se pide tal cual; si es un ambiente o ánimo, arma un bloque que dé buena vibra y fluya. Contesta SOLO un JSON {\"canciones\":[\"Titulo - Artista\", ...]} con canciones reales que existan en Spotify, variadas en artistas.", "", null, true);
         try { org.json.JSONArray a = new org.json.JSONObject(r[0].substring(r[0].indexOf('{'), r[0].lastIndexOf('}') + 1)).getJSONArray("canciones"); for (int i = 0; i < a.length() && i < 30; i++) if (a.optString(i).length() > 2) l.add(a.optString(i)); } catch (Exception e) { /* sin canciones */ }
         return l;
     }
@@ -1919,7 +1955,7 @@ public final class Voz extends Service implements Control.Dueno {
                     int k = 0; while (k < b.length) { int q = r.read(b, k, b.length - k); if (q <= 0) throw new java.io.IOException(); k += q; }
                     if (n + b.length <= todo.length) { System.arraycopy(b, 0, todo, n, b.length); n += b.length; }
                     short[] f = tr.oir(b);
-                    if (f != null && f.length >= Tramos.HZ) { frase = f; break; } // tarareo/silbido con pausa clara
+                    if (f != null && f.length >= Tramos.HZ * 3 / 2) { frase = f; break; } // tarareo/silbido con pausa clara (al menos ~1.5s de tonada)
                 }
                 if (frase == null && n >= Tramos.HZ * 2) { frase = new short[n]; System.arraycopy(todo, 0, frase, 0, n); } // canción sonando (sin pausas): manda toda la ventana grabada
             } catch (Exception e) { /* micrófono ocupado */ }
@@ -1932,7 +1968,7 @@ public final class Voz extends Service implements Control.Dueno {
                 estado = PENSANDO; aviso = "Buscando la canción…";
                 buscador.execute(new Runnable() { @Override public void run() {
                     String res = "";
-                    try { res = Gemini.suelto(llave, "Identifica la canción de este audio. Puede ser: alguien tarareando, silbando o cantando un pedazo (aunque venga desafinado o sin letra), alguien diciendo un fragmento de la letra, o una grabación de una canción que está sonando cerca. Da la más probable. Responde SOLO en el formato: Titulo - Artista. Sin comillas ni explicaciones. Si de plano no se puede saber, responde: nada", "audio/wav", Tramos.wav(ff), false, 13000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
+                    try { res = Gemini.suelto(llave, "Identifica la canción de este audio. Puede ser: alguien tarareando, silbando o cantando un pedazo (aunque venga desafinado, lento o sin letra), alguien diciendo un fragmento de la letra, o una grabación de una canción que suena cerca. El usuario es de México, así que considera con fuerza música en español y latina (pop, banda, corridos, cumbia, rock en español, reguetón, baladas) además de la internacional. Concéntrate en la melodía y el ritmo, no en la afinación. Da la versión ORIGINAL más conocida (el artista que la hizo famosa), no covers. Responde SOLO en el formato: Titulo - Artista. Sin comillas ni explicaciones. Si de plano no se puede saber, responde: nada", "audio/wav", Tramos.wav(ff), false, 13000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
                     final String rr = res;
                     h.post(new Runnable() { @Override public void run() {
                         if (cerrado || mio != turno) return;
@@ -2000,6 +2036,15 @@ public final class Voz extends Service implements Control.Dueno {
         return true;
     }
     /** Broma: "contigo no se puede". */
+    private boolean modoReunion(String texto) {
+        String t = Comandos.limpiar(texto);
+        boolean prende = t.matches(".*\\b(activa|activar|prende|prender|pon|poner|entra|entrar)\\b.*\\bmodo (de )?reunion\\b.*") || t.matches(".*\\bmodo (de )?reunion\\b.*\\b(activa\\w*|prend\\w*|encend\\w*)\\b.*");
+        boolean apaga = t.matches(".*\\b(quita|quitar|apaga|apagar|desactiva|desactivar|sal|salir)\\b.*\\bmodo (de )?reunion\\b.*") || t.matches(".*\\bmodo (de )?reunion\\b.*\\b(apag\\w*|quita\\w*|desactiv\\w*)\\b.*");
+        if (!prende && !apaga) return false;
+        Datos.p(this).edit().putBoolean("reunion", prende).apply();
+        decir(prende ? "Listo, modo reunión activado. La música sigue de fondo y les hablo a todos." : "Listo, quité el modo reunión.", null, false);
+        return true;
+    }
     private boolean contigoNoSePuede(String texto) {
         String s = Comandos.limpiar(texto);
         if (!s.matches(".*(contigo no se puede|no se puede contigo|no puedo contigo|eres imposible|no sirves)\\b.*")) return false;
@@ -2073,7 +2118,7 @@ public final class Voz extends Service implements Control.Dueno {
         final int mio = ++turno;
         final String llave = Datos.p(this).getString("gemini", "");
         arrancarOido(); // para poder interrumpir
-        final String ctx = ahora() + (dj ? "Si pide una cancion o un artista en concreto, esa va PRIMERO en canciones, tal cual la pidio. " : "") + (Datos.p(this).getBoolean("mayordomo", false) ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (sinBusquedas ? "Ahorita NO hay busquedas en internet disponibles: no uses accion buscar ni investigar; contesta en decir con lo que sabes, de forma util, y aclara en pocas palabras que el dato puede haber cambiado. Precios, horarios o noticias de hoy no los inventes. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto que no sigue lo que vienen hablando, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
+        final String ctx = ahora() + (dj ? "Eres su DJ: respeta EXACTAMENTE lo que pide. Si pide una cancion o un artista en concreto, esa va PRIMERO en canciones, tal cual la pidio. Si pide un genero, animo o ambiente (romantico, fiesta, para relajarse, para trabajar, etc.), elige canciones reales y conocidas que den ese buen ambiente, variadas en artistas y que fluyan bien una tras otra. Contesta corto y con buena vibra. " : "") + (Datos.p(this).getBoolean("mayordomo", false) && !reunion() ? "Habla como un mayordomo elegante, sereno y muy eficiente, con humor fino y breve: tratalo de usted y de vez en cuando dile señor. " : "") + (reunion() ? "Es una reunion con varias personas: hablale a TODOS en general y en plural, con buena vibra; no digas 'senor' ni el nombre de una sola persona. " : "") + (platica > 0 ? "Platica seguida. " : "") + (hondos > 0 ? "Aparte ya estas investigando: " + Investigador.trabajando + "; le avisas al terminar. " : "") + (sinBusquedas ? "Ahorita NO hay busquedas en internet disponibles: no uses accion buscar ni investigar; contesta en decir con lo que sabes, de forma util, y aclara en pocas palabras que el dato puede haber cambiado. Precios, horarios o noticias de hoy no los inventes. " : "") + "Solo pon musica si dice pon, toca, reproduce o habla de musica; si dice un tema, producto, lugar o nombre suelto que no sigue lo que vienen hablando, usa accion buscar. " + (mudo ? "Te esta escribiendo porque no puede hablar: tu respuesta se lee en la pantalla, no en voz alta. " : "") + (dj ? (remix ? "modo remix activo" : "modo DJ activo") + (djTema.isEmpty() ? "" : ", tema " + djTema) : "") + (pista.isEmpty() ? "" : ". Suena " + pista + " de " + artista) + ". " + gustos.resumen() + (recuerdos(this).isEmpty() ? "" : " Te pidio recordar de el, son datos: " + recuerdos(this).replace("\n", "; ") + ". ") + (Datos.llamado(this).equals("Alexa") ? "" : " Nunca digas la palabra " + Datos.llamado(this) + ".");
         h.postDelayed(new Runnable() { @Override public void run() {
             if (mudo || mio != turno || estado != PENSANDO) return;
             String voz = Datos.p(Voz.this).getString("voz_id", "");
@@ -3585,7 +3630,7 @@ public final class Voz extends Service implements Control.Dueno {
     void decir(String t, final Runnable despues, boolean oirDespues) {
         callar();
         turno++;
-        encima = natural = false;
+        natural = false; encima = reunion(); // modo reunión: contesta sin parar la música
         contesto = t;
         preguntando = oirDespues;
         // Lo que se resuelve sin Gemini tambien se le cuenta, para que siga el hilo. Mensajes y llamadas no.

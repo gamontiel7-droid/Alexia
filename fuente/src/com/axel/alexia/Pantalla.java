@@ -404,6 +404,10 @@ public final class Pantalla extends Piezas {
         } }), alto());
 
         dj.addView(interruptor("Seguir oyendo después de contestar", "seguir_platica", true));
+        dj.addView(interruptor("Modo reunión", "reunion", false));
+        dj.addView(texto("En reunión, cuando le pides algo la música no se corta: sigue de fondo y Alexia contesta encima. Le habla a todos, sin decir tu nombre ni “señor”.", 15, SUAVE));
+        dj.addView(interruptor("Modo en fila", "enfila", false));
+        dj.addView(texto("En fila, si ya suena algo las canciones que pidas se forman y suenan cuando acabe la de antes, en vez de cortarla. También puedes decir: “pon en la fila…”.", 15, SUAVE));
         LinearLayout me = tarjeta(l, "Que el DJ una las canciones");
         me.addView(texto("La mezcla la hace Spotify. Actívala una sola vez en este teléfono, con el auto detenido:\n1. Abre Spotify y toca tu foto.\n2. Ajustes y privacidad > Reproducción.\n3. Sube Crossfade a 12 segundos.\n4. Prende Automix, si aparece.\nLuego di: “modo DJ”, o “pon una mezcla de cumbias”.", 16, SUAVE));
         me.addView(boton("Abrir Spotify", new Runnable() { @Override public void run() {

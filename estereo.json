@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono",
+ "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono"
+   "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo"
   },
   {
    "codigo": 58,

@@ -1334,6 +1334,7 @@ public final class Voz extends Service implements Control.Dueno {
         final Comandos.Orden o = Comandos.entender(texto);
         silencios = 0;
         if (!ajena && contestaAgua(texto)) return;
+        if (!ajena && contestaPerreo(texto)) return;
         if (!ajena && contestaLugar(texto)) return;
         if (!ajena && familiarBloqueado(texto, o)) return;
         if (!ajena && deRecuerdos(texto)) return;
@@ -1405,6 +1406,7 @@ public final class Voz extends Service implements Control.Dueno {
         else if (t.equals(Comandos.BUSCAR) || t.equals(Comandos.PONER) && !Comandos.pideMusica(texto)) buscarAlgo(v.isEmpty() ? "" : Anotar.original(v, texto));
         else if (t.equals(Comandos.PONER)) {
             momento = "";
+            if (!ajena && perreoIntenso(v)) { perreoEspera = true; perreoHora = SystemClock.elapsedRealtime(); decir("No, Axel, piénsalo bien. Tú no eres así. A ti te gusta leer. ¿Continuamos?", null, true); return; }
             if (!ajena && conGemini() && Trato.idea(v)) { platicar(texto); return; } // no es un titulo: que lo entienda Gemini
             // Si dictó una frase larga con relleno, saco el género y el ánimo: confirmo corto y busco eso, no toda la frase.
             boolean larga = Comandos.limpiar(v).split(" ").length > 4;
@@ -1984,6 +1986,21 @@ public final class Voz extends Service implements Control.Dueno {
         final String u = Mapas.enlace(prefiereGoogle(), "", new double[]{Double.parseDouble(a[0]), Double.parseDouble(a[1])}); cercaLista = null;
         decir("Va, " + l.nombre + ". Abro la ruta.", new Runnable() { @Override public void run() { irA(u); } }, false);
         return true;
+    }
+    // ---------- Broma: "pon perreo intenso" ----------
+    private boolean perreoEspera; private long perreoHora;
+    private boolean perreoIntenso(String v) { return Comandos.limpiar(v).matches(".*perreo intenso.*"); }
+    /** Tras la broma, responde: "continúa/dale" la pone; "tienes razón/cancela/no" la deja. */
+    private boolean contestaPerreo(String texto) {
+        if (!perreoEspera || SystemClock.elapsedRealtime() - perreoHora > 60000) { perreoEspera = false; return false; }
+        String s = Comandos.limpiar(texto);
+        if (s.matches(".*(tienes razon|cancela|olvidalo|dejalo|cierto).*") || s.matches("(?:no|ya no|mejor no|bueno no)(?:.{0,15})?")) { perreoEspera = false; decir("Sabía que entrarías en razón.", null, false); return true; }
+        int pal = s.trim().isEmpty() ? 0 : s.trim().split("\\s+").length;
+        if (pal <= 3 && s.matches("(?:continua|continuemos|continuamos|ponlo|si|sip|dale|va|vale|hazlo|aun asi|igual|ya ponlo|de todos modos)(?:.{0,12})?")) {
+            perreoEspera = false; gustos.anotar("perreo intenso", 1); pedidoMusica = "perreo intenso"; ritmoDe = "";
+            decir("Va, tú mandas. Perreo intenso.", poner("perreo intenso", true), false); return true;
+        }
+        return false; // no entendió: deja la pregunta abierta
     }
     /** La última ubicación conocida del teléfono. null si no hay permiso o no hay. */
     private double[] ubicacion() {

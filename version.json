@@ -1,10 +1,15 @@
 {
- "codigo": 110,
- "nombre": "2.99",
- "archivo": "Alexia-2.99.apk",
- "sha256": "c2ca462b3d710cbd50059e52761f5df01d3d9de0019ef4b3924d26cf09f25b2e",
- "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono",
+ "codigo": 111,
+ "nombre": "2.100",
+ "archivo": "Alexia-2.100.apk",
+ "sha256": "fe7dbb4c2c1d0eed2a3352df095d617fcc6640facc5a6a0e6bab0413d249508e",
+ "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo",
  "historia": [
+  {
+   "codigo": 111,
+   "nombre": "2.100",
+   "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo"
+  },
   {
    "codigo": 110,
    "nombre": "2.99",
@@ -59,11 +64,6 @@
    "codigo": 100,
    "nombre": "2.89",
    "cambios": "Menu de musica en el estereo (Generos): Exitos, Lo nuevo, Aleatorio y generos, funciona conectado y solo"
-  },
-  {
-   "codigo": 99,
-   "nombre": "2.88",
-   "cambios": "Estereo: quitar panel del menu (botones chicos), Radio en pantalla principal, doble toque al orbe cancela"
   }
  ]
 }

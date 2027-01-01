@@ -1,10 +1,15 @@
 {
- "codigo": 120,
- "nombre": "2.109",
- "archivo": "Alexia-2.109.apk",
- "sha256": "a89eae86e76a35c157fd4978c3f4b08fdb4a3a92428fbe8854e9b220e944c3d1",
- "cambios": "Pestaña Conecta otro dispositivo: QR de instalacion + WiFi misma red + compartir liga",
+ "codigo": 121,
+ "nombre": "2.110",
+ "archivo": "Alexia-2.110.apk",
+ "sha256": "d3296e4207c0f3a76ca9b2dcf8fb812c25a58b8cf8a66a21f90ab644077b2c73",
+ "cambios": "Lista de dispositivos enlazados con Quitar por aparato (guarda nombre con la llave)",
  "historia": [
+  {
+   "codigo": 121,
+   "nombre": "2.110",
+   "cambios": "Lista de dispositivos enlazados con Quitar por aparato (guarda nombre con la llave)"
+  },
   {
    "codigo": 120,
    "nombre": "2.109",
@@ -59,11 +64,6 @@
    "codigo": 110,
    "nombre": "2.99",
    "cambios": "Estereo: nunca pasar la musica al telefono si esta conectado; sonido en estereo no se borra solo; la voz sale por el telefono"
-  },
-  {
-   "codigo": 109,
-   "nombre": "2.98",
-   "cambios": "Mas cercano: ya no abre sola; anuncia y espera. Vamos abre la ruta, otro abre las opciones"
   }
  ]
 }

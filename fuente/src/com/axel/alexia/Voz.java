@@ -718,7 +718,8 @@ public final class Voz extends Service implements Control.Dueno {
             permitido = id;
             java.util.Set<String> s = new java.util.HashSet<String>(Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>()));
             if (s.size() >= 8) s.clear();
-            s.add(llavePermitida);
+            String nom = pideNombre == null ? "" : pideNombre.replace('\t', ' ').replace('\n', ' ').trim();
+            s.add(nom.isEmpty() ? llavePermitida : llavePermitida + "\t" + nom);
             Datos.p(this).edit().putStringSet("estereos", s).commit();
         } else negado = id;
         pideId = "";
@@ -726,7 +727,7 @@ public final class Voz extends Service implements Control.Dueno {
     }
     @Override public boolean llaveValida(String c) {
         boolean ok = false;
-        for (String x : Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>())) ok |= java.security.MessageDigest.isEqual(x.getBytes(), c.getBytes());
+        for (String x : Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>())) { String k = x.indexOf('\t') >= 0 ? x.substring(0, x.indexOf('\t')) : x; ok |= java.security.MessageDigest.isEqual(k.getBytes(), c.getBytes()); }
         return ok;
     }
 

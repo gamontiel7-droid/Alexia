@@ -458,6 +458,10 @@ public final class Pantalla extends Piezas {
             } }, "qr").start();
         } }), alto());
         co.addView(boton("Compartir liga de instalación", new Runnable() { @Override public void run() { ir(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Instala Alexia para controlarla desde mi teléfono: https://github.com/gamontiel7-droid/Alexia/raw/main/Alexia.apk"), "Compartir Alexia")); } }), alto());
+        co.addView(texto("Dispositivos enlazados", 17, TEXTO));
+        final LinearLayout listaDisp = columna();
+        co.addView(listaDisp);
+        pintarDispositivos(listaDisp);
 
         LinearLayout aj = tarjeta(l, "Otros ajustes");
         aj.addView(boton("Regresar los botones a su lugar", new Runnable() { @Override public void run() {
@@ -1136,6 +1140,27 @@ public final class Pantalla extends Piezas {
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("falla", f));
                 Datos.p(Pantalla.this).edit().remove("falla").apply();
             } }).setNegativeButton("Cerrar", null).show();
+    }
+
+    private void pintarDispositivos(final LinearLayout cont) {
+        cont.removeAllViews();
+        java.util.Set<String> s = Datos.p(this).getStringSet("estereos", new java.util.HashSet<String>());
+        if (s.isEmpty()) { cont.addView(texto("Aún no hay aparatos enlazados. Muestra el código QR para conectar uno.", 15, SUAVE)); return; }
+        for (final String e : new java.util.ArrayList<String>(s)) {
+            String n = e.indexOf('\t') >= 0 ? e.substring(e.indexOf('\t') + 1) : "";
+            final String nom = n.trim().isEmpty() ? "Dispositivo" : n.trim();
+            LinearLayout fila = new LinearLayout(this); fila.setOrientation(LinearLayout.HORIZONTAL); fila.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams fp = alto(); fp.topMargin = dp(6);
+            fila.addView(texto("• " + nom, 16, TEXTO), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            Button q = boton("Quitar", new Runnable() { @Override public void run() {
+                java.util.Set<String> s2 = new java.util.HashSet<String>(Datos.p(Pantalla.this).getStringSet("estereos", new java.util.HashSet<String>()));
+                s2.remove(e); Datos.p(Pantalla.this).edit().putStringSet("estereos", s2).commit();
+                aviso("Quité " + nom + ". Se desconecta y se borra su enlace.");
+                pintarDispositivos(cont);
+            } });
+            fila.addView(q, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            cont.addView(fila, fp);
+        }
     }
 
 }

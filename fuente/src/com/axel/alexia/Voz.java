@@ -1419,7 +1419,9 @@ public final class Voz extends Service implements Control.Dueno {
             if (dj && conGemini() && web.conectado() && !v.matches(".*(momento|moda|exitos|playlist|lista|actual).*")) { platicar(texto); return; }
             boolean varias = texto.toLowerCase(Locale.ROOT).matches(".*(canciones|m[uú]sica|rolas|puras?|varias|bloque).*");
             String di = Trato.una("Entendido.", "Va.", "Listo."); // breve, sin repetir lo que pidió
-            decir(di, poner(busca, varias), false);
+            // Con el estéreo conectado por WiFi: manda la orden YA (por voz o por teclado), sin esperar a terminar de hablar, porque al hablar se cae el modo estéreo.
+            if (musicaWifi()) { final String b = busca; ponerAlla(b); decir(di, null, false); }
+            else decir(di, poner(busca, varias), false);
         }
         else if (t.equals(Comandos.GUSTA) || t.equals(Comandos.NO_GUSTA)) {
             boolean si = t.equals(Comandos.GUSTA);

@@ -1,10 +1,15 @@
 {
- "codigo": 114,
- "nombre": "2.103",
- "archivo": "Alexia-2.103.apk",
- "sha256": "279aabfdd2b82ddeeddaa10aeaa212c8144cbdc1b64e92b39930957f6d45c158",
- "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede",
+ "codigo": 115,
+ "nombre": "2.104",
+ "archivo": "Alexia-2.104.apk",
+ "sha256": "33f9fc3971dd818322368a35d6170f9bd39f4d54a6615a5473cdd62618620ad4",
+ "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)",
  "historia": [
+  {
+   "codigo": 115,
+   "nombre": "2.104",
+   "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)"
+  },
   {
    "codigo": 114,
    "nombre": "2.103",
@@ -59,11 +64,6 @@
    "codigo": 104,
    "nombre": "2.93",
    "cambios": "Arreglo: un fallo de lectura ya no borra tu nombre (se te desconfiguraba a media platica)"
-  },
-  {
-   "codigo": 103,
-   "nombre": "2.92",
-   "cambios": "Estereo: si la app esta abierta (el control responde) solo la controla, nunca la reabre; reabrir es lo lento"
   }
  ]
 }

@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede",
+ "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede"
+   "cambios": "Por voz con estereo conectado: manda la orden de inmediato sin esperar a terminar de hablar (antes solo jalaba por teclado)"
   },
   {
    "codigo": 58,

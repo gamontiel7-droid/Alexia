@@ -169,7 +169,8 @@ class SpotifyWeb {
 
     void formar(Eleccion e, String aparato) throws Exception {
         JSONArray l = e.cuerpo.getJSONArray("uris");
-        for (int i = 0; i < l.length(); i++) pedir("POST", "/me/player/queue?uri=" + u(l.getString(i)) + "&device_id=" + u(aparato), "");
+        String d = aparato == null || aparato.isEmpty() ? "" : "&device_id=" + u(aparato); // sin device_id encola en el que está activo (más seguro)
+        for (int i = 0; i < l.length(); i++) pedir("POST", "/me/player/queue?uri=" + u(l.getString(i)) + d, "");
     }
 
     /** "Cumbias viejitas", "rock en español": es un estilo, no una cancion. */

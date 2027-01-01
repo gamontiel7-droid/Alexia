@@ -1117,7 +1117,8 @@ public final class Voz extends Service implements Control.Dueno {
         estado = OYENDO;
         intentos = 0;
         final int mio = ++turno;
-        natural = false; encima = reunion(); // en modo reunión no corta la música: le baja y habla encima
+        boolean noCorta = reunion() || enfilaModo(); // reunión y en fila: no cortan la música, le bajan y hablan encima
+        natural = false; encima = noCorta;
         final Corrido co = corrido;
         if (co != null) co.turno = mio;
         segunda = false;
@@ -1126,7 +1127,7 @@ public final class Voz extends Service implements Control.Dueno {
         callar();
         pararOido();
         pedirFoco();
-        if (!reunion()) pausarAlla();
+        if (!noCorta) pausarAlla();
         if (platica == 0) tono(ToneGenerator.TONE_PROP_BEEP); // en la platica no hay tono: contesta y te toca
         if (co != null) sigueCorrido(mio, co);
         else h.postDelayed(new Runnable() { @Override public void run() { if (mio == turno) reconocer(mio); } }, platica == 0 ? 200 : 120);
@@ -1574,20 +1575,24 @@ public final class Voz extends Service implements Control.Dueno {
     /** Encola una canción: en el estéreo si está conectado, si no en el teléfono. Si no hay Spotify, la pone de una vez. */
     void ponerEnFila(final String busca) {
         if (!web.conectado()) { decir("Para la fila necesito Spotify conectado. Te la pongo de una vez.", poner(busca, false), false); return; }
+        if (!sonando() && !suenaAlla) { decir("No hay nada sonando, así que te la pongo de una vez.", poner(busca, false), false); return; } // la cola necesita algo sonando
         gustos.anotar(busca, 1);
         final int mio = turno;
         musica.execute(new Runnable() { @Override public void run() {
-            String di;
+            String di; boolean encolada = false;
             try {
                 SpotifyWeb.Eleccion e = web.elegir(busca, false);
                 org.json.JSONArray us = e == null ? null : e.cuerpo.optJSONArray("uris");
-                String ap = us == null ? null : musicaEstereo() ? aparatoEstereo() : miAparato(false);
                 if (us == null) di = e == null ? "Esa no la encontré." : "De " + e.nombre + ", ¿cuál canción formo?";
-                else if (ap == null) di = "No pude formarla. Dime: pon " + busca + ", y la pongo de una vez.";
-                else { e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0))); web.formar(e, ap); di = "Va. La formé, suena cuando acabe esta."; }
-            } catch (InterruptedException e) { return; } catch (Exception e) { di = "No pude formarla ahorita. Intenta otra vez."; }
-            final String z = di;
-            h.post(new Runnable() { @Override public void run() { if (!cerrado && mio == turno) decir(z, null, false); } });
+                else {
+                    String ap = musicaEstereo() ? aparatoEstereo() : miAparato(true);
+                    e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0)));
+                    try { web.formar(e, ap); di = "Va. La formé, suena cuando acabe esta."; encolada = true; }
+                    catch (Exception x) { di = "No pude formarla, te la pongo ahorita."; } // si la cola falla, se reproduce
+                }
+            } catch (InterruptedException e) { return; } catch (Exception e) { di = "No pude formarla, te la pongo ahorita."; }
+            final String z = di; final boolean ok = encolada; final String b = busca;
+            h.post(new Runnable() { @Override public void run() { if (cerrado || mio != turno) return; if (ok) decir(z, null, false); else decir(z, poner(b, false), false); } });
         } });
     }
 
@@ -3630,7 +3635,7 @@ public final class Voz extends Service implements Control.Dueno {
     void decir(String t, final Runnable despues, boolean oirDespues) {
         callar();
         turno++;
-        natural = false; encima = reunion(); // modo reunión: contesta sin parar la música
+        natural = false; encima = reunion() || enfilaModo(); // reunión y en fila: contesta sin parar la música
         contesto = t;
         preguntando = oirDespues;
         // Lo que se resuelve sin Gemini tambien se le cuenta, para que siga el hilo. Mensajes y llamadas no.

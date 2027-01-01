@@ -1,10 +1,15 @@
 {
- "codigo": 123,
- "nombre": "2.112",
- "archivo": "Alexia-2.112.apk",
- "sha256": "91469f683b0133efdd0cead5f559ec7f691f12759b2d2d4d36ac2edf7e8a56e9",
- "cambios": "En modo reunion el pedido de cancion tambien se encola, sin cortar la que suena",
+ "codigo": 124,
+ "nombre": "2.113",
+ "archivo": "Alexia-2.113.apk",
+ "sha256": "7c560532c2efec529647b23aedb9aaf67ddf7ecc4793126521a04036b9d5f02e",
+ "cambios": "En fila/reunion ya no cortan la musica al pedir; cola mas robusta (al aparato activo, y si falla la pone)",
  "historia": [
+  {
+   "codigo": 124,
+   "nombre": "2.113",
+   "cambios": "En fila/reunion ya no cortan la musica al pedir; cola mas robusta (al aparato activo, y si falla la pone)"
+  },
   {
    "codigo": 123,
    "nombre": "2.112",
@@ -59,11 +64,6 @@
    "codigo": 113,
    "nombre": "2.102",
    "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono"
-  },
-  {
-   "codigo": 112,
-   "nombre": "2.101",
-   "cambios": "Identificar cancion tambien con cual es esta cancion / busca esta cancion (si no suena nada); luego la manda al estereo o al telefono"
   }
  ]
 }

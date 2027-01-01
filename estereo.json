@@ -3,12 +3,12 @@
  "nombre": "3.47",
  "archivo": "Estereo-3.47.apk",
  "sha256": "2800a53ca3ab4018dc3aa5e73649598479a74b992e00b6057cdbf71c3f603d6e",
- "cambios": "En fila/reunion ya no cortan la musica al pedir; cola mas robusta (al aparato activo, y si falla la pone)",
+ "cambios": "En fila confirma con Ok",
  "historia": [
   {
    "codigo": 60,
    "nombre": "3.47",
-   "cambios": "En fila/reunion ya no cortan la musica al pedir; cola mas robusta (al aparato activo, y si falla la pone)"
+   "cambios": "En fila confirma con Ok"
   },
   {
    "codigo": 59,

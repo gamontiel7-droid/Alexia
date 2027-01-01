@@ -1587,7 +1587,7 @@ public final class Voz extends Service implements Control.Dueno {
                 else {
                     String ap = musicaEstereo() ? aparatoEstereo() : miAparato(true);
                     e.cuerpo.put("uris", new org.json.JSONArray().put(us.getString(0)));
-                    try { web.formar(e, ap); di = "Va. La formé, suena cuando acabe esta."; encolada = true; }
+                    try { web.formar(e, ap); di = "Ok, suena cuando acabe esta."; encolada = true; }
                     catch (Exception x) { di = "No pude formarla, te la pongo ahorita."; } // si la cola falla, se reproduce
                 }
             } catch (InterruptedException e) { return; } catch (Exception e) { di = "No pude formarla, te la pongo ahorita."; }

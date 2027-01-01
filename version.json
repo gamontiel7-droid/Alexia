@@ -1,10 +1,15 @@
 {
- "codigo": 124,
- "nombre": "2.113",
- "archivo": "Alexia-2.113.apk",
- "sha256": "7c560532c2efec529647b23aedb9aaf67ddf7ecc4793126521a04036b9d5f02e",
- "cambios": "En fila/reunion ya no cortan la musica al pedir; cola mas robusta (al aparato activo, y si falla la pone)",
+ "codigo": 125,
+ "nombre": "2.114",
+ "archivo": "Alexia-2.114.apk",
+ "sha256": "d9188a2a6cbc6ed7a82baee22fc2e52aeebe4614cc527c9c9a7f0bf85ae06a76",
+ "cambios": "En fila confirma con Ok",
  "historia": [
+  {
+   "codigo": 125,
+   "nombre": "2.114",
+   "cambios": "En fila confirma con Ok"
+  },
   {
    "codigo": 124,
    "nombre": "2.113",
@@ -59,11 +64,6 @@
    "codigo": 114,
    "nombre": "2.103",
    "cambios": "Estereo WiFi: solo manda la orden, no abre Spotify ni Connect en el telefono. Broma contigo no se puede"
-  },
-  {
-   "codigo": 113,
-   "nombre": "2.102",
-   "cambios": "Musica: responde breve (Entendido) sin repetir; y solo manda al estereo si esta detectado, si no suena en el telefono"
   }
  ]
 }

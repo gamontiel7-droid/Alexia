@@ -190,12 +190,18 @@ class SpotifyWeb {
         boolean genero = coleccion || q.matches("(.* )?" + GENEROS + "( .*)?") && q.split(" ").length <= 8;
         JSONObject mejor = null;
         int puntos = 0;
+        long mejorComb = Long.MIN_VALUE;
+        boolean pidioVersion = q.matches(".*(remix|en vivo|live|acustic[oa]?|unplugged|karaoke|cover|version|remaster|instrumental|sped|slowed|8d|mtv).*");
         for (int i = 0; i < pistas.length(); i++) {
             JSONObject x = pistas.optJSONObject(i);
             if (x == null) continue;
-            String nom = n(x.optString("name")), art = n(artista(x));
+            String nom = n(x.optString("name")), art = n(artista(x)), titulo = Comandos.limpiar(x.optString("name"));
             int p = q.equals(nom + " de " + art) || q.equals(nom + " " + art) ? 6 : q.startsWith(nom) && !art.isEmpty() && q.endsWith(art) ? 5 : q.equals(nom) && !genero ? 3 : 0;
-            if (p > puntos) { puntos = p; mejor = x; }
+            if (p == 0) continue;
+            // Entre las que coinciden, preferir la FAMOSA: más popularidad, y castigar versiones alternas (en vivo, remix, karaoke, cover, remaster…) salvo que se pidan.
+            boolean alterna = !pidioVersion && titulo.matches(".*(remix|en vivo|live|acustic[oa]|unplugged|karaoke|cover|tributo|homenaje|remaster|remasterizad[oa]|instrumental|sped up|slowed|version de|8d|mtv).*");
+            long comb = (long) p * 1000 + x.optInt("popularity", 0) - (alterna ? 500 : 0);
+            if (comb > mejorComb) { mejorComb = comb; puntos = p; mejor = x; }
         }
         // Ninguna quedo igual: se busca la que mas se parece a lo que dijo, aunque falten acentos, letras o el orden.
         double parecido = puntos > 0 ? 1 : 0;

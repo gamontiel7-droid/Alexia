@@ -1,10 +1,15 @@
 {
- "codigo": 127,
- "nombre": "2.116",
- "archivo": "Alexia-2.116.apk",
- "sha256": "869fa852da988dda04dbca3398dec900202a6a6413a5a298ae337f0ad6b84e2b",
- "cambios": "Pedir cancion funciona igual con DJ y sin DJ: cambia de una vez; solo encola si el modo en fila esta activo",
+ "codigo": 128,
+ "nombre": "2.117",
+ "archivo": "Alexia-2.117.apk",
+ "sha256": "612fe7de0a63d64c7ed4fa1b3365f8cf5b68d1ba973336a2e7db09d1b71e4c6e",
+ "cambios": "Elige la version famosa/popular de la cancion y evita remix, en vivo, karaoke y covers salvo que se pidan",
  "historia": [
+  {
+   "codigo": 128,
+   "nombre": "2.117",
+   "cambios": "Elige la version famosa/popular de la cancion y evita remix, en vivo, karaoke y covers salvo que se pidan"
+  },
   {
    "codigo": 127,
    "nombre": "2.116",
@@ -59,11 +64,6 @@
    "codigo": 117,
    "nombre": "2.106",
    "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)"
-  },
-  {
-   "codigo": 116,
-   "nombre": "2.105",
-   "cambios": "Conectado al estereo: la voz de Alexia (DJ, bienvenida, rolas) sale por el estereo; el telefono es el microfono"
   }
  ]
 }

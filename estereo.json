@@ -3,12 +3,12 @@
  "nombre": "3.47",
  "archivo": "Estereo-3.47.apk",
  "sha256": "2800a53ca3ab4018dc3aa5e73649598479a74b992e00b6057cdbf71c3f603d6e",
- "cambios": "Pedir cancion funciona igual con DJ y sin DJ: cambia de una vez; solo encola si el modo en fila esta activo",
+ "cambios": "Elige la version famosa/popular de la cancion y evita remix, en vivo, karaoke y covers salvo que se pidan",
  "historia": [
   {
    "codigo": 60,
    "nombre": "3.47",
-   "cambios": "Pedir cancion funciona igual con DJ y sin DJ: cambia de una vez; solo encola si el modo en fila esta activo"
+   "cambios": "Elige la version famosa/popular de la cancion y evita remix, en vivo, karaoke y covers salvo que se pidan"
   },
   {
    "codigo": 59,

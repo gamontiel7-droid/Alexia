@@ -3,12 +3,12 @@
  "nombre": "3.47",
  "archivo": "Estereo-3.47.apk",
  "sha256": "2800a53ca3ab4018dc3aa5e73649598479a74b992e00b6057cdbf71c3f603d6e",
- "cambios": "Tarareo y DJ afinados, modo reunion (no corta musica, habla a todos), modo en fila + poner en fila, toggles en el menu del reloj",
+ "cambios": "En modo reunion el pedido de cancion tambien se encola, sin cortar la que suena",
  "historia": [
   {
    "codigo": 60,
    "nombre": "3.47",
-   "cambios": "Tarareo y DJ afinados, modo reunion (no corta musica, habla a todos), modo en fila + poner en fila, toggles en el menu del reloj"
+   "cambios": "En modo reunion el pedido de cancion tambien se encola, sin cortar la que suena"
   },
   {
    "codigo": 59,

@@ -1,10 +1,15 @@
 {
- "codigo": 122,
- "nombre": "2.111",
- "archivo": "Alexia-2.111.apk",
- "sha256": "bc3c479c0a29dee807714d2aeb2b02933a522cfe9ec6b657fd7a038a2668b9d5",
- "cambios": "Tarareo y DJ afinados, modo reunion (no corta musica, habla a todos), modo en fila + poner en fila, toggles en el menu del reloj",
+ "codigo": 123,
+ "nombre": "2.112",
+ "archivo": "Alexia-2.112.apk",
+ "sha256": "91469f683b0133efdd0cead5f559ec7f691f12759b2d2d4d36ac2edf7e8a56e9",
+ "cambios": "En modo reunion el pedido de cancion tambien se encola, sin cortar la que suena",
  "historia": [
+  {
+   "codigo": 123,
+   "nombre": "2.112",
+   "cambios": "En modo reunion el pedido de cancion tambien se encola, sin cortar la que suena"
+  },
   {
    "codigo": 122,
    "nombre": "2.111",
@@ -59,11 +64,6 @@
    "codigo": 112,
    "nombre": "2.101",
    "cambios": "Identificar cancion tambien con cual es esta cancion / busca esta cancion (si no suena nada); luego la manda al estereo o al telefono"
-  },
-  {
-   "codigo": 111,
-   "nombre": "2.100",
-   "cambios": "Broma perreo intenso: pide confirmar antes de ponerlo"
   }
  ]
 }

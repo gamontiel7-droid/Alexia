@@ -1,10 +1,15 @@
 {
- "codigo": 117,
- "nombre": "2.106",
- "archivo": "Alexia-2.106.apk",
- "sha256": "1b259fa4f3e2a3edc21a7603cf177d381b74b82ecf9202d3c83a47276f553060",
- "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)",
+ "codigo": 118,
+ "nombre": "2.107",
+ "archivo": "Alexia-2.107.apk",
+ "sha256": "36c9bfab24e9a2d7b509981d2ba1157b6af56321ca09b09d28b96352d4fa9774",
+ "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene",
  "historia": [
+  {
+   "codigo": 118,
+   "nombre": "2.107",
+   "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene"
+  },
   {
    "codigo": 117,
    "nombre": "2.106",
@@ -59,11 +64,6 @@
    "codigo": 107,
    "nombre": "2.96",
    "cambios": "Diseno: foto respeta serio/caricatura; clip de oficina (Nexo) y gelatina que ondula (Gelito), originales"
-  },
-  {
-   "codigo": 106,
-   "nombre": "2.95",
-   "cambios": "Diseno: pestanas Serio y Caricatura, boton Crea uno con opcion por voz, mascotas (perro/gato) en caricatura"
   }
  ]
 }

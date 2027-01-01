@@ -3,12 +3,12 @@
  "nombre": "3.46",
  "archivo": "Estereo-3.46.apk",
  "sha256": "c55e53894a6a6ae1171da8d6e39c79bdb598ffb71616e4679cb304382f178213",
- "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)",
+ "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene",
  "historia": [
   {
    "codigo": 59,
    "nombre": "3.46",
-   "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)"
+   "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene"
   },
   {
    "codigo": 58,

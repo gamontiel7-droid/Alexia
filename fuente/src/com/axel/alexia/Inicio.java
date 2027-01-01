@@ -25,6 +25,12 @@ final class Inicio extends FrameLayout {
     /** Camara con el lente vacio, y dos globos de dialogo. */
     private static final float[][] LUPA = lupa();
     /** Un aro y su mango. */
+    private static final float[][] NOTA = nota();
+    private static float[][] nota() {
+        int n = 20; float[] cab = new float[(n + 1) * 2];
+        for (int i = 0; i <= n; i++) { double a = Math.PI * 2 * i / n; cab[i * 2] = (float) (15 + 8 * Math.cos(a)); cab[i * 2 + 1] = (float) (35 + 6 * Math.sin(a)); }
+        return new float[][]{cab, {23, 35, 23, 9, 39, 14, 39, 22, 23, 17}}; // cabeza de la nota + plica y banderín
+    }
     private static float[][] lupa() {
         int n = 28; float[] r = new float[(n + 1) * 4];
         for (int i = 0; i <= n; i++) { double a = Math.PI * 2 * i / n; r[i * 2] = (float) (20 + 15 * Math.cos(a)); r[i * 2 + 1] = (float) (20 + 15 * Math.sin(a)); r[(n + 1 + i) * 2] = (float) (20 + 10 * Math.cos(-a)); r[(n + 1 + i) * 2 + 1] = (float) (20 + 10 * Math.sin(-a)); }
@@ -91,6 +97,8 @@ final class Inicio extends FrameLayout {
         Simbolo ca = new Simbolo(p, CAMARA); ca.setBackground(fondo(VIDRIO)); ca.setContentDescription("Cámara"); movible(ca, "ca", 12 * u / W, (y0 + 68 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Camara.pedido = Camara.NADA; p.ir(new Intent(p, Camara.class)); } }));
         Simbolo tr = new Simbolo(p, TRADUCTOR); tr.setBackground(fondo(VIDRIO)); tr.setContentDescription("Traductor"); movible(tr, "tr", 12 * u / W, (cy + r * 1.24f - 50 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Traductor.empezar = android.os.SystemClock.elapsedRealtime(); p.ir(new Intent(p, Traductor.class)); } }));
         Simbolo lu = new Simbolo(p, LUPA); lu.setBackground(fondo(VIDRIO)); lu.setContentDescription("Buscar"); movible(lu, "lu", (W - 62 * u) / W, (cy + r * 1.24f - 50 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { p.ir(new Intent(p, Buscador.class)); } }));
+        // Buscar música por sonido: tararear, silbar, con la letra o acercando la canción que suena. Toca para escuchar; toca otra vez para detener.
+        Simbolo nt = new Simbolo(p, NOTA); nt.setBackground(fondo(VIDRIO)); nt.setContentDescription("Buscar canción por sonido"); movible(nt, "nt", (W - 62 * u) / W, (cy + r * 1.24f - 114 * u) / H, 50 * u, toque(new Runnable() { @Override public void run() { Voz v = Voz.actual; if (v == null || v.fingida) p.aviso("Primero toca el círculo para encender a Alexia"); else v.buscarPorSonido(); } }));
         // Animar: baila y actua, o se queda tranquilo y solo toma nota y busca. Sale nada mas con un personaje puesto.
         anima = boton("", 13, null);
         anima.setMaxLines(2); anima.setPadding(0, 0, 0, 0); animaAntes = -1;

@@ -1928,7 +1928,7 @@ public final class Voz extends Service implements Control.Dueno {
                 estado = PENSANDO; aviso = "Buscando la canción…";
                 buscador.execute(new Runnable() { @Override public void run() {
                     String res = "";
-                    try { res = Gemini.suelto(llave, "Esta persona esta tarareando, silbando o cantando una cancion (puede venir sin letra o muy desafinada). Identifica la cancion mas probable. Responde SOLO en el formato: Titulo - Artista. Sin comillas ni explicaciones. Si de plano no se puede saber, responde: nada", "audio/wav", Tramos.wav(ff), false, 13000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
+                    try { res = Gemini.suelto(llave, "Identifica la canción de este audio. Puede ser: alguien tarareando, silbando o cantando un pedazo (aunque venga desafinado o sin letra), alguien diciendo un fragmento de la letra, o una grabación de una canción que está sonando cerca. Da la más probable. Responde SOLO en el formato: Titulo - Artista. Sin comillas ni explicaciones. Si de plano no se puede saber, responde: nada", "audio/wav", Tramos.wav(ff), false, 13000)[0].trim(); } catch (Exception e) { /* se avisa abajo */ }
                     final String rr = res;
                     h.post(new Runnable() { @Override public void run() {
                         if (cerrado || mio != turno) return;
@@ -2001,6 +2001,12 @@ public final class Voz extends Service implements Control.Dueno {
         if (!s.matches(".*(contigo no se puede|no se puede contigo|no puedo contigo|eres imposible|no sirves)\\b.*")) return false;
         decir("¿Qué quieres, Axel? Soy mujer, tenme paciencia. Pero cálmate, relájate, que ahorita se resuelve.", null, false);
         return true;
+    }
+    /** Botón de buscar música por sonido: si ya está escuchando, lo detiene; si no, empieza a escuchar (tarareo, silbido, letra o la canción que suena) y al encontrarla la pone. */
+    void buscarPorSonido() {
+        if (tarareando) { turno++; tarareando = false; if (estado == OYENDO) estado = ESPERA; aviso = ""; decir("Listo, detuve la búsqueda.", null, false); return; }
+        if (!conGemini() || !internet()) { decir("Para buscar música por sonido necesito internet y tu llave de Gemini.", null, false); return; }
+        adivinarTono();
     }
     // ---------- Broma: "pon perreo intenso" ----------
     private boolean perreoEspera; private long perreoHora;

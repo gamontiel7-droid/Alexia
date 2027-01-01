@@ -177,7 +177,7 @@ class SpotifyWeb {
     static boolean estilo(String q) { return (" " + Comandos.limpiar(q) + " ").replaceAll("(?<= )" + GENEROS + "(?= )", "").replaceAll("(?<= )" + RELLENO + "(?= )", "").trim().isEmpty(); }
     Eleccion elegir(String que, boolean varias) throws Exception {
         String q = Comandos.limpiar(que);
-        JSONObject r = new JSONObject(pedir("GET", "/search?type=track,artist,playlist&limit=10&q=" + u(consulta(q, que)), null));
+        JSONObject r = new JSONObject(pedir("GET", "/search?type=track,artist,playlist&limit=20&q=" + u(consulta(q, que)), null));
         JSONArray artistas = lista(r, "artists"), pistas = lista(r, "tracks"), listas = lista(r, "playlists");
         Eleccion e = new Eleccion();
         boolean puroEstilo = estilo(q);

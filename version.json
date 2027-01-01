@@ -1,10 +1,15 @@
 {
- "codigo": 128,
- "nombre": "2.117",
- "archivo": "Alexia-2.117.apk",
- "sha256": "612fe7de0a63d64c7ed4fa1b3365f8cf5b68d1ba973336a2e7db09d1b71e4c6e",
- "cambios": "Elige la version famosa/popular de la cancion y evita remix, en vivo, karaoke y covers salvo que se pidan",
+ "codigo": 129,
+ "nombre": "2.118",
+ "archivo": "Alexia-2.118.apk",
+ "sha256": "92302ee739886173106343bde61942ac5eee7379d26c6d0d1b4170db258f2cdd",
+ "cambios": "Mas candidatas al buscar (limit 20) para elegir mejor la version mas popular/reproducida",
  "historia": [
+  {
+   "codigo": 129,
+   "nombre": "2.118",
+   "cambios": "Mas candidatas al buscar (limit 20) para elegir mejor la version mas popular/reproducida"
+  },
   {
    "codigo": 128,
    "nombre": "2.117",
@@ -59,11 +64,6 @@
    "codigo": 118,
    "nombre": "2.107",
    "cambios": "Boton de nota en pantalla: busca cancion por tarareo/silbido/letra o la que suena; tocar otra vez detiene"
-  },
-  {
-   "codigo": 117,
-   "nombre": "2.106",
-   "cambios": "Estereo conectado: la musica solo manda la orden, ya no despierta/abre/cierra Spotify ni su pantalla (por eso no ponia tras varios intentos)"
   }
  ]
 }
